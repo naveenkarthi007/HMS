@@ -141,11 +141,50 @@ function BedTypes({ bedTypes, color }) {
   );
 }
 
-function ChartCard({ title, description, legend, empty, children }) {
+function BedTypesSkeleton({ color }) {
+  return (
+    <Card>
+      <CardHeader
+        title="Beds by room type"
+        description="Loading bed occupancy..."
+        action={<LegendChips items={[{ label: 'Occupied share', color: color.main }]} />}
+      />
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+        {[1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="rounded-2xl border border-gray-100 bg-gradient-to-b from-white to-gray-50/60 p-4"
+          >
+            <div className="flex flex-col items-center text-center">
+              <div className="skeleton h-24 w-24 rounded-full sm:h-28 sm:w-28" />
+              <div className="skeleton mt-3 h-4 w-20" />
+              <div className="skeleton mt-1 h-3 w-14" />
+            </div>
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="skeleton h-8 w-full" />
+              <div className="skeleton h-8 w-full" />
+              <div className="skeleton h-8 w-full" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function ChartCard({ title, description, legend, empty, loading, children }) {
   return (
     <Card>
       <CardHeader title={title} description={description} action={legend} />
-      {empty ? <EmptyState title="No data yet" description="Data will appear here once records exist." /> : children}
+      {loading ? (
+        <div className="flex h-[260px] w-full items-center justify-center">
+          <Spinner size="md" />
+        </div>
+      ) : empty ? (
+        <EmptyState title="No data yet" description="Data will appear here once records exist." />
+      ) : (
+        children
+      )}
     </Card>
   );
 }
@@ -211,17 +250,21 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
 
   return (
     <section aria-labelledby={`section-${gender}`} className="space-y-6">
-      <div className={`flex items-center gap-3 rounded-2xl bg-white px-5 py-3 shadow-soft ring-1 ${section.ring}`}>
-        <span
-          className={`h-3 w-3 rounded-full ${section.dot}`}
-          style={{ boxShadow: `0 0 10px ${section.color.main}` }}
-        />
-        <h2 id={`section-${gender}`} className="text-lg font-semibold text-gray-900">
-          {section.title}
-        </h2>
-        {loading && <Spinner size="sm" />}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-soft ring-1 sm:px-5 ${section.ring}`}
+      >
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span
+            className={`h-3 w-3 shrink-0 rounded-full ${section.dot}`}
+            style={{ boxShadow: `0 0 10px ${section.color.main}` }}
+          />
+          <h2 id={`section-${gender}`} className="text-base font-semibold text-gray-900 sm:text-lg">
+            {section.title}
+          </h2>
+          {loading && <Spinner size="sm" />}
+        </div>
         {!loading && (
-          <span className="ml-auto text-sm text-gray-500">
+          <span className="text-xs text-gray-500 sm:text-sm">
             {stats.occupied} of {stats.beds} beds filled · {stats.available} vacant
           </span>
         )}
@@ -233,7 +276,11 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
         ))}
       </div>
 
-      {data && <BedTypes bedTypes={data.bedTypes || []} color={section.color} />}
+      {loading ? (
+        <BedTypesSkeleton color={section.color} />
+      ) : (
+        data && <BedTypes bedTypes={data.bedTypes || []} color={section.color} />
+      )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <div className="xl:col-span-3">
@@ -248,6 +295,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
                 ]}
               />
             }
+            loading={loading}
             empty={!loading && hostelData.length === 0}
           >
             <GlowAreaChart
@@ -265,6 +313,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
           <ChartCard
             title="Complaints by status"
             description={`${complaintsTotal} complaint${complaintsTotal === 1 ? '' : 's'} in total`}
+            loading={loading}
             empty={!loading && complaintsTotal === 0}
           >
             <GlowLineChart

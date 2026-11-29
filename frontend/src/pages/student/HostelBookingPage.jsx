@@ -107,14 +107,22 @@ export default function HostelBookingPage() {
                 }
               />
             </Card>
+          ) : options.bookingOpen === false ? (
+            <Card>
+              <EmptyState
+                icon={Info}
+                title="now the hostel booking is closed"
+                description="now the hostel booking is closed. The hostel office is not accepting applications right now."
+              />
+            </Card>
           ) : !options.eligible ? (
             <Card>
               <EmptyState
                 icon={Info}
-                title={options.bookingOpen === false ? 'Hostel booking is closed' : 'Booking is not open for you'}
+                title={options.bookingOpen === false ? 'now the hostel booking is closed' : 'Booking is not open for you'}
                 description={
                   options.bookingOpen === false
-                    ? 'The hostel office is not accepting applications right now. Please check back later.'
+                    ? 'now the hostel booking is closed.'
                     : `${options.reason} You are in year ${options.year}. Contact the hostel office for help.`
                 }
               />

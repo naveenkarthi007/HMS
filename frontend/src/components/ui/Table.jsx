@@ -18,7 +18,7 @@ export default function Table({
   const showSkeleton = loading && rows.length === 0;
 
   return (
-    <div className="overflow-x-auto">
+    <div className="w-full max-w-full overflow-x-auto no-scrollbar overscroll-x-contain [-webkit-overflow-scrolling:touch]">
       <table className="min-w-full divide-y divide-gray-200 text-sm">
         <thead className="bg-gray-50/80">
           <tr>

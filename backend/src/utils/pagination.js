@@ -62,11 +62,11 @@ class Where {
 }
 
 function sendList(res, rows, pagination, total) {
-  res.json({ success: true, data: rows, meta: buildMeta(pagination, total) });
+  res.status(200).json({ success: true, data: rows, meta: buildMeta(pagination, total) });
 }
 
-function sendData(res, data, status = 200) {
-  res.status(status).json({ success: true, data });
+function sendData(res, data, _status = 200) {
+  res.status(200).json({ success: true, data });
 }
 
 module.exports = { EXPORT_LIMIT, getPagination, getSort, buildMeta, likeParam, Where, sendList, sendData };

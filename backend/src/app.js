@@ -12,6 +12,7 @@ const { csrfProtection } = require('./middleware/csrf');
 const { identifyRequester, apiLimiter, bulkLimits } = require('./middleware/rateLimits');
 const asyncHandler = require('./utils/asyncHandler');
 const { securityLog } = require('./utils/securityLog');
+const { decodeCookieToken } = require('./utils/cookieCodec');
 
 const authRoutes = require('./modules/auth/routes');
 const organisationRoutes = require('./modules/organisations/routes');
@@ -103,6 +104,17 @@ const smallJson = express.json({ limit: '256kb' });
 const largeJson = express.json({ limit: '2mb' });
 app.use((req, res, next) => (/\/import\/?$/.test(req.path) ? largeJson : smallJson)(req, res, next));
 app.use(cookieParser());
+app.use((req, res, next) => {
+  if (req.cookies) {
+    if (req.cookies.access_token) {
+      req.cookies.access_token = decodeCookieToken(req.cookies.access_token);
+    }
+    if (req.cookies.refresh_token) {
+      req.cookies.refresh_token = decodeCookieToken(req.cookies.refresh_token);
+    }
+  }
+  next();
+});
 
 if (!env.isTest) {
   morgan.token('id', (req) => req.id);

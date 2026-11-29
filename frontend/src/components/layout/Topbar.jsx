@@ -97,7 +97,7 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
         {menuOpen && (
           <div
             role="menu"
-            className="absolute right-0 mt-2 w-60 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-soft-lg"
+            className="absolute right-0 mt-2 w-60 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-gray-200 bg-white py-1 shadow-soft-lg"
           >
             <div className="border-b border-gray-100 px-4 py-3">
               <p className="truncate text-sm font-medium text-gray-900">{user?.name}</p>

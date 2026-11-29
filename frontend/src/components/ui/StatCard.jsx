@@ -10,20 +10,25 @@ const TONES = {
 
 export default function StatCard({ label, value, icon: Icon, tone = 'indigo', hint, loading = false }) {
   return (
-    <div className="card flex items-center gap-4 p-5">
+    <div className="card flex items-center gap-3.5 p-4 sm:gap-4 sm:p-5">
       {Icon && (
         <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}>
           <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
       )}
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-gray-500">{label}</p>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs font-medium text-gray-500 sm:text-sm">{label}</p>
         {loading ? (
-          <div className="skeleton mt-1.5 h-7 w-16" />
+          <>
+            <div className="skeleton mt-1 h-7 w-16" />
+            {hint && <div className="skeleton mt-1 h-3.5 w-24" />}
+          </>
         ) : (
-          <p className="text-2xl font-semibold tabular-nums text-gray-900">{value}</p>
+          <>
+            <p className="text-xl font-semibold tabular-nums text-gray-900 sm:text-2xl">{value}</p>
+            {hint && <p className="truncate text-xs text-gray-500">{hint}</p>}
+          </>
         )}
-        {hint && !loading && <p className="truncate text-xs text-gray-500">{hint}</p>}
       </div>
     </div>
   );

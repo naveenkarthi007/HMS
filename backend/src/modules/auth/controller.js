@@ -2,6 +2,7 @@ const env = require('../../config/env');
 const service = require('./service');
 const authenticate = require('../../middleware/authenticate');
 const { sendData } = require('../../utils/pagination');
+const { encodeCookieToken } = require('../../utils/cookieCodec');
 
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
@@ -33,10 +34,14 @@ function clearLegacyCookies(res) {
 function setAuthCookies(req, res, { access, refresh }) {
   const paths = cookiePaths(req);
   clearLegacyCookies(res);
-  res.cookie(ACCESS_COOKIE, access.token, cookieOptions(paths.access, env.ACCESS_TOKEN_TTL_MINUTES * 60 * 1000));
+  res.cookie(
+    ACCESS_COOKIE,
+    encodeCookieToken(access.token),
+    cookieOptions(paths.access, env.ACCESS_TOKEN_TTL_MINUTES * 60 * 1000),
+  );
   res.cookie(
     REFRESH_COOKIE,
-    refresh.token,
+    encodeCookieToken(refresh.token),
     cookieOptions(paths.refresh, Math.max(0, new Date(refresh.expiresAt).getTime() - Date.now())),
   );
 }

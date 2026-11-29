@@ -157,10 +157,10 @@ async function options(user) {
     hasRoom: Boolean(student.has_room),
     reason: student.has_room
       ? 'You already have a room.'
-      : student.year !== ELIGIBLE_YEAR
-        ? 'Hostel booking is only open to first-year students.'
-        : !bookingOpen
-          ? 'Hostel booking is closed right now. Please check back later.'
+      : !bookingOpen
+        ? 'now the hostel booking is closed'
+        : student.year !== ELIGIBLE_YEAR
+          ? 'Hostel booking is only open to first-year students.'
           : null,
     hostels: hostels.map((h) => ({ ...h, roomTypes: h.roomTypes ? h.roomTypes.split(',') : [] })),
   };
@@ -174,7 +174,7 @@ async function create(user, body) {
   }
   if (student.has_room) throw new AppError(409, 'ALREADY_ALLOCATED', 'You already have a room allocated');
   if (!(await isBookingOpen(user.organisationId, student.gender))) {
-    throw new AppError(409, 'BOOKING_CLOSED', 'Hostel booking is closed right now');
+    throw new AppError(409, 'BOOKING_CLOSED', 'now the hostel booking is closed');
   }
 
   if (body.preferredHostelId) {

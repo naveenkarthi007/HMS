@@ -1,5 +1,5 @@
 export default function Card({ children, className = '', padded = true }) {
-  return <div className={`card ${padded ? 'p-6' : ''} ${className}`}>{children}</div>;
+  return <div className={`card ${padded ? 'p-4 sm:p-6' : ''} ${className}`}>{children}</div>;
 }
 
 export function CardHeader({ title, description, action, className = '' }) {

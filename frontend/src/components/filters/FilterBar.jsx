@@ -18,7 +18,7 @@ export default function FilterBar({
   const hasActive = Object.entries(filters).some(([key, value]) => !['page', 'limit'].includes(key) && value);
 
   return (
-    <div className="flex flex-col gap-3 border-b border-gray-100 p-4 lg:flex-row lg:flex-wrap lg:items-center">
+    <div className="flex flex-col gap-3 border-b border-gray-100 p-3 sm:p-4 lg:flex-row lg:flex-wrap lg:items-center">
       {showGender && <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender })} />}
       <SearchInput
         value={filters.search || ''}
@@ -26,9 +26,9 @@ export default function FilterBar({
         placeholder={searchPlaceholder}
         className="w-full lg:w-64"
       />
-      {children && <div className="flex flex-wrap items-center gap-3 [&_select]:h-10">{children}</div>}
+      {children && <div className="flex flex-wrap items-center gap-2 sm:gap-3 [&_select]:h-10 w-full sm:w-auto">{children}</div>}
       {hasActive && resetFilters && (
-        <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters} className="lg:ml-auto">
+        <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters} className="self-start lg:ml-auto">
           Reset
         </Button>
       )}

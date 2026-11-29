@@ -4,10 +4,11 @@ import { useAuth } from '../../context/AuthContext';
 import { usePlatformView } from '../../context/PlatformViewContext';
 import { getNavigation } from '../../routes/navigation';
 import { ROLE_LABELS } from '../../lib/format';
+import OrgSwitcher from './OrgSwitcher';
 
 function NavItems({ sections, collapsed, onNavigate }) {
   return (
-    <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Main navigation">
+    <nav className="flex-1 space-y-1 overflow-y-auto no-scrollbar px-3 py-4" aria-label="Main navigation">
       {sections.map((section, index) => (
         <div key={section.title || index} className={index > 0 ? 'mt-4 border-t border-gray-100 pt-4' : ''}>
           {section.title &&
@@ -80,16 +81,19 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
 
       {/* Mobile drawer */}
       <div
-        className={`fixed inset-0 z-40 lg:hidden ${mobileOpen ? '' : 'pointer-events-none'}`}
-        // inert keeps the closed drawer out of the tab order and the accessibility tree.
-        inert={mobileOpen ? undefined : ''}
+        className={`fixed inset-0 z-40 lg:hidden transition-all duration-200 ${
+          mobileOpen ? 'visible' : 'invisible pointer-events-none'
+        }`}
       >
         <div
-          className={`absolute inset-0 bg-gray-900/50 transition-opacity ${mobileOpen ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 bg-gray-900/50 backdrop-blur-sm transition-opacity duration-200 ${
+            mobileOpen ? 'opacity-100' : 'opacity-0'
+          }`}
           onClick={onCloseMobile}
+          aria-hidden="true"
         />
         <aside
-          className={`absolute inset-y-0 left-0 flex w-72 flex-col bg-white shadow-soft-lg transition-transform duration-200 ${
+          className={`absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-soft-lg transition-transform duration-200 ease-in-out ${
             mobileOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -104,6 +108,14 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
               <X className="h-5 w-5" />
             </button>
           </div>
+          {user?.role === 'super_admin' && (
+            <div className="border-b border-gray-100 px-3 py-2">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                Switch Organisation
+              </p>
+              <OrgSwitcher className="flex w-full" />
+            </div>
+          )}
           <NavItems sections={sections} collapsed={false} onNavigate={onCloseMobile} />
         </aside>
       </div>

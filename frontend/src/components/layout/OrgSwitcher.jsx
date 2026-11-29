@@ -3,7 +3,7 @@ import { useOrganisations } from '../../hooks/useOrganisations';
 import { usePlatformView } from '../../context/PlatformViewContext';
 
 /** Super admin: pick an organisation to manage, or go back to the whole platform. */
-export default function OrgSwitcher() {
+export default function OrgSwitcher({ className = 'hidden sm:flex w-56' }) {
   const { org, enter, exit } = usePlatformView();
   const { data } = useOrganisations({ limit: 100 });
   const organisations = data?.data ?? [];
@@ -19,13 +19,13 @@ export default function OrgSwitcher() {
   };
 
   return (
-    <label className="relative hidden items-center sm:flex">
+    <label className={`relative items-center ${className}`}>
       <Building2 className="pointer-events-none absolute left-3 h-4 w-4 text-gray-400" aria-hidden="true" />
       <select
         value={org?.id ?? ''}
         onChange={onChange}
         aria-label="Organisation to view"
-        className="form-control h-9 w-56 py-0 pl-9 pr-8 text-sm"
+        className="form-control h-9 w-full py-0 pl-9 pr-8 text-sm"
       >
         <option value="">All organisations</option>
         {organisations.map((o) => (
