@@ -2,14 +2,26 @@ const bcrypt = require('bcrypt');
 const env = require('../../config/env');
 const { pool, withTransaction } = require('../../config/db');
 const AppError = require('../../utils/AppError');
-const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
+const { getPagination, getSort, Where } = require('../../utils/pagination');
 const { parseCsv } = require('../../utils/csv');
 const { unguard } = require('../../utils/importer');
 const { formatZodError } = require('../../middleware/validate');
 const { getManagedGender } = require('../../utils/roles');
 const { wardenRoomMatchSql } = require('../hostels/service');
 const { logAudit } = require('../audit/service');
+const { revokeUserSessions } = require('../auth/sessions');
+const {
+  phoneColumns,
+  encryptOptional,
+  searchClause,
+  decryptRows,
+  decryptFields,
+  STUDENT_CONTACT_FIELDS,
+} = require('../../utils/personalData');
 const { importRowSchema } = require('./validation');
+
+/** students columns stored encrypted (see utils/fieldCrypto.js). */
+const ENCRYPTED_STUDENT_COLUMNS = new Set(['guardian_name', 'guardian_phone', 'address']);
 
 const SORTS = {
   name: 'u.name',
@@ -40,7 +52,7 @@ const SELECT = `
   ${FROM}`;
 
 function normalise(row) {
-  return row && { ...row, isActive: Boolean(row.isActive) };
+  return row && { ...decryptFields(row, STUDENT_CONTACT_FIELDS), isActive: Boolean(row.isActive) };
 }
 
 function studentScope(user, where) {
@@ -60,15 +72,8 @@ async function list(user, query) {
   const pagination = getPagination(query);
   const where = studentScope(user, new Where());
   if (query.search) {
-    const like = likeParam(query.search);
-    where.add(
-      '(u.name LIKE ? OR u.email LIKE ? OR s.register_no LIKE ? OR s.department LIKE ? OR u.phone LIKE ?)',
-      like,
-      like,
-      like,
-      like,
-      like,
-    );
+    const search = searchClause(query.search, ['u.name', 'u.email', 's.register_no', 's.department']);
+    where.add(search.sql, ...search.params);
   }
   where.addIf(query.gender, 'u.gender = ?', query.gender);
   where.addIf(query.organisationId, 's.organisation_id = ?', query.organisationId);
@@ -137,7 +142,7 @@ async function getOwnProfile(user) {
         ORDER BY u.name`,
       [student.roomId],
     );
-    room = { ...occupancy, roommates, wardens };
+    room = { ...occupancy, roommates: decryptRows(roommates, ['phone']), wardens: decryptRows(wardens, ['phone']) };
   }
   return { ...normalise(student), room };
 }
@@ -149,7 +154,10 @@ async function updateOwnProfile(user, body) {
   ]);
   if (!rows[0]) throw AppError.notFound('Student profile not found');
   await withTransaction(async (conn) => {
-    if (body.phone !== undefined) await conn.query('UPDATE users SET phone = ? WHERE id = ?', [body.phone, user.id]);
+    if (body.phone !== undefined) {
+      const phone = phoneColumns(body.phone);
+      await conn.query('UPDATE users SET phone = ?, phone_hash = ? WHERE id = ?', [phone.phone, phone.phone_hash, user.id]);
+    }
     const sets = [];
     const params = [];
     for (const [key, column] of [
@@ -159,7 +167,7 @@ async function updateOwnProfile(user, body) {
     ]) {
       if (body[key] !== undefined) {
         sets.push(`${column} = ?`);
-        params.push(body[key]);
+        params.push(encryptOptional(body[key]));
       }
     }
     if (sets.length) await conn.query(`UPDATE students SET ${sets.join(', ')} WHERE id = ?`, [...params, rows[0].id]);
@@ -189,10 +197,12 @@ function duplicateError(err) {
 }
 
 async function insertStudent(conn, organisationId, data, passwordHash) {
+  // Admin-created accounts: the student must choose their own password at the first sign-in.
+  const phone = phoneColumns(data.phone ?? null);
   const [userResult] = await conn.query(
-    `INSERT INTO users (organisation_id, name, email, password_hash, role, gender, phone)
-     VALUES (?, ?, ?, ?, 'student', ?, ?)`,
-    [organisationId, data.name, data.email, passwordHash, data.gender, data.phone ?? null],
+    `INSERT INTO users (organisation_id, name, email, password_hash, must_change_password, role, gender, phone, phone_hash)
+     VALUES (?, ?, ?, ?, 1, 'student', ?, ?, ?)`,
+    [organisationId, data.name, data.email, passwordHash, data.gender, phone.phone, phone.phone_hash],
   );
   const [studentResult] = await conn.query(
     `INSERT INTO students (user_id, organisation_id, register_no, department, year, guardian_name, guardian_phone, address, date_of_birth)
@@ -203,9 +213,9 @@ async function insertStudent(conn, organisationId, data, passwordHash) {
       data.registerNo,
       data.department,
       data.year,
-      data.guardianName ?? null,
-      data.guardianPhone ?? null,
-      data.address ?? null,
+      encryptOptional(data.guardianName ?? null),
+      encryptOptional(data.guardianPhone ?? null),
+      encryptOptional(data.address ?? null),
       data.dateOfBirth ?? null,
     ],
   );
@@ -257,7 +267,6 @@ async function update(user, id, body) {
       ['name', 'name'],
       ['email', 'email'],
       ['gender', 'gender'],
-      ['phone', 'phone'],
       ['isActive', 'is_active'],
     ]) {
       if (body[key] !== undefined) {
@@ -265,8 +274,14 @@ async function update(user, id, body) {
         userParams.push(body[key]);
       }
     }
+    if (body.phone !== undefined) {
+      const phone = phoneColumns(body.phone);
+      userSets.push('phone = ?', 'phone_hash = ?');
+      userParams.push(phone.phone, phone.phone_hash);
+    }
     if (passwordHash) {
-      userSets.push('password_hash = ?');
+      // A password set by an admin must be replaced by the student at the next sign-in.
+      userSets.push('password_hash = ?', 'must_change_password = 1');
       userParams.push(passwordHash);
     }
     if (userSets.length) {
@@ -277,10 +292,7 @@ async function update(user, id, body) {
         });
     }
     if (body.isActive === false || passwordHash) {
-      await conn.query(
-        'UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL',
-        [student.userId],
-      );
+      await revokeUserSessions(student.userId, passwordHash ? 'password_reset' : 'account_disabled', { conn });
     }
 
     const sets = [];
@@ -296,7 +308,7 @@ async function update(user, id, body) {
     ]) {
       if (body[key] !== undefined) {
         sets.push(`${column} = ?`);
-        params.push(body[key]);
+        params.push(ENCRYPTED_STUDENT_COLUMNS.has(column) ? encryptOptional(body[key]) : body[key]);
       }
     }
     if (sets.length) {
@@ -430,7 +442,7 @@ async function importCsv(user, { csv, defaultPassword }) {
     );
   }
 
-  // Hash once for the whole batch: every imported student must change it after first login.
+  // Hash once for the whole batch; insertStudent flags every account to choose its own password at first sign-in.
   const hash = await bcrypt.hash(defaultPassword, env.BCRYPT_ROUNDS);
   const created = await withTransaction(async (conn) => {
     for (const r of rows) {

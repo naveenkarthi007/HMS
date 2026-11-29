@@ -1,32 +1,51 @@
-const jwt = require('jsonwebtoken');
-const env = require('../config/env');
 const AppError = require('../utils/AppError');
+const { verifyAccessToken } = require('../modules/auth/tokens');
+const { loadSessionUser } = require('../modules/auth/sessions');
+
+const ACCESS_COOKIE = 'access_token';
 
 /**
- * Reads the access token from the httpOnly cookie (or a Bearer header for API clients)
- * and attaches the decoded user to req.user. organisation_id always comes from the token.
+ * Resolves the signed-in user from the httpOnly access-token cookie.
+ * The token only proves *which* session this is; the session and the user (role, organisation,
+ * active flag) are loaded from the database, so revoked sessions and deactivated accounts are
+ * rejected immediately. Returns `{ user }` or `{ code }`.
  */
-function authenticate(req, res, next) {
-  const header = req.headers.authorization;
-  const bearer = header && header.startsWith('Bearer ') ? header.slice(7) : null;
-  const token = req.cookies?.access_token || bearer;
-
-  if (!token) return next(AppError.unauthorized());
-
+async function resolveUser(req) {
+  const token = req.cookies?.[ACCESS_COOKIE];
+  if (!token) return { code: 'UNAUTHORIZED' };
+  let claims;
   try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET);
-    req.user = {
-      id: Number(payload.sub),
-      role: payload.role,
-      organisationId: payload.org === null || payload.org === undefined ? null : Number(payload.org),
-      gender: payload.gender || null,
-      name: payload.name,
-    };
-    return next();
+    claims = verifyAccessToken(token);
   } catch (err) {
-    const message = err.name === 'TokenExpiredError' ? 'Access token expired' : 'Invalid access token';
-    return next(new AppError(401, 'UNAUTHORIZED', message));
+    return { code: err.name === 'TokenExpiredError' ? 'TOKEN_EXPIRED' : 'INVALID_TOKEN' };
   }
+  const result = await loadSessionUser(claims.sessionId, claims.userId);
+  if (!result.user) return { code: result.reason };
+  return { user: result.user };
 }
+
+/** Auth endpoints that stay usable while a password change is pending. */
+function createAuthenticate({ allowPendingPasswordChange = false } = {}) {
+  return async function authenticate(req, res, next) {
+    try {
+      const { user, code } = await resolveUser(req);
+      if (!user) return next(AppError.unauthorized(AppError.DENIED_MESSAGE, code));
+      req.user = user;
+      if (user.mustChangePassword && !allowPendingPasswordChange) {
+        return next(
+          new AppError(403, 'PASSWORD_CHANGE_REQUIRED', 'Set a new password to continue.', { mustChangePassword: true }),
+        );
+      }
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  };
+}
+
+const authenticate = createAuthenticate();
+authenticate.allowPendingPasswordChange = createAuthenticate({ allowPendingPasswordChange: true });
+authenticate.resolveUser = resolveUser;
+authenticate.ACCESS_COOKIE = ACCESS_COOKIE;
 
 module.exports = authenticate;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -234,6 +235,8 @@ export default function OrganisationsPage() {
   const deleteMutation = useDeleteOrganisation();
   const statusMutation = useUpdateOrganisation();
   const { enter } = usePlatformView();
+  // Set by RoleRoute when an organisation page was opened without choosing an organisation first.
+  const needOrganisation = Boolean(useLocation().state?.needOrganisation);
 
   const setActive = (o, isActive) =>
     statusMutation.mutate(
@@ -333,6 +336,15 @@ export default function OrganisationsPage() {
 
   return (
     <div>
+      {needOrganisation && (
+        <div
+          role="status"
+          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          Choose an organisation and click <span className="font-semibold">Open</span> to manage its hostels,
+          students and staff.
+        </div>
+      )}
       <PageHeader
         title="Organisations"
         description="Colleges and institutes on the platform."

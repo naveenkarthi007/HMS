@@ -2,9 +2,11 @@ const bcrypt = require('bcrypt');
 const env = require('../../config/env');
 const { pool } = require('../../config/db');
 const AppError = require('../../utils/AppError');
-const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
+const { getPagination, getSort, Where } = require('../../utils/pagination');
 const { MANAGER_GENDER, MANAGER_ROLES } = require('../../utils/roles');
+const { phoneColumns, searchClause, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { logAudit } = require('../audit/service');
+const { revokeUserSessions } = require('../auth/sessions');
 
 const SORTS = { name: 'u.name', email: 'u.email', role: 'u.role', createdAt: 'u.created_at' };
 
@@ -14,7 +16,7 @@ const SELECT = `
     FROM users u`;
 
 function normalise(row) {
-  return row && { ...row, isActive: Boolean(row.isActive) };
+  return row && { ...decryptFields(row, USER_CONTACT_FIELDS), isActive: Boolean(row.isActive) };
 }
 
 async function list(user, query) {
@@ -22,8 +24,8 @@ async function list(user, query) {
   const where = new Where().add('u.role IN (?)', MANAGER_ROLES);
   if (user.role !== 'super_admin') where.add('u.organisation_id = ?', user.organisationId);
   if (query.search) {
-    const like = likeParam(query.search);
-    where.add('(u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)', like, like, like);
+    const search = searchClause(query.search, ['u.name', 'u.email']);
+    where.add(search.sql, ...search.params);
   }
   where.addIf(query.role, 'u.role = ?', query.role);
   where.addIf(query.gender, 'u.gender = ?', query.gender);
@@ -48,11 +50,13 @@ async function getById(user, id) {
 async function create(user, body) {
   const hash = await bcrypt.hash(body.password, env.BCRYPT_ROUNDS);
   const gender = MANAGER_GENDER[body.role];
+  const phone = phoneColumns(body.phone ?? null);
+  // Admin-set password: the manager chooses their own at the first sign-in.
   const [result] = await pool
     .query(
-      `INSERT INTO users (organisation_id, name, email, password_hash, role, gender, phone)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [user.organisationId, body.name, body.email, hash, body.role, gender, body.phone ?? null],
+      `INSERT INTO users (organisation_id, name, email, password_hash, must_change_password, role, gender, phone, phone_hash)
+       VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?)`,
+      [user.organisationId, body.name, body.email, hash, body.role, gender, phone.phone, phone.phone_hash],
     )
     .catch((err) => {
       if (err.code === 'ER_DUP_ENTRY') {
@@ -78,7 +82,6 @@ async function update(user, id, body) {
   const params = [];
   for (const [key, column] of [
     ['name', 'name'],
-    ['phone', 'phone'],
     ['isActive', 'is_active'],
   ]) {
     if (body[key] !== undefined) {
@@ -86,21 +89,23 @@ async function update(user, id, body) {
       params.push(body[key]);
     }
   }
+  if (body.phone !== undefined) {
+    const phone = phoneColumns(body.phone);
+    sets.push('phone = ?', 'phone_hash = ?');
+    params.push(phone.phone, phone.phone_hash);
+  }
   if (body.role !== undefined) {
     sets.push('role = ?', 'gender = ?');
     params.push(body.role, MANAGER_GENDER[body.role]);
   }
   if (body.password) {
-    sets.push('password_hash = ?');
+    sets.push('password_hash = ?', 'must_change_password = 1');
     params.push(await bcrypt.hash(body.password, env.BCRYPT_ROUNDS));
   }
   if (sets.length) {
     await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
     if (body.isActive === false || body.password || body.role !== undefined) {
-      await pool.query(
-        'UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL',
-        [id],
-      );
+      await revokeUserSessions(id, body.password ? 'password_reset' : 'account_changed');
     }
     await logAudit({
       organisationId: user.organisationId,

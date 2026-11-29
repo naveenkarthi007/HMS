@@ -4,6 +4,7 @@ const { getPagination, getSort, likeParam, Where } = require('../../utils/pagina
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
 const { getManagedGender } = require('../../utils/roles');
 const { logAudit } = require('../audit/service');
+const { decryptRows } = require('../../utils/personalData');
 const { hostelImportRow } = require('./validation');
 
 /**
@@ -152,7 +153,7 @@ async function getById(user, id) {
       WHERE hw.hostel_id = ? ORDER BY u.name`,
     [id],
   );
-  return { ...hostel, wardens };
+  return { ...hostel, wardens: decryptRows(wardens, ['phone']) };
 }
 
 /** Throws 404 unless the hostel exists inside the user's scope. */

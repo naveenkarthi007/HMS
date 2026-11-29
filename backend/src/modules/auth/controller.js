@@ -1,70 +1,113 @@
 const env = require('../../config/env');
 const service = require('./service');
+const authenticate = require('../../middleware/authenticate');
 const { sendData } = require('../../utils/pagination');
 
 const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
-const REFRESH_PATH = '/api/v1/auth';
 
-function getBaseCookie(req) {
-  const isHttps = Boolean(req.secure || req.headers?.['x-forwarded-proto'] === 'https');
-  return {
-    httpOnly: true,
-    secure: env.isProd ? isHttps : false,
-    sameSite: 'lax',
-  };
+/**
+ * Cookies are scoped to the API path the browser actually used (/api/v1 or /hostel/api/v1):
+ * the access token goes only to API calls and the refresh token only to /auth endpoints.
+ * HttpOnly (no JavaScript access), SameSite=Strict (never sent by other sites), Secure in production.
+ */
+function cookiePaths(req) {
+  const apiBase = req.baseUrl.replace(/\/auth\/?$/, '') || '/api/v1';
+  return { access: apiBase, refresh: `${apiBase}/auth` };
+}
+
+function cookieOptions(path, maxAge) {
+  return { httpOnly: true, secure: env.cookieSecure, sameSite: 'strict', path, maxAge };
+}
+
+/** Cookies set by older versions (path "/" or "/api/v1/auth"); removed so they can never be replayed. */
+function clearLegacyCookies(res) {
+  const legacy = { httpOnly: true, secure: env.cookieSecure, sameSite: 'lax' };
+  res.clearCookie(ACCESS_COOKIE, { ...legacy, path: '/' });
+  res.clearCookie(REFRESH_COOKIE, { ...legacy, path: '/' });
+  res.clearCookie(REFRESH_COOKIE, { ...legacy, path: '/api/v1/auth' });
 }
 
 function setAuthCookies(req, res, { access, refresh }) {
-  const baseCookie = getBaseCookie(req);
-  res.cookie(ACCESS_COOKIE, access.token, {
-    ...baseCookie,
-    path: '/',
-    maxAge: env.ACCESS_TOKEN_TTL_MINUTES * 60 * 1000,
-  });
-  res.cookie(REFRESH_COOKIE, refresh.token, {
-    ...baseCookie,
-    path: '/',
-    maxAge: env.REFRESH_TOKEN_TTL_DAYS * 86400 * 1000,
-  });
+  const paths = cookiePaths(req);
+  clearLegacyCookies(res);
+  res.cookie(ACCESS_COOKIE, access.token, cookieOptions(paths.access, env.ACCESS_TOKEN_TTL_MINUTES * 60 * 1000));
+  res.cookie(
+    REFRESH_COOKIE,
+    refresh.token,
+    cookieOptions(paths.refresh, Math.max(0, new Date(refresh.expiresAt).getTime() - Date.now())),
+  );
 }
 
 function clearAuthCookies(req, res) {
-  const baseCookie = getBaseCookie(req);
-  res.clearCookie(ACCESS_COOKIE, { ...baseCookie, path: '/' });
-  res.clearCookie(REFRESH_COOKIE, { ...baseCookie, path: '/' });
+  const paths = cookiePaths(req);
+  clearLegacyCookies(res);
+  res.clearCookie(ACCESS_COOKIE, cookieOptions(paths.access));
+  res.clearCookie(REFRESH_COOKIE, cookieOptions(paths.refresh));
+}
+
+function sessionPayload(result) {
+  return {
+    user: result.user,
+    accessTokenExpiresAt: result.access.expiresAt,
+    viewOrganisation: result.viewOrganisation ?? null,
+  };
 }
 
 async function login(req, res) {
-  const result = await service.login(req.body, { ip: req.ip });
+  const result = await service.login(req.body, req);
   setAuthCookies(req, res, result);
-  sendData(res, { user: result.user, accessTokenExpiresAt: result.access.expiresAt });
+  sendData(res, sessionPayload(result));
 }
 
 async function refresh(req, res) {
   try {
-    const result = await service.refresh(req.cookies?.[REFRESH_COOKIE]);
+    const result = await service.refresh(req.cookies?.[REFRESH_COOKIE], req);
     setAuthCookies(req, res, result);
-    sendData(res, { user: result.user, accessTokenExpiresAt: result.access.expiresAt });
+    sendData(res, sessionPayload(result));
   } catch (err) {
-    clearAuthCookies(req, res);
+    // A lost race between tabs must not delete the cookies the other tab just received.
+    if (err.code !== 'REFRESH_TOKEN_ROTATED') clearAuthCookies(req, res);
     throw err;
   }
 }
 
 async function logout(req, res) {
-  await service.logout(req.cookies?.[REFRESH_COOKIE]);
+  await service.logout({ refreshToken: req.cookies?.[REFRESH_COOKIE], accessToken: req.cookies?.[ACCESS_COOKIE] });
   clearAuthCookies(req, res);
   sendData(res, { loggedOut: true });
 }
 
+/**
+ * First load of the app. Always 200: tells the client who is signed in, or whether a refresh
+ * cookie is present so it can try to resume the session.
+ */
+async function session(req, res) {
+  const { user } = await authenticate.resolveUser(req);
+  if (!user) {
+    sendData(res, { authenticated: false, canRefresh: Boolean(req.cookies?.[REFRESH_COOKIE]) });
+    return;
+  }
+  const current = await service.currentSession(user, req.cookies?.[ACCESS_COOKIE]);
+  if (!current) {
+    sendData(res, { authenticated: false, canRefresh: false });
+    return;
+  }
+  sendData(res, { authenticated: true, ...current });
+}
+
 async function me(req, res) {
-  sendData(res, await service.me(req.user.id));
+  sendData(res, await service.me(req.user));
 }
 
 async function changePassword(req, res) {
-  await service.changePassword(req.user, req.body);
-  sendData(res, { updated: true });
+  const result = await service.changePassword(req.user, req.body, req);
+  setAuthCookies(req, res, result);
+  sendData(res, { updated: true, user: result.user, accessTokenExpiresAt: result.access.expiresAt });
 }
 
-module.exports = { login, refresh, logout, me, changePassword };
+async function setViewOrganisation(req, res) {
+  sendData(res, await service.setViewOrganisation(req.user, req.body.organisationId));
+}
+
+module.exports = { login, refresh, logout, session, me, changePassword, setViewOrganisation };

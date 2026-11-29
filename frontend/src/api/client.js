@@ -1,81 +1,106 @@
 import axios from 'axios';
 
-export const API_BASE = '/hostel/api/v1';
-const SESSION_KEY = 'hms.session';
+/**
+ * The app is served under Vite's `base` (e.g. /hostel/) and the API lives next to it
+ * (/hostel/api/v1), both behind the same origin: cookies stay first-party and no CORS is needed.
+ */
+const BASE_URL = import.meta.env.BASE_URL || '/';
+export const API_BASE = `${BASE_URL.replace(/\/$/, '')}/api/v1`;
+
+/** Refresh the access token this long before it expires. */
 const REFRESH_MARGIN_MS = 30 * 1000;
 
 /**
- * A tiny, non-sensitive marker in localStorage that tells us a session *may* exist
- * (the real tokens live in httpOnly cookies). It lets us skip calling /auth/me for
- * anonymous visitors and refresh the access token shortly before it expires.
+ * Nothing about the session is stored in the browser (no localStorage / sessionStorage):
+ * the tokens live in httpOnly cookies and the expiry below only lives in memory.
+ * After a reload the app asks the API (`GET /auth/session`) who is signed in.
  */
-export const session = {
-  get() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  },
-  set(accessTokenExpiresAt) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ exp: accessTokenExpiresAt }));
+let accessTokenExpiresAt = null;
+export const sessionClock = {
+  set(expiresAt) {
+    accessTokenExpiresAt = typeof expiresAt === 'number' ? expiresAt : null;
   },
   clear() {
-    localStorage.removeItem(SESSION_KEY);
+    accessTokenExpiresAt = null;
   },
 };
-
-const VIEW_ORG_KEY = 'hms.viewOrg';
 
 /**
- * Platform view: the organisation a super admin is currently looking at (read-only).
- * Sent as `X-Organisation-Id`; the API ignores it for every other role.
+ * Platform view: the organisation a super admin is working in. Kept in memory and sent as
+ * `X-Organisation-Id` from organisation pages (everything outside /super/*). The API only
+ * honours it for super admins.
  */
-export const viewOrg = {
-  get() {
-    try {
-      const raw = localStorage.getItem(VIEW_ORG_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  },
-  set(org) {
-    localStorage.setItem(VIEW_ORG_KEY, JSON.stringify({ id: org.id, name: org.name, code: org.code }));
-  },
-  clear() {
-    localStorage.removeItem(VIEW_ORG_KEY);
-  },
-};
+let platformOrganisationId = null;
+export function setPlatformOrganisation(org) {
+  platformOrganisationId = org?.id ?? null;
+}
+
+/** Current route inside the app, without the base path (/hostel/admin/x → /admin/x). */
+function appPath() {
+  const { pathname } = window.location;
+  const base = BASE_URL.replace(/\/$/, '');
+  return base && pathname.startsWith(base) ? pathname.slice(base.length) || '/' : pathname;
+}
 
 const api = axios.create({
   baseURL: API_BASE,
   withCredentials: true,
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    // Required by the API on every state-changing request (CSRF defence; see backend middleware/csrf.js).
+    'X-Requested-With': 'XMLHttpRequest',
+  },
   timeout: 30000,
 });
 
 let refreshPromise = null;
 let sessionExpiredHandler = null;
+let passwordChangeHandler = null;
 
 export function onSessionExpired(handler) {
   sessionExpiredHandler = handler;
 }
 
-const isAuthUrl = (url = '') => /\/auth\/(login|refresh|logout)$/.test(url);
+/** Called when the API says the signed-in user must set a new password first. */
+export function onPasswordChangeRequired(handler) {
+  passwordChangeHandler = handler;
+}
 
-/** Refreshes the access token once, even when many requests ask for it at the same time. */
+const isAuthUrl = (url = '') => /\/auth\/(login|refresh|logout|session)$/.test(url);
+
+/** Asks the API who is signed in. Never throws for "nobody"; returns `{ authenticated, ... }`. */
+export async function fetchSession() {
+  const res = await api.get('/auth/session');
+  return res.data.data;
+}
+
+/**
+ * Refreshes the access token once, even when many requests ask at the same time.
+ * If the refresh is refused because another tab already rotated the token, the cookies in the
+ * browser are already fresh: confirm with /auth/session before giving up on the session.
+ */
 export function refreshSession() {
   if (!refreshPromise) {
-    refreshPromise = axios
-      .post(`${API_BASE}/auth/refresh`, null, { withCredentials: true })
+    refreshPromise = api
+      // `{}`, not `null`: axios would send the literal body `null`, which express.json() rejects (400).
+      .post('/auth/refresh', {})
       .then((res) => {
-        session.set(res.data.data.accessTokenExpiresAt);
+        sessionClock.set(res.data.data.accessTokenExpiresAt);
         return res.data.data;
       })
-      .catch((err) => {
-        session.clear();
+      .catch(async (err) => {
+        if (err?.response?.status === 401) {
+          try {
+            const current = await fetchSession();
+            if (current.authenticated) {
+              sessionClock.set(current.accessTokenExpiresAt);
+              return current;
+            }
+          } catch {
+            /* fall through to sign-out */
+          }
+        }
+        sessionClock.clear();
         if (sessionExpiredHandler) sessionExpiredHandler();
         throw err;
       })
@@ -86,18 +111,13 @@ export function refreshSession() {
   return refreshPromise;
 }
 
-// Proactive refresh: avoid sending a request with an access token we know has expired.
 api.interceptors.request.use(async (config) => {
-  if (isAuthUrl(config.url)) return config;
-  const current = session.get();
-  if (current?.exp && Date.now() > current.exp - REFRESH_MARGIN_MS) {
+  // Proactive refresh: avoid sending a request with an access token we know has expired.
+  if (!isAuthUrl(config.url) && accessTokenExpiresAt && Date.now() > accessTokenExpiresAt - REFRESH_MARGIN_MS) {
     await refreshSession();
   }
-  // Only the organisation pages (/admin/*) look inside the viewed organisation;
-  // the platform pages (/super/*) always see every organisation.
-  const org = viewOrg.get();
-  if (org?.id && window.location.pathname.startsWith('/admin')) {
-    config.headers.set('X-Organisation-Id', String(org.id));
+  if (platformOrganisationId && !appPath().startsWith('/super')) {
+    config.headers.set('X-Organisation-Id', String(platformOrganisationId));
   }
   return config;
 });
@@ -108,10 +128,14 @@ api.interceptors.response.use(
   async (error) => {
     const original = error.config;
     const status = error.response?.status;
-    if (status === 401 && original && !original._retry && !isAuthUrl(original.url) && session.get()) {
+    const code = error.response?.data?.error?.code;
+    if (status === 401 && original && !original._retry && !isAuthUrl(original.url)) {
       original._retry = true;
       await refreshSession();
       return api(original);
+    }
+    if (status === 403 && code === 'PASSWORD_CHANGE_REQUIRED' && passwordChangeHandler) {
+      passwordChangeHandler();
     }
     return Promise.reject(error);
   },
@@ -154,7 +178,7 @@ export async function downloadCsv(path, params = {}) {
   }
   const disposition = res.headers['content-disposition'] || '';
   const match = disposition.match(/filename="?([^";]+)"?/);
-  const filename = match ? match[1] : 'export.csv';
+  const filename = match ? match[1].replace(/[^\w.-]/g, '_') : 'export.csv';
   const url = URL.createObjectURL(res.data);
   const link = document.createElement('a');
   link.href = url;
@@ -171,8 +195,9 @@ export const uploadCsv = (path, body) => unwrapData(api.post(path, body, { timeo
 
 export function getErrorMessage(error, fallback = 'Something went wrong') {
   if (error?.response?.data?.error?.message) return error.response.data.error.message;
-  if (error?.code === 'ECONNABORTED') return 'The server took too long to respond';
-  if (error?.message === 'Network Error') return 'Cannot reach the server. Is the API running?';
+  if (error?.response?.status === 429) return 'Too many requests. Please wait a moment and try again.';
+  if (error?.code === 'ECONNABORTED') return 'The server took too long to respond. Please try again.';
+  if (error?.message === 'Network Error') return 'Cannot reach the server. Check your connection and try again.';
   return error?.message || fallback;
 }
 

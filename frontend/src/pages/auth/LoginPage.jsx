@@ -16,7 +16,9 @@ const schema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-const DEMO_PASSWORD = 'Password@123';
+/** Demo shortcuts exist only in development builds; production bundles never contain them. */
+const SHOW_DEMO_ACCOUNTS = import.meta.env.DEV;
+const DEMO_PASSWORD = SHOW_DEMO_ACCOUNTS ? 'Password@123' : '';
 const DEMO_ACCOUNTS = [
   { label: 'Super admin', email: 'super@hms.dev' },
   { label: 'Org admin', email: 'admin@git.edu' },
@@ -47,7 +49,11 @@ export default function LoginPage() {
   } = useForm({ resolver: zodResolver(schema), defaultValues: { email: '', password: '' } });
 
   if (status === 'loading') return <FullPageSpinner />;
-  if (status === 'authenticated' && user) return <Navigate to={ROLE_HOME[user.role]} replace />;
+  if (status === 'authenticated' && user) {
+    // Go back to the page the visitor was redirected from (ProtectedRoute stores it), else their home.
+    const from = safeRedirect(location.state?.from);
+    return <Navigate to={from && from !== '/' ? from : ROLE_HOME[user.role]} replace />;
+  }
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError('');
@@ -107,6 +113,7 @@ export default function LoginPage() {
           </form>
         </div>
 
+        {SHOW_DEMO_ACCOUNTS && (
         <div className="card mt-4 p-5">
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
             Demo accounts · password {DEMO_PASSWORD}
@@ -125,6 +132,7 @@ export default function LoginPage() {
             ))}
           </div>
         </div>
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
-import { onSessionExpired, session } from '../api/client';
+import { fetchSession, onPasswordChangeRequired, onSessionExpired, refreshSession, sessionClock } from '../api/client';
 import { usePlatformView } from './PlatformViewContext';
 
 const AuthContext = createContext(null);
@@ -15,73 +15,90 @@ export const ROLE_HOME = {
   student: '/student/home',
 };
 
+/**
+ * Who is signed in. Nothing is persisted in the browser: on every page load the API is asked
+ * (`GET /auth/session`, then a token refresh if only the refresh cookie is left).
+ */
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
-  const { reset: resetPlatformView } = usePlatformView();
+  const { reset: resetPlatformView, restore: restorePlatformView } = usePlatformView();
   const [user, setUser] = useState(null);
-  const [status, setStatus] = useState(() => (session.get() ? 'loading' : 'anonymous'));
+  const [status, setStatus] = useState('loading');
   const bootstrapped = useRef(false);
 
-  const clearSession = useCallback(() => {
-    session.clear();
+  /** Drops everything that belonged to the previous user: session clock, platform view, cached data. */
+  const signedOut = useCallback(() => {
+    sessionClock.clear();
     resetPlatformView();
     setUser(null);
     setStatus('anonymous');
     queryClient.clear();
   }, [queryClient, resetPlatformView]);
 
-  useEffect(() => {
-    onSessionExpired(() => {
-      resetPlatformView();
-      setUser(null);
-      setStatus('anonymous');
-      queryClient.clear();
-    });
-    return () => onSessionExpired(null);
-  }, [queryClient, resetPlatformView]);
+  const signedIn = useCallback(
+    (data) => {
+      sessionClock.set(data.accessTokenExpiresAt);
+      restorePlatformView(data.user?.role === 'super_admin' ? data.viewOrganisation : null);
+      setUser(data.user);
+      setStatus('authenticated');
+    },
+    [restorePlatformView],
+  );
 
-  // Restore the session on first load only when one may exist.
+  useEffect(() => {
+    onSessionExpired(signedOut);
+    onPasswordChangeRequired(() => setUser((current) => (current ? { ...current, mustChangePassword: true } : current)));
+    return () => {
+      onSessionExpired(null);
+      onPasswordChangeRequired(null);
+    };
+  }, [signedOut]);
+
+  // Restore the session on first load (the httpOnly cookies are the only state).
   useEffect(() => {
     if (bootstrapped.current) return;
     bootstrapped.current = true;
-    if (!session.get()) return;
-    authApi
-      .me()
-      .then((me) => {
-        setUser(me);
-        setStatus('authenticated');
-      })
-      .catch(() => {
-        session.clear();
-        setUser(null);
-        setStatus('anonymous');
-      });
-  }, []);
+    (async () => {
+      try {
+        let current = await fetchSession();
+        if (!current.authenticated && current.canRefresh) {
+          current = { authenticated: true, ...(await refreshSession()) };
+        }
+        if (current.authenticated && current.user) signedIn(current);
+        else signedOut();
+      } catch {
+        signedOut();
+      }
+    })();
+  }, [signedIn, signedOut]);
 
   const login = useCallback(
     async (credentials) => {
       const result = await authApi.login(credentials);
-      resetPlatformView();
       queryClient.clear();
-      session.set(result.accessTokenExpiresAt);
-      setUser(result.user);
-      setStatus('authenticated');
+      signedIn(result);
       return result.user;
     },
-    [queryClient, resetPlatformView],
+    [queryClient, signedIn],
   );
 
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
     } finally {
-      clearSession();
+      signedOut();
     }
-  }, [clearSession]);
+  }, [signedOut]);
+
+  /** After a password change the API returns fresh tokens and the updated user. */
+  const passwordChanged = useCallback((result) => {
+    sessionClock.set(result.accessTokenExpiresAt);
+    setUser(result.user);
+  }, []);
 
   const value = useMemo(
-    () => ({ user, status, isAuthenticated: status === 'authenticated', login, logout, setUser }),
-    [user, status, login, logout],
+    () => ({ user, status, isAuthenticated: status === 'authenticated', login, logout, setUser, passwordChanged }),
+    [user, status, login, logout, passwordChanged],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

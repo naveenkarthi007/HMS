@@ -3,6 +3,7 @@ const AppError = require('../../utils/AppError');
 const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
 const { logAudit } = require('../audit/service');
 const { studentActiveRoomScope } = require('../hostels/service');
+const { decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 
 const SORTS = { outAt: 'o.out_at', createdAt: 'o.created_at', student: 'u.name' };
 
@@ -31,7 +32,7 @@ const SELECT = `
 const nowUtc = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 
 function normalise(row) {
-  return row && { ...row, isLate: Boolean(row.isLate) };
+  return row && { ...decryptFields(row, USER_CONTACT_FIELDS), isLate: Boolean(row.isLate) };
 }
 
 function scopeWhere(user) {

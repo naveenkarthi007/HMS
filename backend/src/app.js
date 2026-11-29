@@ -1,14 +1,17 @@
+const crypto = require('crypto');
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
 
 const env = require('./config/env');
 const { pool } = require('./config/db');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
+const { csrfProtection } = require('./middleware/csrf');
+const { identifyRequester, apiLimiter, bulkLimits } = require('./middleware/rateLimits');
 const asyncHandler = require('./utils/asyncHandler');
+const { securityLog } = require('./utils/securityLog');
 
 const authRoutes = require('./modules/auth/routes');
 const organisationRoutes = require('./modules/organisations/routes');
@@ -28,60 +31,101 @@ const applicationRoutes = require('./modules/applications/routes');
 const outingRoutes = require('./modules/outings/routes');
 const auditRoutes = require('./modules/audit/routes');
 
+/** The API is served at /api/v1 and, behind the production reverse proxy, at /hostel/api/v1. */
+const API_PREFIXES = ['/api/v1', '/hostel/api/v1'];
+
 const app = express();
 
 app.disable('x-powered-by');
 app.set('etag', false);
-app.set('trust proxy', 1);
+app.set('trust proxy', env.trustProxy);
 
-app.use(helmet());
-const allowedOrigins = [
-  env.CORS_ORIGIN,
-  'https://naveenkarthim.site',
-  'https://jenkins.naveenkarthim.site',
-  'http://localhost',
-  'https://localhost',
-  'http://127.0.0.1',
-].filter(Boolean);
+// Correlation id for logs and 5xx responses.
+app.use((req, res, next) => {
+  req.id = crypto.randomUUID();
+  res.setHeader('X-Request-Id', req.id);
+  next();
+});
 
+// The API only ever returns JSON or CSV downloads: forbid everything a browser could render or frame.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'none'"],
+        formAction: ["'none'"],
+      },
+    },
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    crossOriginOpenerPolicy: { policy: 'same-origin' },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'no-referrer' },
+    strictTransportSecurity: env.isProd ? { maxAge: 31536000, includeSubDomains: true } : false,
+  }),
+);
+
+// Responses contain personal data: never let a browser or proxy store them.
+app.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  next();
+});
+
+// Credentialed CORS only for exact, configured origins (the SPA itself is same-origin and needs none).
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      if (
-        allowedOrigins.includes(origin) ||
-        origin.endsWith('.naveenkarthim.site') ||
-        origin.startsWith('http://localhost:') ||
-        origin.startsWith('https://localhost:')
-      ) {
-        return callback(null, origin);
-      }
+      if (!origin || env.corsOrigins.includes(origin)) return callback(null, origin || false);
       return callback(null, false);
     },
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'X-Requested-With', 'X-Organisation-Id'],
+    exposedHeaders: ['Content-Disposition', 'X-Row-Count', 'X-Request-Id', 'Retry-After'],
+    maxAge: 600,
   }),
 );
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: false }));
-app.use(cookieParser());
-if (env.NODE_ENV !== 'test') app.use(morgan(env.isDev ? 'dev' : 'combined'));
-
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 2000,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests, slow down.', details: null } },
+app.use((req, res, next) => {
+  const origin = req.get('origin');
+  if (origin && req.method === 'OPTIONS' && !env.corsOrigins.includes(origin)) {
+    securityLog('cors_blocked', req, { origin });
+  }
+  next();
 });
 
+// JSON bodies only. CSV imports get a larger limit; everything else stays small.
+const smallJson = express.json({ limit: '256kb' });
+const largeJson = express.json({ limit: '2mb' });
+app.use((req, res, next) => (/\/import\/?$/.test(req.path) ? largeJson : smallJson)(req, res, next));
+app.use(cookieParser());
+
+if (!env.isTest) {
+  morgan.token('id', (req) => req.id);
+  morgan.token('user', (req) => (req.user ? String(req.user.id) : '-'));
+  app.use(
+    morgan(env.isDev ? 'dev' : ':remote-addr :id :user ":method :url" :status :res[content-length] :response-time ms', {
+      skip: (req) => env.isProd && req.path.endsWith('/health'),
+    }),
+  );
+}
+
 const api = express.Router();
+
+api.use(identifyRequester);
+api.use(apiLimiter);
+api.use(csrfProtection);
+api.use(bulkLimits);
 
 api.get(
   '/health',
   asyncHandler(async (req, res) => {
     await pool.query('SELECT 1');
-    res.json({ success: true, data: { status: 'ok', db: 'up', time: new Date().toISOString() } });
+    res.json({ success: true, data: { status: 'ok' } });
   }),
 );
 
@@ -103,7 +147,7 @@ api.use('/applications', applicationRoutes);
 api.use('/outings', outingRoutes);
 api.use('/audit-logs', auditRoutes);
 
-app.use(['/api/v1', '/hostel/api/v1'], apiLimiter, api);
+app.use(API_PREFIXES, api);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

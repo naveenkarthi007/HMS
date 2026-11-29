@@ -1,11 +1,32 @@
 {
     email {$ACME_EMAIL:admin@example.com}
+
+    servers {
+        # Only the Cloudflare tunnel (loopback, same network namespace) and private Docker networks
+        # may tell Caddy the real client IP. Everyone else's X-Forwarded-For is ignored and replaced,
+        # so rate limits in the API cannot be dodged with a forged header.
+        trusted_proxies static private_ranges
+        client_ip_headers CF-Connecting-IP X-Forwarded-For
+    }
 }
 
-:80, :5173 {
+# Shared site configuration (imported by both site blocks below).
+(hms_site) {
     encode gzip zstd
 
-    # API reverse proxy
+    header {
+        # Security headers for the single-page app (the API sets its own, stricter ones).
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        Cross-Origin-Opener-Policy "same-origin"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+        -Server
+    }
+
+    # API reverse proxy (the API answers with Cache-Control: no-store).
     handle /hostel/api/* {
         reverse_proxy backend:5000
     }
@@ -20,6 +41,15 @@
     # Serve React SPA under /hostel/*
     handle_path /hostel/* {
         root * /srv
+
+        # Fingerprinted build files never change: cache them. They contain code only, no user data.
+        @assets path /assets/*
+        header @assets Cache-Control "public, max-age=31536000, immutable"
+
+        # The HTML shell is always re-validated so a new release is picked up immediately.
+        @shell not path /assets/*
+        header @shell Cache-Control "no-cache"
+
         try_files {path} /index.html
         file_server
     }
@@ -30,27 +60,12 @@
     }
 }
 
+# Plain HTTP for the Cloudflare tunnel (TLS ends at Cloudflare) and the HTTP→HTTPS entry point.
+:80, :5173 {
+    import hms_site
+}
+
 {$DOMAIN:localhost} {
-    encode gzip zstd
     tls internal
-
-    handle /hostel/api/* {
-        reverse_proxy backend:5000
-    }
-    handle /api/* {
-        reverse_proxy backend:5000
-    }
-
-    @hostel_exact path /hostel
-    redir @hostel_exact /hostel/ 308
-
-    handle_path /hostel/* {
-        root * /srv
-        try_files {path} /index.html
-        file_server
-    }
-
-    handle {
-        redir * /hostel/ 308
-    }
+    import hms_site
 }

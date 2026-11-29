@@ -19,9 +19,11 @@ done
 echo "[backend] Database connected. Running migrations..."
 npm run migrate
 
+# Demo data wipes every table. The seed itself refuses to run in production unless
+# ALLOW_DEMO_SEED=true is set AND the database has no organisations yet.
 if [ "$SEED_DB" = "true" ]; then
-  echo "[backend] SEED_DB=true: Populating demo/initial seed data..."
-  npm run seed || echo "[backend] Seeding skipped or already populated."
+  echo "[backend] SEED_DB=true: trying to load demo data (only into an empty database)..."
+  npm run seed || echo "[backend] Demo data not loaded (database already has data, or ALLOW_DEMO_SEED is not true)."
 fi
 
 echo "[backend] Starting API server on port ${PORT:-5000}..."

@@ -1,6 +1,22 @@
 const env = require('./config/env');
 const { pool, healthCheck } = require('./config/db');
 const app = require('./app');
+const { cleanupExpired } = require('./modules/auth/sessions');
+
+const CLEANUP_EVERY_MS = 60 * 60 * 1000;
+
+function startHousekeeping() {
+  const run = () =>
+    cleanupExpired()
+      .then(({ refreshTokens, sessions }) => {
+        if (refreshTokens || sessions) {
+          console.log(`[housekeeping] removed ${refreshTokens} expired refresh tokens, ${sessions} ended sessions`);
+        }
+      })
+      .catch((err) => console.error('[housekeeping] cleanup failed:', err.code || err.message));
+  run();
+  return setInterval(run, CLEANUP_EVERY_MS).unref();
+}
 
 async function start() {
   try {
@@ -12,8 +28,13 @@ async function start() {
   }
 
   const server = app.listen(env.PORT, () => {
-    console.log(`[api] Hostel Management API listening on http://localhost:${env.PORT}/api/v1 (${env.NODE_ENV})`);
+    console.log(`[api] Hostel Management API listening on port ${env.PORT} (${env.NODE_ENV})`);
   });
+
+  // Slow-client protection; keep-alive longer than the reverse proxy's so it never reuses a closed socket.
+  server.requestTimeout = 120 * 1000;
+  server.headersTimeout = 30 * 1000;
+  server.keepAliveTimeout = 65 * 1000;
 
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE') {
@@ -26,19 +47,25 @@ async function start() {
     process.exit(1);
   });
 
+  const housekeeping = startHousekeeping();
+
+  let stopping = false;
   const shutdown = (signal) => {
+    if (stopping) return;
+    stopping = true;
     console.log(`[api] ${signal} received, shutting down...`);
+    clearInterval(housekeeping);
     server.close(() => {
       pool.end().finally(() => process.exit(0));
     });
-    setTimeout(() => process.exit(0), 5000).unref();
+    setTimeout(() => process.exit(0), 10000).unref();
   };
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[api] Unhandled promise rejection:', reason);
+  console.error('[api] Unhandled promise rejection:', reason instanceof Error ? reason.message : reason);
 });
 
 start();

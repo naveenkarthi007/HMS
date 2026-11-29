@@ -48,23 +48,32 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 ## Environment variables (`backend/.env`)
 
+Copy `backend/.env.example` to `backend/.env` and fill it in. For Docker, copy `.env.docker.example` to `.env`.
+
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
 | `NODE_ENV` | no | `development` | `development`, `test` or `production` |
 | `PORT` | no | `5000` | API port |
-| `CORS_ORIGIN` | no | `http://localhost:5173` | The only origin allowed by CORS |
+| `CORS_ORIGINS` / `CORS_ORIGIN` | no | `http://localhost:5173` in dev | Exact browser origins allowed to call the API with cookies (comma separated). The SPA itself is same-origin and needs none |
+| `TRUST_PROXY` | no | `loopback` (dev), `loopback, uniquelocal` (prod) | Reverse proxies trusted for the client IP (rate limits) |
+| `COOKIE_SECURE` | no | `true` in production | Auth cookies only over HTTPS |
 | `DB_HOST` | yes | — | MySQL host, e.g. `127.0.0.1` |
 | `DB_PORT` | no | `3306` | MySQL port |
 | `DB_USER` | yes | — | MySQL user |
-| `DB_PASSWORD` | yes | — | MySQL password (may be empty: `DB_PASSWORD=`) |
+| `DB_PASSWORD` | yes | — | MySQL password (may be empty in development; required in production) |
 | `DB_NAME` | yes | — | Database name (letters, digits, `_`) |
+| `DB_POOL_MAX` / `DB_QUEUE_LIMIT` | no | `10` / `200` | Pool size and how many requests may wait for a connection (beyond that: `503`) |
+| `DB_CONNECT_TIMEOUT_MS` / `DB_IDLE_TIMEOUT_MS` / `DB_QUERY_TIMEOUT_MS` | no | `10000` / `60000` / `15000` | Connect timeout, idle connection close, SELECT time limit |
+| `DB_SSL` / `DB_SSL_CA` | no | `off` | `required` = TLS to MySQL with certificate verification |
 | `JWT_ACCESS_SECRET` | yes | — | ≥ 32 chars, signs 15-minute access tokens |
 | `JWT_REFRESH_SECRET` | yes | — | ≥ 32 chars, different from the access secret, signs 7-day refresh tokens |
 | `ACCESS_TOKEN_TTL_MINUTES` | no | `15` | Access token lifetime |
 | `REFRESH_TOKEN_TTL_DAYS` | no | `7` | Refresh token lifetime |
-| `BCRYPT_ROUNDS` | no | `12` | bcrypt cost factor |
+| `SESSION_MAX_DAYS` | no | `30` | A sign-in ends after this, however often it is refreshed |
+| `BCRYPT_ROUNDS` | no | `12` | bcrypt cost factor (older hashes are upgraded at the next sign-in) |
+| `DATA_ENCRYPTION_KEY` | yes | — | 32 random bytes (base64 or hex). Encrypts phone numbers, guardian details and addresses. **Back it up**: without it those fields cannot be decrypted |
 
-The API validates these with zod on start-up and exits with a readable list of problems if anything is missing or invalid. It also checks that MySQL is reachable and that migrations have been applied, and explains what to do if not (for example *"Cannot reach MySQL at 127.0.0.1:3306 … Is the MySQL 8 server running?"*).
+The API validates these with zod on start-up and exits with a readable list of problems if anything is missing or invalid (in production it also refuses example/placeholder secrets). It also checks that MySQL is reachable and that migrations have been applied, and explains what to do if not (for example *"Cannot reach MySQL at 127.0.0.1:3306 … Is the MySQL 8 server running?"*).
 
 ## Scripts
 
@@ -86,7 +95,7 @@ Frontend (`frontend/`): `dev`, `build`, `preview`, `lint`, `lint:fix`, `format`.
 
 ## Demo logins
 
-Every demo account uses the password **`Password@123`**. The login page has one-click buttons that fill them in.
+Every demo account uses the password **`Password@123`**. In development builds the login page has one-click buttons that fill them in (production builds never contain them). Accounts that an admin creates, resets or imports must choose their own password at the first sign-in; the demo accounts are seeded without that requirement.
 
 | Role | Email | Notes |
 | --- | --- | --- |
@@ -108,29 +117,32 @@ Seed data per organisation: 1 org admin, 2 wardens, 2 male + 2 female hostels, 1
 
 | Role | Can do |
 | --- | --- |
-| `super_admin` | Create / edit / deactivate organisations, create and (de)activate org admins, platform overview (per-organisation stats, users by role, recent activity), and **read-only platform view** of any organisation's pages via the organisation switcher |
+| `super_admin` | Create / edit / deactivate organisations, create and (de)activate org admins, platform overview (per-organisation stats, users by role, recent activity), audit logs, and **platform view**: open any organisation via the switcher and work in it with org-admin rights |
 | `org_admin` | Hostels, rooms, wardens (and their hostel assignments), hostel managers (boys/girls), students (incl. CSV import), first-year hostel applications, allocations, mess menu, outings, complaints, leaves, attendance, notices, dashboard — for one organisation |
 | `boys_hostel_manager` / `girls_hostel_manager` | Same permissions as `org_admin` (except managing hostel managers), strictly scoped to male (boys) or female (girls) hostels, students, wardens, and operations |
 | `warden` | Only their assigned hostels: view residents, mark attendance, approve/reject leaves, approve outings and mark students out / back, handle complaints, set the mess menu, publish notices for their hostels, dashboard |
-| `student` | View own room, roommates and wardens, book a hostel (first-year only), see the mess menu, request outings, raise complaints, apply for / cancel leave, read notices, view attendance, edit contact details, change password |
+| `student` | View own room, roommates and wardens, book a hostel (first-year only), see the mess menu, request outings, raise complaints, apply for / cancel leave, read notices, view attendance, edit contact details. Passwords are managed by the hostel office (a student only sets their own at the first sign-in) |
 
 Role-based routing on the frontend (`RoleRoute`), and every API route checks role **and** organisation (`authorize` + organisation-scoped SQL in services).
 
 ## API
 
-Base path: **`/api/v1`**
+Base path: **`/api/v1`** (behind the production proxy, and in the Vite dev server, also **`/hostel/api/v1`**, same origin as the app)
 
 - Success: `{ "success": true, "data": …, "meta": { "page", "limit", "total", "totalPages" } }` (`meta` on lists)
 - Error: `{ "success": false, "error": { "code", "message", "details" } }`
-- Status codes: `400` validation (field errors in `details`), `401` unauthenticated, `403` wrong role, `404` not found / outside your organisation, `409` business rule conflicts (room full, gender mismatch, duplicates…). Stack traces only in development.
+- Status codes: `400` validation (field errors in `details`), `401` not signed in / session ended, `403` not allowed, `404` not found / outside your organisation, `409` business rule conflicts (room full, gender mismatch, duplicates…), `413` body too large, `415` non-JSON body, `429` rate limited (`Retry-After`), `503` database busy (`Retry-After`). Unknown endpoints, missing sign-in and endpoints your role may not use all answer **"Endpoints venuma?"**. Stack traces only in development.
+- Every `POST`/`PUT`/`PATCH`/`DELETE` must send `X-Requested-With: XMLHttpRequest` and a JSON body (CSRF protection); the frontend's API client does this.
 - List endpoints accept `?page=&limit=&search=&gender=male|female&hostelId=&status=&sort=` (`sort=field` or `sort=-field`).
 
 | Endpoint | Methods | Roles |
 | --- | --- | --- |
 | `/health` | GET | public |
-| `/auth/login`, `/auth/refresh`, `/auth/logout` | POST | public (login is rate-limited) |
+| `/auth/login`, `/auth/refresh`, `/auth/logout` | POST | public (login and refresh are rate-limited) |
+| `/auth/session` | GET | public: who is signed in (used on page load; never 401) |
 | `/auth/me` | GET | any signed-in user |
-| `/auth/password` | PATCH | any signed-in user |
+| `/auth/password` | PATCH | staff; students only for the first-login password |
+| `/auth/view-organisation` | PUT `{ organisationId \| null }` | super_admin (remembers the platform view on the server) |
 | `/organisations` (`/:id`, `/:id/admins`, `/:id/admins/:adminId`) | GET, POST, PATCH, DELETE | super_admin |
 | `/hostels` (`/:id`) | GET · POST, PATCH, DELETE | org_admin, warden · org_admin |
 | `/hostels/:id/rooms` | GET | org_admin, warden |
@@ -160,7 +172,7 @@ Base path: **`/api/v1`**
 | `/outings/:id/review`, `/check-out`, `/check-in` | POST | org_admin, warden |
 | `/outings/:id/cancel` | POST | student |
 
-**Platform view.** A super admin may send `X-Organisation-Id: <id>` on any organisation-scoped GET request to see exactly what that organisation's admin sees. Writes with the header are rejected with `403`; the header is ignored for every other role.
+**Platform view.** On organisation routes a super admin sends `X-Organisation-Id: <id>` and is handled exactly like that organisation's admin (reads and writes; audit logs record the super admin). Without the header those routes answer `400 ORGANISATION_REQUIRED`; an unknown id answers `404`. The header is ignored for every other role.
 
 **Notices "Send To".** `targetType` is `all`, `hostel` (one hostel), `floor` (one hostel + floors 0–5, 0 = ground) or `year` (years 1–5, optionally one hostel). Optional `startsAt` / `expiresAt` are ISO date-times; students only see notices that are live, match their gender, hostel, floor and year.
 
@@ -170,11 +182,15 @@ Required columns: `name, email, gender, register_no, department, year`. Optional
 
 ## Security
 
-- Passwords hashed with **bcrypt (cost 12)**.
-- **Access token (15 min)** and **refresh token (7 days)** are JWTs in **httpOnly, SameSite=Lax** cookies (`Secure` in production). Refresh tokens are stored hashed (SHA-256), rotated on every refresh, and reuse of a rotated token revokes all of that user's sessions.
-- The frontend refreshes the access token shortly before it expires, and retries once on a `401`.
-- `helmet`, CORS limited to `CORS_ORIGIN`, a general API rate limit, and a stricter **login rate limit** (10 failed attempts / 15 min / IP).
-- zod validation of body, query and params on every route. Parameterised SQL only.
+The full audit (findings, fixes, tests, remaining risks) is in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
+
+- Passwords hashed with **bcrypt (cost 12)**; common passwords are rejected; admin-set passwords must be replaced at the first sign-in.
+- **Server-side sessions.** Access token (15 min) and refresh token (7 days, max 30-day session) are JWTs in **HttpOnly, SameSite=Strict** cookies scoped to the API path (`Secure` in production). Every request re-checks the session and the account in the database, so logout, deactivation and password resets take effect immediately. Refresh tokens are stored hashed (SHA-256) and rotated; replaying an old one signs out all of that user's sessions.
+- **Nothing is stored in the browser** (no localStorage / sessionStorage); API responses are `Cache-Control: no-store`; the in-memory query cache is cleared on sign-in and sign-out.
+- CSRF: custom header + Origin check + JSON-only bodies on every state-changing request. CORS: exact origins only.
+- Rate limits per user (signed in) or IP (anonymous), plus per-account sign-in lockout (8 failures / 15 min).
+- Phone numbers, guardian details and addresses are **encrypted at rest** (AES-256-GCM); phone search uses a keyed blind index (full number only).
+- `helmet` with an API-only CSP, zod validation of body, query and params on every route, parameterised SQL only, structured security logs without secrets.
 - Transactions with row locks for **allocation**, **vacate** and **CSV import** (also leave review, attendance marking and warden assignment).
 - Audit log rows for logins, allocations, vacates, imports and other changes.
 

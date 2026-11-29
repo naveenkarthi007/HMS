@@ -7,6 +7,7 @@ import Modal from '../ui/Modal';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { authApi } from '../../api/auth';
+import { useAuth } from '../../context/AuthContext';
 import { passwordSchema } from '../../lib/validation';
 
 const schema = z
@@ -29,6 +30,7 @@ export default function ChangePasswordModal({ open, onClose }) {
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
   });
 
+  const { passwordChanged } = useAuth();
   const mutation = useMutation({ mutationFn: authApi.changePassword, meta: { silent: true } });
 
   const close = () => {
@@ -38,8 +40,9 @@ export default function ChangePasswordModal({ open, onClose }) {
 
   const onSubmit = handleSubmit(async ({ currentPassword, newPassword }) => {
     try {
-      await mutation.mutateAsync({ currentPassword, newPassword });
-      toast.success('Password updated');
+      const result = await mutation.mutateAsync({ currentPassword, newPassword });
+      passwordChanged(result);
+      toast.success('Password updated. Other devices have been signed out.');
       close();
     } catch (err) {
       const fieldErrors = err?.response?.data?.error?.details || {};

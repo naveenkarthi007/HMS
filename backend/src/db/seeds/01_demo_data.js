@@ -4,9 +4,13 @@
  * 40 students (20 male + 20 female), allocations, complaints, leaves, notices and attendance.
  *
  * Every demo account uses the password: Password@123
+ *
+ * DESTRUCTIVE: empties every table first. It refuses to run when NODE_ENV=production unless
+ * ALLOW_DEMO_SEED=true is set and the database holds no organisations yet.
  */
 const bcrypt = require('bcrypt');
 const env = require('../../config/env');
+const { encrypt, phoneIndex } = require('../../utils/fieldCrypto');
 
 const DEMO_PASSWORD = 'Password@123';
 
@@ -17,6 +21,7 @@ const TABLES = [
   'outing_requests',
   'hostel_applications',
   'refresh_tokens',
+  'user_sessions',
   'attendance',
   'notices',
   'leave_requests',
@@ -145,12 +150,41 @@ function demoDateOfBirth(i) {
   return `${year}-${pad((i % 12) + 1)}-${pad((i % 27) + 1)}`;
 }
 
+/** Contact details are stored encrypted, exactly as the API writes them. */
+function protect(table, row) {
+  if (table === 'users') {
+    return { must_change_password: false, ...row, phone: encrypt(row.phone), phone_hash: phoneIndex(row.phone) };
+  }
+  if (table === 'students') {
+    return {
+      ...row,
+      guardian_name: encrypt(row.guardian_name),
+      guardian_phone: encrypt(row.guardian_phone),
+      address: encrypt(row.address),
+    };
+  }
+  return row;
+}
+
 async function insert(knex, table, row) {
-  const [id] = await knex(table).insert(row);
+  const [id] = await knex(table).insert(protect(table, row));
   return id;
 }
 
+/** Never wipe a production database by accident (e.g. SEED_DB=true left on in docker-compose). */
+async function assertSafeToSeed(knex) {
+  if (!env.isProd) return;
+  if (process.env.ALLOW_DEMO_SEED !== 'true') {
+    throw new Error('Refusing to load demo data with NODE_ENV=production (set ALLOW_DEMO_SEED=true to override).');
+  }
+  const [{ total }] = await knex('organisations').count({ total: '*' });
+  if (Number(total) > 0) {
+    throw new Error('Refusing to load demo data: the database already contains organisations.');
+  }
+}
+
 exports.seed = async function seed(knex) {
+  await assertSafeToSeed(knex);
   await knex.raw('SET FOREIGN_KEY_CHECKS = 0');
   for (const table of TABLES) {
     await knex.raw('TRUNCATE TABLE ??', [table]);

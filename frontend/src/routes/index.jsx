@@ -66,12 +66,12 @@ export default function AppRoutes() {
             <Route path="/super/audit-logs" element={<AuditLogsPage />} />
           </Route>
 
-          <Route element={<RoleRoute roles={['org_admin']} platformView />}>
+          <Route element={<RoleRoute roles={['org_admin']} />}>
             <Route path="/admin/hostel-managers" element={<HostelManagersPage />} />
           </Route>
 
           <Route
-            element={<RoleRoute roles={['org_admin', 'boys_hostel_manager', 'girls_hostel_manager']} platformView />}
+            element={<RoleRoute roles={['org_admin', 'boys_hostel_manager', 'girls_hostel_manager']} />}
           >
             <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
             <Route path="/admin/hostels" element={<HostelsPage />} />

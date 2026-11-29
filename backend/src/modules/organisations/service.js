@@ -5,6 +5,8 @@ const AppError = require('../../utils/AppError');
 const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
 const { logAudit } = require('../audit/service');
+const { revokeUserSessions } = require('../auth/sessions');
+const { phoneColumns, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { organisationImportRow } = require('./validation');
 
 const SORTS = { name: 'o.name', code: 'o.code', createdAt: 'o.created_at' };
@@ -124,17 +126,19 @@ async function listAdmins(organisationId) {
        FROM users WHERE organisation_id = ? AND role = 'org_admin' ORDER BY name`,
     [organisationId],
   );
-  return rows.map((r) => ({ ...r, isActive: Boolean(r.isActive) }));
+  return rows.map((r) => ({ ...decryptFields(r, USER_CONTACT_FIELDS), isActive: Boolean(r.isActive) }));
 }
 
 async function createAdmin(user, organisationId, body) {
   await getById(organisationId);
   const hash = await bcrypt.hash(body.password, env.BCRYPT_ROUNDS);
+  const phone = phoneColumns(body.phone ?? null);
+  // Password chosen by the platform admin: the new admin sets their own at the first sign-in.
   const [result] = await pool
     .query(
-      `INSERT INTO users (organisation_id, name, email, password_hash, role, gender, phone)
-     VALUES (?, ?, ?, ?, 'org_admin', ?, ?)`,
-      [organisationId, body.name, body.email, hash, body.gender ?? null, body.phone ?? null],
+      `INSERT INTO users (organisation_id, name, email, password_hash, must_change_password, role, gender, phone, phone_hash)
+     VALUES (?, ?, ?, ?, 1, 'org_admin', ?, ?, ?)`,
+      [organisationId, body.name, body.email, hash, body.gender ?? null, phone.phone, phone.phone_hash],
     )
     .catch((err) => {
       if (err.code === 'ER_DUP_ENTRY')
@@ -166,24 +170,22 @@ async function updateAdmin(user, organisationId, adminId, body) {
     params.push(body.name);
   }
   if (body.phone !== undefined) {
-    sets.push('phone = ?');
-    params.push(body.phone);
+    const phone = phoneColumns(body.phone);
+    sets.push('phone = ?', 'phone_hash = ?');
+    params.push(phone.phone, phone.phone_hash);
   }
   if (body.isActive !== undefined) {
     sets.push('is_active = ?');
     params.push(body.isActive);
   }
   if (body.password) {
-    sets.push('password_hash = ?');
+    sets.push('password_hash = ?', 'must_change_password = 1');
     params.push(await bcrypt.hash(body.password, env.BCRYPT_ROUNDS));
   }
   if (sets.length) {
     await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...params, adminId]);
     if (body.isActive === false || body.password) {
-      await pool.query(
-        'UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL',
-        [adminId],
-      );
+      await revokeUserSessions(adminId, body.password ? 'password_reset' : 'account_disabled');
     }
     await logAudit({ organisationId, userId: user.id, action: 'update', entity: 'users', entityId: adminId });
   }

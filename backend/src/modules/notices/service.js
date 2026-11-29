@@ -247,7 +247,7 @@ async function update(user, id, body) {
         user.organisationId,
       ],
     );
-    await saveTargetValues(conn, id, targetValues);
+    await saveTargetValues(conn, id, user.organisationId, targetValues);
     await logAudit(
       { organisationId: user.organisationId, userId: user.id, action: 'update', entity: 'notices', entityId: id },
       conn,

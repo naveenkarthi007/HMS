@@ -10,6 +10,14 @@ import { AuthProvider } from './context/AuthContext';
 import { PlatformViewProvider } from './context/PlatformViewContext';
 import { getErrorMessage } from './api/client';
 
+// Older versions kept a session marker, the platform-view organisation and the sidebar state in
+// localStorage. Nothing is stored in the browser any more; remove what those versions left behind.
+try {
+  ['hms.session', 'hms.viewOrg', 'hms.sidebar.collapsed'].forEach((key) => window.localStorage.removeItem(key));
+} catch {
+  /* storage unavailable (private mode / blocked): nothing to clean */
+}
+
 const isUnauthorized = (error) => error?.response?.status === 401;
 
 const queryClient = new QueryClient({
@@ -25,24 +33,30 @@ const queryClient = new QueryClient({
       toast.error(getErrorMessage(error));
     },
   }),
+  // In-memory cache only (nothing is persisted). Data is re-fetched every time a screen mounts and
+  // when the window regains focus or the network comes back, so stale data is never kept around.
   defaultOptions: {
     queries: {
-      staleTime: 30 * 1000,
-      refetchOnWindowFocus: false,
+      staleTime: 0,
+      gcTime: 2 * 60 * 1000,
+      refetchOnMount: true,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+      // Retry network failures, timeouts and 5xx (with backoff); never 4xx such as 401/403/429.
       retry: (failureCount, error) => {
         const status = error?.response?.status;
         if (status && status >= 400 && status < 500) return false;
         return failureCount < 2;
       },
+      retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
     },
+    mutations: { retry: false },
   },
 });
 
-const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true };
-
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter future={routerFuture} basename="/hostel">
+    <BrowserRouter basename="/hostel">
       <QueryClientProvider client={queryClient}>
         <PlatformViewProvider>
           <AuthProvider>

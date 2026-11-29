@@ -6,13 +6,11 @@ import { usePlatformView } from '../../context/PlatformViewContext';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 
-const COLLAPSE_KEY = 'hms.sidebar.collapsed';
-
 function PlatformViewBanner() {
   const { platformView, viewingOrg } = useAccess();
   const { exit } = usePlatformView();
   const { pathname } = useLocation();
-  if (!platformView || !pathname.startsWith('/admin')) return null;
+  if (!platformView || pathname.startsWith('/super')) return null;
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 sm:px-6">
       <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -32,13 +30,10 @@ function PlatformViewBanner() {
 }
 
 export default function AppLayout() {
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSE_KEY) === '1');
+  // Kept in memory only: the app stores nothing in the browser.
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-
-  useEffect(() => {
-    localStorage.setItem(COLLAPSE_KEY, collapsed ? '1' : '0');
-  }, [collapsed]);
 
   // Close the drawer whenever the route changes.
   useEffect(() => {

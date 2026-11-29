@@ -1,24 +1,25 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// The SPA lives under /hostel/ and calls the API at /hostel/api/v1 (same origin, as in production
+// behind Caddy). In development both paths are forwarded to the local API server.
+const API_TARGET = process.env.API_PROXY_TARGET || 'http://localhost:5000';
+const apiProxy = {
+  '/hostel/api': { target: API_TARGET, changeOrigin: false },
+  '/api': { target: API_TARGET, changeOrigin: false },
+};
+
 export default defineConfig({
   base: '/hostel/',
   plugins: [react()],
   server: {
     port: 5173,
     strictPort: true,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:5000',
-        changeOrigin: false,
-      },
-    },
+    proxy: apiProxy,
   },
   preview: {
     port: 5173,
-    proxy: {
-      '/api': 'http://localhost:5000',
-    },
+    proxy: apiProxy,
   },
   build: {
     rollupOptions: {

@@ -2,11 +2,13 @@ const bcrypt = require('bcrypt');
 const env = require('../../config/env');
 const { pool, withTransaction } = require('../../config/db');
 const AppError = require('../../utils/AppError');
-const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
+const { getPagination, getSort, Where } = require('../../utils/pagination');
+const { phoneColumns, searchClause, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
 const { getManagedGender } = require('../../utils/roles');
 const { hostelScope } = require('../hostels/service');
 const { logAudit } = require('../audit/service');
+const { revokeUserSessions } = require('../auth/sessions');
 const { wardenImportRow } = require('./validation');
 
 const SORTS = { name: 'u.name', email: 'u.email', createdAt: 'u.created_at' };
@@ -26,7 +28,7 @@ function normalise(row, assignments = []) {
   if (!row) return row;
   const { hostelIdList, ...rest } = row;
   return {
-    ...rest,
+    ...decryptFields(rest, USER_CONTACT_FIELDS),
     isActive: Boolean(row.isActive),
     hostelIds: hostelIdList ? hostelIdList.split(',').map(Number) : [],
     assignments,
@@ -84,8 +86,8 @@ async function list(user, query) {
   const managedGender = getManagedGender(user);
   where.addIf(managedGender, 'u.gender = ?', managedGender);
   if (query.search) {
-    const like = likeParam(query.search);
-    where.add('(u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)', like, like, like);
+    const search = searchClause(query.search, ['u.name', 'u.email']);
+    where.add(search.sql, ...search.params);
   }
   where.addIf(query.gender, 'u.gender = ?', query.gender);
   if (query.status) where.add('u.is_active = ?', query.status === 'active' ? 1 : 0);
@@ -186,12 +188,14 @@ async function create(user, body) {
     throw AppError.forbidden(`You can only create ${managedGender} wardens`);
   }
   const hash = await bcrypt.hash(body.password, env.BCRYPT_ROUNDS);
+  const phone = phoneColumns(body.phone ?? null);
   const id = await withTransaction(async (conn) => {
+    // Admin-set password: the warden chooses their own at the first sign-in.
     const [result] = await conn
       .query(
-        `INSERT INTO users (organisation_id, name, email, password_hash, role, gender, phone)
-         VALUES (?, ?, ?, ?, 'warden', ?, ?)`,
-        [user.organisationId, body.name, body.email, hash, body.gender, body.phone ?? null],
+        `INSERT INTO users (organisation_id, name, email, password_hash, must_change_password, role, gender, phone, phone_hash)
+         VALUES (?, ?, ?, ?, 1, 'warden', ?, ?, ?)`,
+        [user.organisationId, body.name, body.email, hash, body.gender, phone.phone, phone.phone_hash],
       )
       .catch((err) => {
         if (err.code === 'ER_DUP_ENTRY')
@@ -225,7 +229,6 @@ async function update(user, id, body) {
   for (const [key, column] of [
     ['name', 'name'],
     ['gender', 'gender'],
-    ['phone', 'phone'],
     ['isActive', 'is_active'],
   ]) {
     if (body[key] !== undefined) {
@@ -233,17 +236,19 @@ async function update(user, id, body) {
       params.push(body[key]);
     }
   }
+  if (body.phone !== undefined) {
+    const phone = phoneColumns(body.phone);
+    sets.push('phone = ?', 'phone_hash = ?');
+    params.push(phone.phone, phone.phone_hash);
+  }
   if (body.password) {
-    sets.push('password_hash = ?');
+    sets.push('password_hash = ?', 'must_change_password = 1');
     params.push(await bcrypt.hash(body.password, env.BCRYPT_ROUNDS));
   }
   if (sets.length) {
     await pool.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
     if (body.isActive === false || body.password) {
-      await pool.query(
-        'UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL',
-        [id],
-      );
+      await revokeUserSessions(id, body.password ? 'password_reset' : 'account_disabled');
     }
     await logAudit({
       organisationId: user.organisationId,
@@ -320,10 +325,11 @@ async function importCsv(user, { csv, defaultPassword }) {
   const hash = await bcrypt.hash(defaultPassword, env.BCRYPT_ROUNDS);
   await withTransaction(async (conn) => {
     for (const r of rows) {
+      const phone = phoneColumns(r.phone ?? null);
       const [result] = await conn.query(
-        `INSERT INTO users (organisation_id, name, email, password_hash, role, gender, phone)
-         VALUES (?, ?, ?, ?, 'warden', ?, ?)`,
-        [user.organisationId, r.name, r.email, hash, r.gender, r.phone ?? null],
+        `INSERT INTO users (organisation_id, name, email, password_hash, must_change_password, role, gender, phone, phone_hash)
+         VALUES (?, ?, ?, ?, 1, 'warden', ?, ?, ?)`,
+        [user.organisationId, r.name, r.email, hash, r.gender, phone.phone, phone.phone_hash],
       );
       const uniqueHostels = [...new Map(r.hostel_codes.map((c) => {
         const h = hostelByCode.get(c);
