@@ -17,7 +17,7 @@ import Input, { Textarea } from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import { StatusBadge } from '../../components/ui/Badge';
 import { formatDate, formatDateTime, labelize, toOptions } from '../../lib/format';
-import { COMPLAINT_CATEGORIES, COMPLAINT_PRIORITIES, COMPLAINT_STATUSES } from '../../lib/constants';
+import { COMPLAINT_CATEGORIES, COMPLAINT_STATUSES } from '../../lib/constants';
 import { applyServerErrors } from '../../lib/forms';
 import ImportExportActions from '../../components/ui/ImportExportActions';
 
@@ -29,7 +29,6 @@ const schema = z.object({
   }),
   title: z.string().trim().min(3, 'Title must be at least 3 characters').max(150),
   description: z.string().trim().min(10, 'Please describe the issue (at least 10 characters)').max(2000),
-  priority: z.enum(['low', 'medium', 'high']),
 });
 
 function NewComplaintModal({ open, onClose }) {
@@ -43,12 +42,12 @@ function NewComplaintModal({ open, onClose }) {
   } = useForm({ resolver: zodResolver(schema) });
 
   useEffect(() => {
-    if (open) reset({ category: '', title: '', description: '', priority: 'medium' });
+    if (open) reset({ category: '', title: '', description: '' });
   }, [open, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await createMutation.mutateAsync(values);
+      await createMutation.mutateAsync({ ...values, priority: 'medium' });
       toast.success('Complaint submitted');
       onClose();
     } catch (err) {
@@ -73,7 +72,7 @@ function NewComplaintModal({ open, onClose }) {
         </>
       }
     >
-      <form id="complaint-form" onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
+      <form id="complaint-form" onSubmit={onSubmit} className="grid grid-cols-1 gap-4" noValidate>
         <Select
           label="Category"
           required
@@ -82,13 +81,11 @@ function NewComplaintModal({ open, onClose }) {
           error={errors.category?.message}
           {...register('category')}
         />
-        <Select label="Priority" options={toOptions(COMPLAINT_PRIORITIES)} {...register('priority')} />
-        <Input label="Title" required className="sm:col-span-2" error={errors.title?.message} {...register('title')} />
+        <Input label="Title" required error={errors.title?.message} {...register('title')} />
         <Textarea
           label="Description"
           required
           rows={5}
-          className="sm:col-span-2"
           error={errors.description?.message}
           {...register('description')}
         />
@@ -104,7 +101,6 @@ function ComplaintDetails({ complaint, onClose }) {
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap gap-2">
             <StatusBadge status={complaint.status} />
-            <StatusBadge status={complaint.priority} label={`${labelize(complaint.priority)} priority`} />
           </div>
           <p className="whitespace-pre-line text-gray-700">{complaint.description}</p>
           <dl className="grid grid-cols-2 gap-3 text-xs text-gray-500">
@@ -150,7 +146,6 @@ export default function MyComplaintsPage() {
         </div>
       ),
     },
-    { key: 'priority', header: 'Priority', render: (c) => <StatusBadge status={c.priority} /> },
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
     { key: 'assignedToName', header: 'Assigned to', render: (c) => c.assignedToName || '—' },
     { key: 'createdAt', header: 'Raised', render: (c) => formatDate(c.createdAt) },

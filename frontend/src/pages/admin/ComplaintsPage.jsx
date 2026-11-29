@@ -16,32 +16,31 @@ import Modal from '../../components/ui/Modal';
 import Select from '../../components/ui/Select';
 import Badge, { GenderBadge, StatusBadge } from '../../components/ui/Badge';
 import { formatDate, formatDateTime, labelize, toOptions } from '../../lib/format';
-import { COMPLAINT_CATEGORIES, COMPLAINT_PRIORITIES, COMPLAINT_STATUSES } from '../../lib/constants';
+import { COMPLAINT_CATEGORIES, COMPLAINT_STATUSES } from '../../lib/constants';
 import ImportExportActions from '../../components/ui/ImportExportActions';
 
-const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', hostelId: '', status: '', category: '', priority: '' };
+const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', hostelId: '', status: '', category: '' };
 
 function UpdateComplaintModal({ complaint, onClose }) {
   const { user } = useAuth();
-  const { canManage: isAdmin } = useAccess();
+  const { canManage: isAdmin, platformView } = useAccess();
   const updateMutation = useUpdateComplaint();
   const { data: wardens } = useWardens(
     { hostelId: complaint?.hostelId, limit: 100, status: 'active' },
     { enabled: Boolean(isAdmin && complaint) },
   );
-  const [form, setForm] = useState({ status: '', priority: '', assignedTo: '' });
+  const [form, setForm] = useState({ status: '', assignedTo: '' });
 
   useEffect(() => {
     if (complaint) {
       setForm({
         status: complaint.status,
-        priority: complaint.priority,
         assignedTo: complaint.assignedTo ? String(complaint.assignedTo) : '',
       });
     }
   }, [complaint]);
 
-  const assigneeOptions = [{ value: String(user.id), label: `Me (${user.name})` }];
+  const assigneeOptions = platformView ? [] : [{ value: String(user.id), label: `Me (${user.name})` }];
   for (const w of wardens?.data ?? []) {
     if (w.id !== user.id) assigneeOptions.push({ value: String(w.id), label: `${w.name} (warden)` });
   }
@@ -57,7 +56,6 @@ function UpdateComplaintModal({ complaint, onClose }) {
       {
         id: complaint.id,
         status: form.status,
-        priority: form.priority,
         assignedTo: form.assignedTo ? Number(form.assignedTo) : null,
       },
       {
@@ -95,18 +93,12 @@ function UpdateComplaintModal({ complaint, onClose }) {
               {complaint.roomNumber ? ` · Room ${complaint.roomNumber}` : ''}
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               label="Status"
               value={form.status}
               onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
               options={toOptions(COMPLAINT_STATUSES)}
-            />
-            <Select
-              label="Priority"
-              value={form.priority}
-              onChange={(e) => setForm((f) => ({ ...f, priority: e.target.value }))}
-              options={toOptions(COMPLAINT_PRIORITIES)}
             />
             <Select
               label="Assigned to"
@@ -165,7 +157,6 @@ export default function ComplaintsPage() {
         </span>
       ),
     },
-    { key: 'priority', header: 'Priority', render: (c) => <StatusBadge status={c.priority} /> },
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
     {
       key: 'assignedToName',
@@ -222,12 +213,6 @@ export default function ComplaintsPage() {
             onChange={(category) => setFilters({ category })}
             allLabel="All categories"
             options={toOptions(COMPLAINT_CATEGORIES)}
-          />
-          <FilterSelect
-            value={filters.priority}
-            onChange={(priority) => setFilters({ priority })}
-            allLabel="All priorities"
-            options={toOptions(COMPLAINT_PRIORITIES)}
           />
         </FilterBar>
         <Table

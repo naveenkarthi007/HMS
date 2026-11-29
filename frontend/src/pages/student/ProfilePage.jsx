@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { KeyRound, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { useMyProfile, useUpdateMyProfile } from '../../hooks/useStudents';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { GenderBadge } from '../../components/ui/Badge';
 import { Spinner } from '../../components/ui/Spinner';
-import ChangePasswordModal from '../../components/layout/ChangePasswordModal';
 import { formatDate } from '../../lib/format';
 import { emptyToNull, optionalPhone } from '../../lib/validation';
 import { applyServerErrors } from '../../lib/forms';
@@ -25,7 +24,6 @@ const schema = z.object({
 export default function ProfilePage() {
   const { data: profile, isLoading } = useMyProfile();
   const updateMutation = useUpdateMyProfile();
-  const [passwordOpen, setPasswordOpen] = useState(false);
   const {
     register,
     handleSubmit,
@@ -74,14 +72,7 @@ export default function ProfilePage() {
 
   return (
     <div>
-      <PageHeader
-        title="My profile"
-        actions={
-          <Button variant="secondary" icon={KeyRound} onClick={() => setPasswordOpen(true)}>
-            Change password
-          </Button>
-        }
-      />
+      <PageHeader title="My profile" />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card>
           <CardHeader title="Student details" description="Contact the hostel office to change these." />
@@ -119,7 +110,6 @@ export default function ProfilePage() {
           </form>
         </Card>
       </div>
-      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

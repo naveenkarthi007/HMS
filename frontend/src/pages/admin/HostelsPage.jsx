@@ -21,6 +21,7 @@ import OccupancyBar from '../../components/ui/OccupancyBar';
 import { GENDER_OPTIONS } from '../../lib/format';
 import { applyServerErrors } from '../../lib/forms';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import Toggle from '../../components/ui/Toggle';
 
 const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', status: '' };
 
@@ -126,6 +127,7 @@ export default function HostelsPage() {
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   const { data, isLoading, isFetching } = useHostels(filters);
   const deleteMutation = useDeleteHostel();
+  const statusMutation = useUpdateHostel();
   const [editing, setEditing] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleting, setDeleting] = useState(null);
@@ -162,7 +164,24 @@ export default function HostelsPage() {
     {
       key: 'isActive',
       header: 'Status',
-      render: (h) => <StatusBadge status={h.isActive ? 'active' : 'inactive'} />,
+      render: (h) =>
+        canManage ? (
+          <Toggle
+            checked={h.isActive}
+            onLabel="Enabled"
+            offLabel="Disabled"
+            loading={statusMutation.isPending && statusMutation.variables?.id === h.id}
+            ariaLabel={`${h.isActive ? 'Disable' : 'Enable'} ${h.name}`}
+            onChange={(isActive) =>
+              statusMutation.mutate(
+                { id: h.id, isActive },
+                { onSuccess: () => toast.success(`${h.name} ${isActive ? 'enabled' : 'disabled'}`) },
+              )
+            }
+          />
+        ) : (
+          <StatusBadge status={h.isActive ? 'active' : 'inactive'} />
+        ),
     },
     {
       key: 'actions',

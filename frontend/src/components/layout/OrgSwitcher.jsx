@@ -2,7 +2,7 @@ import { Building2 } from 'lucide-react';
 import { useOrganisations } from '../../hooks/useOrganisations';
 import { usePlatformView } from '../../context/PlatformViewContext';
 
-/** Super admin: pick an organisation to view (read-only), or go back to the whole platform. */
+/** Super admin: pick an organisation to manage, or go back to the whole platform. */
 export default function OrgSwitcher() {
   const { org, enter, exit } = usePlatformView();
   const { data } = useOrganisations({ limit: 100 });

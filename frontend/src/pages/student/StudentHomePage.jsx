@@ -1,137 +1,390 @@
 import { Link } from 'react-router-dom';
-import { BedDouble, CalendarDays, DoorOpen, Megaphone, MessageSquareWarning, Phone, Pin, Users } from 'lucide-react';
+import {
+  BedDouble,
+  CalendarCheck,
+  CalendarDays,
+  ClipboardCheck,
+  Footprints,
+  Megaphone,
+  MessageSquareWarning,
+  Phone,
+  Pin,
+  User,
+  Users,
+  UtensilsCrossed,
+} from 'lucide-react';
 import { useMyProfile } from '../../hooks/useStudents';
 import { useNotices } from '../../hooks/useNotices';
 import { useComplaints } from '../../hooks/useComplaints';
 import { useLeaves } from '../../hooks/useLeaves';
+import { useOutings } from '../../hooks/useOutings';
+import { useAttendance } from '../../hooks/useAttendance';
+import { useApplications } from '../../hooks/useApplications';
+import { useMessMonth } from '../../hooks/useMess';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
-import StatCard from '../../components/ui/StatCard';
 import EmptyState from '../../components/ui/EmptyState';
-import { GenderBadge } from '../../components/ui/Badge';
-import OccupancyBar from '../../components/ui/OccupancyBar';
-import { formatDate, labelize } from '../../lib/format';
+import { GenderBadge, StatusBadge } from '../../components/ui/Badge';
+import { Spinner } from '../../components/ui/Spinner';
+import { GlowAreaChart, PALETTE, ProgressRing } from '../../components/charts/GlowCharts';
+import { formatDate, formatDateTime, labelize, todayIso } from '../../lib/format';
+import { MEALS } from '../../lib/constants';
+
+const countBy = (rows = [], key = 'status') =>
+  rows.reduce((acc, row) => ({ ...acc, [row[key]]: (acc[row[key]] || 0) + 1 }), {});
+
+function Detail({ label, value }) {
+  return (
+    <div>
+      <dt className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</dt>
+      <dd className="mt-0.5 text-sm text-gray-900">{value || '—'}</dd>
+    </div>
+  );
+}
+
+/** A small card summarising one kind of request, with counts per status and a link. */
+function RequestSummary({ title, icon: Icon, to, counts, statuses, latest, color }) {
+  const total = Object.values(counts).reduce((s, n) => s + n, 0);
+  return (
+    <Card className="flex flex-col">
+      <div className="mb-4 flex items-center gap-3">
+        <span
+          className="flex h-10 w-10 items-center justify-center rounded-xl"
+          style={{ background: `${color.main}14`, color: color.main }}
+        >
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <div className="flex-1">
+          <p className="text-sm font-semibold text-gray-900">{title}</p>
+          <p className="text-xs text-gray-500">{total} in total</p>
+        </div>
+        <Link to={to} className="text-xs font-medium text-primary-600 hover:text-primary-700">
+          View all
+        </Link>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {statuses.map((s) => (
+          <span
+            key={s}
+            className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs text-gray-700"
+          >
+            {labelize(s)} <span className="font-semibold tabular-nums text-gray-900">{counts[s] || 0}</span>
+          </span>
+        ))}
+      </div>
+      {latest && <p className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">{latest}</p>}
+    </Card>
+  );
+}
 
 export default function StudentHomePage() {
   const { data: profile, isLoading } = useMyProfile();
   const { data: notices } = useNotices({ limit: 3 });
-  const { data: openComplaints } = useComplaints({ status: 'open', limit: 1 });
-  const { data: pendingLeaves } = useLeaves({ status: 'pending', limit: 1 });
-  const room = profile?.room;
+  const { data: complaints } = useComplaints({ limit: 100 });
+  const { data: leaves } = useLeaves({ limit: 100 });
+  const { data: outings } = useOutings({ limit: 100 });
+  const { data: attendance } = useAttendance({ limit: 100 });
+  const { data: applications } = useApplications({ limit: 1 });
+  const month = todayIso().slice(0, 7);
+  const { data: mess } = useMessMonth({ month }, { enabled: Boolean(profile?.room) });
+
+  if (isLoading || !profile) {
+    return (
+      <div className="flex justify-center py-20">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  const room = profile.room;
+  const color = profile.gender === 'female' ? PALETTE.girls : PALETTE.boys;
+  const summary = attendance?.meta?.summary;
+  const marked = summary ? summary.present + summary.absent + summary.onLeave : 0;
+
+  // Attendance over the most recent marked days (oldest → newest), as a running present %.
+  const recent = [...(attendance?.data ?? [])].slice(0, 14).reverse();
+  let presentSoFar = 0;
+  const attendanceTrend = recent.map((a, i) => {
+    if (a.status === 'present') presentSoFar += 1;
+    return { day: formatDate(a.date).slice(0, 6), present: Math.round((presentSoFar / (i + 1)) * 100) };
+  });
+
+  const complaintCounts = countBy(complaints?.data);
+  const leaveCounts = countBy(leaves?.data);
+  const outingCounts = countBy(outings?.data);
+  const latestComplaint = complaints?.data?.[0];
+  const latestLeave = leaves?.data?.[0];
+  const latestOuting = outings?.data?.[0];
+  const application = applications?.data?.[0];
+  const todayMenu = mess?.menus?.find((m) => m.date === todayIso());
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        title={profile ? `Hello, ${profile.name.split(' ')[0]}` : 'My room'}
-        description={profile ? `${profile.registerNo} · ${profile.department} · Year ${profile.year}` : undefined}
+        title={`Hello, ${profile.name.split(' ')[0]}`}
+        description="Everything about your hostel life in one place."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Room"
-          value={room ? room.roomNumber : 'Not allocated'}
-          icon={DoorOpen}
-          tone="indigo"
-          hint={room?.hostelName}
-          loading={isLoading}
-        />
-        <StatCard
-          label="Open complaints"
-          value={openComplaints?.meta?.total ?? 0}
-          icon={MessageSquareWarning}
-          tone="red"
-          loading={!openComplaints}
-        />
-        <StatCard
-          label="Pending leaves"
-          value={pendingLeaves?.meta?.total ?? 0}
-          icon={CalendarDays}
-          tone="yellow"
-          loading={!pendingLeaves}
-        />
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title="My room" description="Your current allocation" />
-          {isLoading ? (
-            <div className="space-y-3">
-              <div className="skeleton h-5 w-1/2" />
-              <div className="skeleton h-5 w-1/3" />
-              <div className="skeleton h-16 w-full" />
+      {/* Profile + room */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card>
+          <div className="mb-5 flex items-center gap-3">
+            <span
+              className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-soft-lg"
+              style={{ background: `linear-gradient(135deg, ${color.soft}, ${color.deep})` }}
+            >
+              <User className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-base font-semibold text-gray-900">{profile.name}</p>
+              <p className="flex items-center gap-2 text-xs text-gray-500">
+                {profile.registerNo} <GenderBadge gender={profile.gender} />
+              </p>
             </div>
-          ) : !room ? (
+          </div>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            <Detail label="Department" value={profile.department} />
+            <Detail label="Year" value={`Year ${profile.year}`} />
+            <Detail label="Date of birth" value={formatDate(profile.dateOfBirth)} />
+            <Detail label="Phone" value={profile.phone} />
+            <div className="col-span-2">
+              <Detail label="Email" value={profile.email} />
+            </div>
+            <Detail label="Guardian" value={profile.guardianName} />
+            <Detail label="Guardian phone" value={profile.guardianPhone} />
+            <div className="col-span-2">
+              <Detail label="Address" value={profile.address} />
+            </div>
+          </dl>
+          <Link
+            to="/student/profile"
+            className="mt-5 inline-block text-sm font-medium text-primary-600 hover:text-primary-700"
+          >
+            Edit contact details
+          </Link>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader title="My room" description={room ? `Since ${formatDate(profile.allocatedOn)}` : undefined} />
+          {!room ? (
             <EmptyState
               icon={BedDouble}
               title="No room allocated yet"
-              description="Your hostel office will allocate a room in a hostel for your gender. Check back soon."
+              description={
+                application
+                  ? `Your hostel application is ${application.status}.`
+                  : 'First-year students can apply for a hostel on the Hostel booking page.'
+              }
+              action={
+                <Link to="/student/booking" className="text-sm font-medium text-primary-600 hover:text-primary-700">
+                  Go to Hostel booking
+                </Link>
+              }
             />
           ) : (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
-                  <BedDouble className="h-6 w-6" />
-                </div>
+            <div className="grid gap-6 sm:grid-cols-[auto,1fr]">
+              <ProgressRing
+                value={room.occupied}
+                total={room.capacity}
+                color={color}
+                label={`Room ${room.roomNumber}`}
+                sublabel={`${room.occupied}/${room.capacity} beds used`}
+              />
+              <div className="space-y-5">
                 <div>
-                  <p className="text-lg font-semibold text-gray-900">
-                    {room.hostelName} · Room {room.roomNumber}
-                  </p>
+                  <p className="text-lg font-semibold text-gray-900">{room.hostelName}</p>
                   <p className="text-sm text-gray-500">
-                    Floor {room.floor} · {labelize(room.roomType)} · since {formatDate(profile.allocatedOn)}
+                    Room {room.roomNumber} · Floor {room.floor} · {labelize(room.roomType)} room
                   </p>
                 </div>
-                <GenderBadge gender={room.gender} />
-              </div>
-              <div>
-                <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500">Occupancy</p>
-                <OccupancyBar occupied={room.occupied} capacity={room.capacity} gender={room.gender} />
-              </div>
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div>
-                  <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-                    <Users className="h-4 w-4" /> Roommates
-                  </p>
-                  {room.roommates.length === 0 ? (
-                    <p className="text-sm text-gray-500">You have the room to yourself.</p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {room.roommates.map((m) => (
-                        <li key={m.id} className="text-sm">
-                          <p className="font-medium text-gray-800">{m.name}</p>
-                          <p className="text-xs text-gray-500">
-                            {m.department} · Year {m.year}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div>
-                  <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-                    <Phone className="h-4 w-4" /> Wardens
-                  </p>
-                  {room.wardens.length === 0 ? (
-                    <p className="text-sm text-gray-500">No warden assigned.</p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {room.wardens.map((w) => (
-                        <li key={w.id} className="text-sm">
-                          <p className="font-medium text-gray-800">{w.name}</p>
-                          <p className="text-xs text-gray-500">{w.phone || w.email}</p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                      <Users className="h-4 w-4" /> Roommates
+                    </p>
+                    {room.roommates.length === 0 ? (
+                      <p className="text-sm text-gray-500">You have the room to yourself.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {room.roommates.map((m) => (
+                          <li key={m.id} className="text-sm">
+                            <p className="font-medium text-gray-800">{m.name}</p>
+                            <p className="text-xs text-gray-500">
+                              {m.department} · Year {m.year}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div>
+                    <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                      <Phone className="h-4 w-4" /> Wardens
+                    </p>
+                    {room.wardens.length === 0 ? (
+                      <p className="text-sm text-gray-500">No warden assigned.</p>
+                    ) : (
+                      <ul className="space-y-2">
+                        {room.wardens.map((w) => (
+                          <li key={w.id} className="text-sm">
+                            <p className="font-medium text-gray-800">{w.name}</p>
+                            <p className="text-xs text-gray-500">{w.phone || w.email}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
           )}
         </Card>
+      </div>
 
+      {/* Attendance */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader
+            title="Attendance"
+            description={`${marked} day${marked === 1 ? '' : 's'} marked`}
+            action={
+              <Link to="/student/attendance" className="text-xs font-medium text-primary-600 hover:text-primary-700">
+                View all
+              </Link>
+            }
+          />
+          <div className="flex flex-col items-center">
+            <ProgressRing
+              value={summary?.present ?? 0}
+              total={marked}
+              color={PALETTE.emerald}
+              size={132}
+              label="Present"
+            />
+            <div className="mt-4 flex gap-2 text-xs">
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
+                Present {summary?.present ?? 0}
+              </span>
+              <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-700">Absent {summary?.absent ?? 0}</span>
+              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700">
+                On leave {summary?.onLeave ?? 0}
+              </span>
+            </div>
+          </div>
+        </Card>
+        <Card className="lg:col-span-2">
+          <CardHeader title="Attendance trend" description="Running present % over your recent marked days" />
+          {attendanceTrend.length === 0 ? (
+            <EmptyState
+              icon={CalendarCheck}
+              title="No attendance yet"
+              description="Your warden hasn't marked attendance yet."
+            />
+          ) : (
+            <GlowAreaChart
+              data={attendanceTrend}
+              xKey="day"
+              height={220}
+              series={[{ key: 'present', label: 'Present %', color: PALETTE.emerald.main }]}
+            />
+          )}
+        </Card>
+      </div>
+
+      {/* Requests */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <RequestSummary
+          title="Complaints"
+          icon={MessageSquareWarning}
+          to="/student/complaints"
+          color={PALETTE.rose}
+          counts={complaintCounts}
+          statuses={['open', 'in_progress', 'resolved', 'closed']}
+          latest={latestComplaint && `Latest: ${latestComplaint.title} (${labelize(latestComplaint.status)})`}
+        />
+        <RequestSummary
+          title="Leave requests"
+          icon={CalendarDays}
+          to="/student/leaves"
+          color={PALETTE.amber}
+          counts={leaveCounts}
+          statuses={['pending', 'approved', 'rejected']}
+          latest={
+            latestLeave &&
+            `Latest: ${formatDate(latestLeave.fromDate)} – ${formatDate(latestLeave.toDate)} (${labelize(latestLeave.status)})`
+          }
+        />
+        <RequestSummary
+          title="Outings"
+          icon={Footprints}
+          to="/student/outings"
+          color={PALETTE.indigo}
+          counts={outingCounts}
+          statuses={['pending', 'approved', 'out', 'returned']}
+          latest={
+            latestOuting &&
+            `Latest: ${latestOuting.destination}, ${formatDateTime(latestOuting.outAt)} (${labelize(latestOuting.status)})`
+          }
+        />
+        <Card className="flex flex-col">
+          <div className="mb-4 flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+              <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-gray-900">Hostel booking</p>
+              <p className="text-xs text-gray-500">First-year hostel application</p>
+            </div>
+          </div>
+          {application ? (
+            <div className="space-y-1 text-sm">
+              <StatusBadge status={application.status} />
+              <p className="text-gray-600">
+                {application.preferredHostelName || 'Any hostel'} · applied {formatDate(application.createdAt)}
+              </p>
+              {application.allocatedRoomNumber && (
+                <p className="text-emerald-700">
+                  Allocated {application.allocatedHostelName}, room {application.allocatedRoomNumber}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">{room ? 'You already have a room.' : 'No application yet.'}</p>
+          )}
+        </Card>
+      </div>
+
+      {/* Mess + notices */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader
+            title="Today's mess menu"
+            description={formatDate(todayIso())}
+            action={
+              <Link to="/student/mess" className="text-xs font-medium text-primary-600 hover:text-primary-700">
+                Full month
+              </Link>
+            }
+          />
+          {!room ? (
+            <EmptyState icon={UtensilsCrossed} title="No hostel yet" />
+          ) : !todayMenu ? (
+            <EmptyState icon={UtensilsCrossed} title="No menu for today" />
+          ) : (
+            <dl className="grid grid-cols-2 gap-3">
+              {MEALS.map((meal) => (
+                <div key={meal.key} className="rounded-xl bg-gray-50 p-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{meal.label}</dt>
+                  <dd className="mt-1 text-sm text-gray-900">{todayMenu[meal.key] || '—'}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </Card>
         <Card>
           <CardHeader
             title="Latest notices"
             action={
-              <Link to="/student/notices" className="text-sm font-medium text-primary-600 hover:text-primary-700">
+              <Link to="/student/notices" className="text-xs font-medium text-primary-600 hover:text-primary-700">
                 View all
               </Link>
             }

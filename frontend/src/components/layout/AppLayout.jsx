@@ -17,8 +17,8 @@ function PlatformViewBanner() {
     <div className="flex flex-wrap items-center gap-3 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 sm:px-6">
       <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
       <p className="flex-1">
-        Viewing <span className="font-semibold">{viewingOrg.name}</span> as platform admin. Everything here is
-        read-only.
+        Managing <span className="font-semibold">{viewingOrg.name}</span> as platform admin. Changes you make here apply
+        to this organisation.
       </p>
       <button
         type="button"

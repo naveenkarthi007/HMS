@@ -8,6 +8,7 @@ import {
   ClipboardList,
   DoorOpen,
   Footprints,
+  History,
   Home,
   LayoutDashboard,
   Megaphone,
@@ -43,6 +44,8 @@ export const NAVIGATION = {
   super_admin: [
     { to: '/super/dashboard', label: 'Platform overview', icon: LayoutDashboard },
     { to: '/super/organisations', label: 'Organisations', icon: Building2 },
+    { to: '/super/students', label: 'Students', icon: Users },
+    { to: '/super/audit-logs', label: 'Audit logs', icon: History },
   ],
   org_admin: ORG_ADMIN_NAV,
   boys_hostel_manager: MANAGER_NAV,
@@ -70,11 +73,14 @@ export const NAVIGATION = {
   ],
 };
 
-/** Menu sections for the signed-in user; a super admin viewing an org also gets that org's pages. */
+/** Menu sections for the signed-in user; super_admin always has full access to platform and org management pages. */
 export function getNavigation(role, viewingOrg) {
   const sections = [{ items: NAVIGATION[role] || [] }];
-  if (role === 'super_admin' && viewingOrg) {
-    sections.push({ title: `Viewing ${viewingOrg.code}`, items: NAVIGATION.org_admin });
+  if (role === 'super_admin') {
+    sections.push({
+      title: viewingOrg ? `Viewing ${viewingOrg.code}` : 'Management',
+      items: NAVIGATION.org_admin,
+    });
   }
   return sections;
 }

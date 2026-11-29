@@ -23,7 +23,7 @@ import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
 import Input, { Checkbox } from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
-import { StatusBadge } from '../../components/ui/Badge';
+import Toggle from '../../components/ui/Toggle';
 import { Spinner } from '../../components/ui/Spinner';
 import { GENDER_OPTIONS, formatDateTime } from '../../lib/format';
 import { email, emptyToNull, optionalPhone, passwordSchema, requiredText } from '../../lib/validation';
@@ -189,15 +189,12 @@ function AdminsModal({ organisation, onClose }) {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatusBadge status={a.isActive ? 'active' : 'inactive'} />
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => toggleActive(a)}
-                    disabled={updateMutation.isPending}
-                  >
-                    {a.isActive ? 'Deactivate' : 'Activate'}
-                  </Button>
+                  <Toggle
+                    checked={a.isActive}
+                    onChange={() => toggleActive(a)}
+                    loading={updateMutation.isPending && updateMutation.variables?.adminId === a.id}
+                    ariaLabel={`${a.isActive ? 'Deactivate' : 'Activate'} ${a.name}`}
+                  />
                 </div>
               </li>
             ))}
@@ -235,7 +232,14 @@ export default function OrganisationsPage() {
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   const { data, isLoading, isFetching } = useOrganisations(filters);
   const deleteMutation = useDeleteOrganisation();
+  const statusMutation = useUpdateOrganisation();
   const { enter } = usePlatformView();
+
+  const setActive = (o, isActive) =>
+    statusMutation.mutate(
+      { id: o.id, isActive },
+      { onSuccess: () => toast.success(`${o.name} ${isActive ? 'activated' : 'deactivated'}`) },
+    );
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [managingAdmins, setManagingAdmins] = useState(null);
@@ -265,7 +269,18 @@ export default function OrganisationsPage() {
     { key: 'hostelCount', header: 'Hostels', className: 'tabular-nums' },
     { key: 'studentCount', header: 'Students', className: 'tabular-nums' },
     { key: 'adminCount', header: 'Admins', className: 'tabular-nums' },
-    { key: 'isActive', header: 'Status', render: (o) => <StatusBadge status={o.isActive ? 'active' : 'inactive'} /> },
+    {
+      key: 'isActive',
+      header: 'Status',
+      render: (o) => (
+        <Toggle
+          checked={o.isActive}
+          onChange={(next) => setActive(o, next)}
+          loading={statusMutation.isPending && statusMutation.variables?.id === o.id}
+          ariaLabel={`${o.isActive ? 'Deactivate' : 'Activate'} ${o.name}`}
+        />
+      ),
+    },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -275,8 +290,8 @@ export default function OrganisationsPage() {
           <Button
             variant="ghost"
             size="icon"
-            title="View organisation (read-only)"
-            aria-label={`View ${o.name}`}
+            title="Open organisation (full access)"
+            aria-label={`Open ${o.name}`}
             onClick={() => enter(o)}
           >
             <Eye className="h-4 w-4" />

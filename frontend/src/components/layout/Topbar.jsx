@@ -67,7 +67,7 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
         {orgCode ? (
           <p className="truncate text-xs text-gray-500">
             Code: {orgCode}
-            {isSuper && ' · platform view (read-only)'}
+            {isSuper && ' · platform admin access'}
           </p>
         ) : (
           isSuper && <p className="truncate text-xs text-gray-500">All organisations</p>
@@ -113,17 +113,20 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
                 <User className="h-4 w-4" /> My profile
               </Link>
             )}
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenuOpen(false);
-                setPasswordOpen(true);
-              }}
-              className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
-            >
-              <KeyRound className="h-4 w-4" /> Change password
-            </button>
+            {/* Students don't manage their own password; the hostel office resets it for them. */}
+            {user?.role !== 'student' && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setPasswordOpen(true);
+                }}
+                className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+              >
+                <KeyRound className="h-4 w-4" /> Change password
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -136,7 +139,7 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
         )}
       </div>
 
-      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      {user?.role !== 'student' && <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />}
     </header>
   );
 }

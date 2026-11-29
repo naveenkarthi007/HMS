@@ -12,6 +12,9 @@ export const useStudents = (params, options = {}) =>
     ...options,
   });
 
+export const useStudentDepartments = () =>
+  useQuery({ queryKey: ['students', 'departments'], queryFn: studentsApi.departments });
+
 export const useStudent = (id) =>
   useQuery({ queryKey: ['students', 'detail', id], queryFn: () => studentsApi.get(id), enabled: Boolean(id) });
 

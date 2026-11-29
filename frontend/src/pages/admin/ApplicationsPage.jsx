@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Check, ClipboardCheck, X } from 'lucide-react';
-import { useApplications, useReviewApplication } from '../../hooks/useApplications';
+import {
+  useApplications,
+  useBookingStatus,
+  useReviewApplication,
+  useSetBookingStatus,
+} from '../../hooks/useApplications';
+import Toggle from '../../components/ui/Toggle';
 import { useHostelOptions, useHostels } from '../../hooks/useHostels';
 import { useRooms } from '../../hooks/useRooms';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
@@ -202,6 +208,45 @@ function RejectModal({ application, onClose }) {
   );
 }
 
+const BOOKING_LABEL = { male: 'Boys booking', female: 'Girls booking' };
+
+/**
+ * Open / close first-year hostel booking — separately for boys and girls.
+ * Org admins (and the platform admin) control both; a hostel manager only their own gender.
+ */
+function BookingSwitches() {
+  const { data } = useBookingStatus();
+  const mutation = useSetBookingStatus();
+  if (!data) return null;
+  return ['male', 'female']
+    .filter((gender) => gender in data)
+    .map((gender) => (
+      <div
+        key={gender}
+        className={`flex h-10 items-center gap-3 rounded-lg border bg-white px-3 shadow-sm ${
+          gender === 'male' ? 'border-blue-200' : 'border-pink-200'
+        }`}
+      >
+        <span className={`text-sm font-medium ${gender === 'male' ? 'text-blue-700' : 'text-pink-700'}`}>
+          {BOOKING_LABEL[gender]}
+        </span>
+        <Toggle
+          checked={data[gender]}
+          loading={mutation.isPending && mutation.variables?.gender === gender}
+          onLabel="Open"
+          offLabel="Closed"
+          ariaLabel={`${data[gender] ? 'Close' : 'Open'} ${BOOKING_LABEL[gender].toLowerCase()}`}
+          onChange={(open) =>
+            mutation.mutate(
+              { gender, open },
+              { onSuccess: () => toast.success(`${BOOKING_LABEL[gender]} is ${open ? 'open' : 'closed'}`) },
+            )
+          }
+        />
+      </div>
+    ));
+}
+
 export default function ApplicationsPage() {
   const access = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
@@ -284,7 +329,12 @@ export default function ApplicationsPage() {
       <PageHeader
         title="Hostel applications"
         description="First-year students apply for a hostel; approving allocates a bed of their gender."
-        actions={<ImportExportActions exportPath="/applications/export" exportParams={filters} />}
+        actions={
+          <>
+            <BookingSwitches />
+            <ImportExportActions exportPath="/applications/export" exportParams={filters} />
+          </>
+        }
       />
       <Card padded={false}>
         <FilterBar

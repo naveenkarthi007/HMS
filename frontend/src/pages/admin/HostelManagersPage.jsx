@@ -170,9 +170,7 @@ export default function HostelManagersPage() {
     {
       key: 'role',
       header: 'Role',
-      render: (m) => (
-        <Badge tone={m.role === 'boys_hostel_manager' ? 'blue' : 'pink'}>{ROLE_LABELS[m.role]}</Badge>
-      ),
+      render: (m) => <Badge tone={m.role === 'boys_hostel_manager' ? 'blue' : 'pink'}>{ROLE_LABELS[m.role]}</Badge>,
     },
     { key: 'gender', header: 'Scope', render: (m) => <GenderBadge gender={m.gender} /> },
     { key: 'phone', header: 'Phone', render: (m) => m.phone || '—' },

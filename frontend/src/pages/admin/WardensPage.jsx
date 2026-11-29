@@ -73,7 +73,10 @@ function parseFloorSpec(text) {
   if (!text?.trim()) return [];
   const seen = new Set();
   const floors = [];
-  for (const part of text.split(/[,;\s]+|\band\b/i).map((t) => t.trim()).filter(Boolean)) {
+  for (const part of text
+    .split(/[,;\s]+|\band\b/i)
+    .map((t) => t.trim())
+    .filter(Boolean)) {
     const n = Number(part);
     if (Number.isInteger(n) && n >= -5 && n <= 100 && !seen.has(n)) {
       seen.add(n);
@@ -620,11 +623,7 @@ function AssignHostelsModal({ warden, onClose }) {
         </>
       }
     >
-      <WardenAssignmentsEditor
-        value={assignmentState}
-        onChange={setAssignmentState}
-        preferredGender={warden?.gender}
-      />
+      <WardenAssignmentsEditor value={assignmentState} onChange={setAssignmentState} preferredGender={warden?.gender} />
     </Modal>
   );
 }

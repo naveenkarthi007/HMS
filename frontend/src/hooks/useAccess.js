@@ -8,7 +8,8 @@ const MANAGER_GENDER = {
 
 /**
  * What the signed-in user may do on the shared staff pages.
- * A super admin looking at an organisation (platform view) sees everything read-only.
+ * A super admin working inside an organisation (platform view) has the same rights as that
+ * organisation's admin.
  */
 export function useAccess() {
   const { user } = useAuth();
@@ -16,7 +17,9 @@ export function useAccess() {
   const role = user?.role;
   const managedGender = MANAGER_GENDER[role] || null;
   const isManager = Boolean(managedGender);
-  const platformView = role === 'super_admin' && Boolean(org);
+  const isSuper = role === 'super_admin';
+  const platformView = isSuper && Boolean(org);
+  const orgAdminRights = role === 'org_admin' || isSuper;
   return {
     role,
     user,
@@ -25,12 +28,13 @@ export function useAccess() {
     platformView,
     viewingOrg: platformView ? org : null,
     isOrgAdmin: role === 'org_admin',
+    isSuperAdmin: isSuper && !platformView,
     isWarden: role === 'warden',
-    /** org admin, hostel manager, or super admin viewing an organisation */
-    adminView: role === 'org_admin' || isManager || platformView,
-    readOnly: platformView,
-    canManage: role === 'org_admin' || isManager,
-    canManageManagers: role === 'org_admin',
-    canHandle: role === 'org_admin' || isManager || role === 'warden',
+    /** org admin, hostel manager, or super admin (full platform access) */
+    adminView: orgAdminRights || isManager,
+    readOnly: false,
+    canManage: orgAdminRights || isManager,
+    canManageManagers: orgAdminRights,
+    canHandle: orgAdminRights || isManager || role === 'warden',
   };
 }

@@ -111,8 +111,12 @@ export default function HostelBookingPage() {
             <Card>
               <EmptyState
                 icon={Info}
-                title="Booking is not open for you"
-                description={`${options.reason} You are in year ${options.year}. Contact the hostel office for help.`}
+                title={options.bookingOpen === false ? 'Hostel booking is closed' : 'Booking is not open for you'}
+                description={
+                  options.bookingOpen === false
+                    ? 'The hostel office is not accepting applications right now. Please check back later.'
+                    : `${options.reason} You are in year ${options.year}. Contact the hostel office for help.`
+                }
               />
             </Card>
           ) : pending ? (

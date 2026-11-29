@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { BedDouble, Eye, Pencil, Plus, Trash2, Users } from 'lucide-react';
-import { useCreateStudent, useDeleteStudent, useStudents, useUpdateStudent } from '../../hooks/useStudents';
+import { BedDouble, ChevronDown, Download, Eye, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import {
+  useCreateStudent,
+  useDeleteStudent,
+  useStudentDepartments,
+  useStudents,
+  useUpdateStudent,
+} from '../../hooks/useStudents';
 import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
@@ -18,13 +24,26 @@ import Modal, { ConfirmDialog } from '../../components/ui/Modal';
 import Input, { Checkbox } from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import { GenderBadge, StatusBadge } from '../../components/ui/Badge';
+import { FLOORS } from '../../lib/constants';
 import { GENDER_OPTIONS, formatDate, toDateInput } from '../../lib/format';
 import { email, emptyToNull, optionalPhone, passwordSchema, requiredText } from '../../lib/validation';
 import { applyServerErrors } from '../../lib/forms';
-import ImportExportActions from '../../components/ui/ImportExportActions';
+import { downloadCsv, getErrorMessage } from '../../api/client';
+import ImportModal from '../../components/ui/ImportModal';
 
-const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', hostelId: '', status: '' };
+const DEFAULTS = {
+  page: 1,
+  limit: 10,
+  search: '',
+  gender: '',
+  hostelId: '',
+  department: '',
+  year: '',
+  floor: '',
+  status: '',
+};
 const YEAR_OPTIONS = [1, 2, 3, 4, 5].map((y) => ({ value: String(y), label: `Year ${y}` }));
+const FLOOR_OPTIONS = FLOORS.map((f) => ({ value: String(f.value), label: f.label }));
 
 const baseSchema = {
   name: requiredText('Name'),
@@ -191,17 +210,94 @@ function StudentDetailsModal({ student, onClose }) {
   );
 }
 
+function StudentExportMenu({ filters }) {
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    return () => document.removeEventListener('mousedown', onOutside);
+  }, [open]);
+
+  const runExport = async (extraParams = {}) => {
+    setOpen(false);
+    setLoading(true);
+    try {
+      const base = Object.fromEntries(
+        Object.entries(filters).filter(([key]) => !['page', 'limit', 'tab'].includes(key)),
+      );
+      const count = await downloadCsv('/students/export', { ...base, ...extraParams });
+      toast.success(count ? `Exported ${count} student${count === 1 ? '' : 's'}` : 'Nothing to export for these filters');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Export failed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const options = [
+    { label: 'Current filtered view', hint: 'Matches active filters', params: {} },
+    { label: 'Hostel-wise', hint: 'Sorted by hostel & name', params: { sort: 'hostel' } },
+    { label: 'Year-wise', hint: 'Sorted by academic year', params: { sort: 'year' } },
+    { label: 'Department-wise', hint: 'Sorted by department', params: { sort: 'department' } },
+    { label: 'Hostel floor-wise', hint: 'Sorted by floor', params: { sort: 'floor', status: 'allocated' } },
+  ];
+
+  return (
+    <div ref={menuRef} className="relative">
+      <Button
+        variant="secondary"
+        icon={Download}
+        loading={loading}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-haspopup="menu"
+      >
+        Export
+        <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
+      </Button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-gray-200 bg-white py-1.5 shadow-lg"
+        >
+          {options.map((opt) => (
+            <button
+              key={opt.label}
+              type="button"
+              role="menuitem"
+              onClick={() => runExport(opt.params)}
+              className="flex w-full flex-col px-3.5 py-2 text-left hover:bg-gray-50"
+            >
+              <span className="text-sm font-medium text-gray-800">{opt.label}</span>
+              <span className="text-xs text-gray-500">{opt.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function StudentsPage() {
-  const { adminView, canManage: isAdmin } = useAccess();
+  const { adminView, canManage: isAdmin, isSuperAdmin } = useAccess();
   const navigate = useNavigate();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   const { data, isLoading, isFetching } = useStudents(filters);
+  const { data: deptList } = useStudentDepartments();
   const { options: hostelOptions } = useHostelOptions(filters.gender);
   const deleteMutation = useDeleteStudent();
+  const [importOpen, setImportOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const departmentOptions = (deptList || []).map((d) => ({ value: d, label: d }));
 
   const columns = [
     {
@@ -302,15 +398,24 @@ export default function StudentsPage() {
     <div>
       <PageHeader
         title="Students"
-        description={adminView ? 'All students of the organisation.' : 'Residents of your assigned hostels.'}
+        description={
+          isSuperAdmin
+            ? 'All students across all organisations. Filter and export details.'
+            : adminView
+              ? 'All students of the organisation.'
+              : 'Residents of your assigned hostels.'
+        }
         actions={
           <>
-            <ImportExportActions
-              exportPath="/students/export"
-              exportParams={filters}
-              importKind="students"
-              canImport={isAdmin}
-            />
+            {isAdmin && (
+              <>
+                <Button variant="secondary" onClick={() => setImportOpen(true)}>
+                  Import
+                </Button>
+                <ImportModal kind="students" open={importOpen} onClose={() => setImportOpen(false)} />
+              </>
+            )}
+            <StudentExportMenu filters={filters} />
             {isAdmin && (
               <Button
                 icon={Plus}
@@ -332,13 +437,33 @@ export default function StudentsPage() {
           resetFilters={resetFilters}
           searchPlaceholder="Name, email, register no"
         >
+          {!isSuperAdmin && (
+            <FilterSelect
+              value={filters.hostelId}
+              onChange={(hostelId) => setFilters({ hostelId })}
+              allLabel="All hostels"
+              options={hostelOptions}
+            />
+          )}
           <FilterSelect
-            value={filters.hostelId}
-            onChange={(hostelId) => setFilters({ hostelId })}
-            allLabel="All hostels"
-            options={hostelOptions}
+            value={filters.department}
+            onChange={(department) => setFilters({ department })}
+            allLabel="All departments"
+            options={departmentOptions}
           />
-          {adminView && (
+          <FilterSelect
+            value={filters.year}
+            onChange={(year) => setFilters({ year })}
+            allLabel="All years"
+            options={YEAR_OPTIONS}
+          />
+          <FilterSelect
+            value={filters.floor}
+            onChange={(floor) => setFilters({ floor })}
+            allLabel="All floors"
+            options={FLOOR_OPTIONS}
+          />
+          {(adminView || isSuperAdmin) && (
             <FilterSelect
               value={filters.status}
               onChange={(status) => setFilters({ status })}
