@@ -15,7 +15,9 @@
     "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
     "format": "npm run format --prefix backend && npm run format --prefix frontend",
     "build": "npm run build --prefix frontend",
-    "start": "npm run start --prefix backend"
+    "start": "npm run start --prefix backend",
+    "db:query": "node scripts/db-query.js",
+    "login:test": "node scripts/login-test.js"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
