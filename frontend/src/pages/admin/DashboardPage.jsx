@@ -388,7 +388,7 @@ export default function DashboardPage({
             key={gender}
             gender={gender}
             hideApplications={hideApplications}
-            showBirthdays={!showOrganisations}
+            showBirthdays={true}
           />
         ))}
       </div>

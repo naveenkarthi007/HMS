@@ -89,6 +89,12 @@ const MALE_NAMES = [
   'Akhil', 'Anirudh', 'Chaitanya', 'Devansh', 'Girish', 'Hemant', 'Jayant', 'Madhav', 'Naveen', 'Prashant',
   'Raghav', 'Rishi', 'Sameer', 'Tanmay', 'Utkarsh', 'Vignesh', 'Vivek', 'Akash', 'Amey', 'Bhavesh',
   'Chetan', 'Darshan', 'Ishaan', 'Kunal', 'Mayank', 'Nitin', 'Parth', 'Rohit', 'Sachin', 'Tejas',
+  'Ajay', 'Alok', 'Amit', 'Anand', 'Aniket', 'Anupam', 'Arpit', 'Ashish', 'Ayush', 'Bharat',
+  'Brijesh', 'Chandan', 'Chinmay', 'Devendra', 'Dharmesh', 'Dinesh', 'Gagan', 'Gaurav', 'Govind', 'Harshit',
+  'Jagdish', 'Jaspreet', 'Jitendra', 'Kamal', 'Keshav', 'Lalit', 'Lokesh', 'Manish', 'Mohan', 'Mukesh',
+  'Narendra', 'Naresh', 'Neeraj', 'Omkar', 'Pankaj', 'Pawan', 'Piyush', 'Praveen', 'Rajesh', 'Rakesh',
+  'Ramesh', 'Ravi', 'Rupesh', 'Sandeep', 'Sanjay', 'Satish', 'Saurabh', 'Shivam', 'Sriram', 'Subhash',
+  'Suraj',
 ];
 
 const FEMALE_NAMES = [
@@ -97,12 +103,26 @@ const FEMALE_NAMES = [
   'Akshara', 'Apoorva', 'Charvi', 'Deepika', 'Gayatri', 'Harini', 'Janani', 'Lavanya', 'Malini', 'Nandini',
   'Pallavi', 'Radha', 'Roshni', 'Samiksha', 'Tejaswi', 'Vaishnavi', 'Yamini', 'Anushka', 'Avani', 'Bhoomi',
   'Chhavi', 'Damini', 'Ekta', 'Ishani', 'Jyoti', 'Kalyani', 'Maya', 'Netra', 'Payal', 'Ritu',
+  'Aashi', 'Aastha', 'Alka', 'Amita', 'Anjali', 'Ankita', 'Archana', 'Asha', 'Barkha', 'Chaitali',
+  'Deepa', 'Dipti', 'Garima', 'Geeta', 'Gunjan', 'Harsha', 'Hema', 'Indu', 'Jaya', 'Juhi',
+  'Kajal', 'Kalpana', 'Kamini', 'Kanchan', 'Kiran', 'Komal', 'Krutika', 'Lata', 'Madhu', 'Mamta',
+  'Manju', 'Meena', 'Megha', 'Mona', 'Mukta', 'Naina', 'Namrata', 'Neetu', 'Nikita', 'Nupur',
+  'Parul', 'Prachi', 'Prerna', 'Radhika', 'Rashmi', 'Reena', 'Richa', 'Rina', 'Rohini', 'Rupa',
+  'Sangeeta',
 ];
 
 const LAST_NAMES = [
   'Sharma', 'Iyer', 'Reddy', 'Nair', 'Patel', 'Gupta', 'Menon', 'Rao', 'Das', 'Kulkarni',
   'Verma', 'Singh', 'Joshi', 'Bhat', 'Pillai', 'Choudhury', 'Banerjee', 'Mukherjee', 'Kumar', 'Mishra',
   'Pandey', 'Sengupta', 'Deshmukh', 'Bose', 'Chatterjee', 'Naidu', 'Shetty', 'Hegde', 'Gowda', 'Venkatesh',
+  'Agarwal', 'Bhattacharya', 'Chauhan', 'Dixit', 'Dubey', 'Ghosh', 'Goswami', 'Jain', 'Jha', 'Kapoor',
+  'Khan', 'Khanna', 'Mehta', 'Nambiar', 'Patil', 'Prasad', 'Rajan', 'Saxena', 'Seth', 'Shah',
+  'Sinha', 'Trivedi', 'Varma', 'Yadav', 'Aggarwal', 'Bajpai', 'Balakrishnan', 'Basu', 'Bhargava', 'Chakraborty',
+  'Dhar', 'Dutta', 'Ganguly', 'Garg', 'Grover', 'Iyengar', 'Khatri', 'Kohli', 'Mahajan', 'Malhotra',
+  'Marathe', 'Mathur', 'Mittal', 'Mudaliar', 'Mukhopadhyay', 'Nadkarni', 'Nagar', 'Nayak', 'Pai', 'Pandit',
+  'Pillay', 'Purohit', 'Ranganathan', 'Rastogi', 'Ray', 'Sabharwal', 'Saha', 'Sarin', 'Saroj', 'Sawant',
+  'Sen', 'Sethuraman', 'Shukla', 'Somani', 'Srinivasan', 'Sundaram', 'Talwar', 'Tandon', 'Thakur', 'Tripathi',
+  'Unnikrishnan', 'Upadhyay', 'Vaishnav',
 ];
 
 const DEPARTMENTS = [
@@ -130,9 +150,18 @@ function timestamp(offsetDays = 0) {
 
 const pad = (n, size = 2) => String(n).padStart(size, '0');
 
-function demoDateOfBirth(i) {
-  const year = 2002 + (i % 5);
-  return `${year}-${pad((i % 12) + 1)}-${pad((i % 27) + 1)}`;
+function demoDateOfBirth(i, withinGender = i) {
+  if (withinGender <= 14) {
+    // Guarantee upcoming birthdays in the 0-6 day window for both genders in every org
+    const offset = (withinGender - 1) % 7;
+    const d = new Date(Date.now() + offset * 86400000);
+    const year = 2003 + (withinGender % 4);
+    return `${year}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  }
+  const year = 2002 + (withinGender % 5);
+  const month = (withinGender % 12) + 1;
+  const day = (withinGender % 28) + 1;
+  return `${year}-${pad(month)}-${pad(day)}`;
 }
 
 /** Contact details encryption helper */
@@ -341,10 +370,13 @@ exports.seed = async function seed(knex) {
     // 6. Generate 3,000 Students for this Organisation (1,500 Male, 1,500 Female)
     const userBatch = [];
     for (let i = 1; i <= STUDENTS_PER_ORG; i += 1) {
-      const gender = i <= STUDENTS_PER_ORG / 2 ? 'male' : 'female';
-      const namePool = gender === 'male' ? MALE_NAMES : FEMALE_NAMES;
-      const first = namePool[(i - 1) % namePool.length];
-      const last = LAST_NAMES[(i + orgIndex * 7) % LAST_NAMES.length];
+      const isMale = i <= STUDENTS_PER_ORG / 2;
+      const gender = isMale ? 'male' : 'female';
+      const namePool = isMale ? MALE_NAMES : FEMALE_NAMES;
+      const firstIdx = (i * 37 + orgIndex * 43) % namePool.length;
+      const lastIdx = (i * 59 + orgIndex * 67 + Math.floor(i / 13)) % LAST_NAMES.length;
+      const first = namePool[firstIdx];
+      const last = LAST_NAMES[lastIdx];
       const email = i === 1 ? `student01@${org.domain}` : `student${pad(i, 4)}@${org.domain}`;
 
       userBatch.push(
@@ -371,7 +403,9 @@ exports.seed = async function seed(knex) {
     const studentBatch = [];
     for (let i = 1; i <= STUDENTS_PER_ORG; i += 1) {
       const u = insertedUsers[i - 1];
-      const last = LAST_NAMES[(i + orgIndex * 7) % LAST_NAMES.length];
+      const withinGender = i <= STUDENTS_PER_ORG / 2 ? i : i - STUDENTS_PER_ORG / 2;
+      const lastIdx = (i * 59 + orgIndex * 67 + Math.floor(i / 13)) % LAST_NAMES.length;
+      const last = LAST_NAMES[lastIdx];
       studentBatch.push(
         protectStudent({
           user_id: u.id,
@@ -382,7 +416,7 @@ exports.seed = async function seed(knex) {
           guardian_name: `${['Mr.', 'Mrs.'][i % 2]} ${last}`,
           guardian_phone: `+91 97${orgIndex}${pad(i % 1000, 3)} ${pad(i % 10000, 4)}`,
           address: `${i} Campus Road, ${['Bengaluru', 'Chennai', 'Hyderabad', 'Pune', 'Coimbatore'][i % 5]}`,
-          date_of_birth: demoDateOfBirth(i),
+          date_of_birth: demoDateOfBirth(i, withinGender),
         }),
       );
     }

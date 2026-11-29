@@ -14,19 +14,22 @@ export default function Table({
   emptyAction,
   skeletonRows = 6,
   onRowClick,
+  maxHeight = 'max-h-[72vh]',
 }) {
   const showSkeleton = loading && rows.length === 0;
 
   return (
-    <div className="w-full min-w-0 max-w-full overflow-x-auto no-scrollbar overscroll-x-contain [-webkit-overflow-scrolling:touch]">
+    <div
+      className={`w-full min-w-0 max-w-full overflow-x-auto overflow-y-auto ${maxHeight} no-scrollbar overscroll-contain [-webkit-overflow-scrolling:touch]`}
+    >
       <table className="min-w-full divide-y divide-gray-200 text-sm">
-        <thead className="bg-gray-50/80">
+        <thead className="sticky top-0 z-10 bg-gray-50/95 backdrop-blur-sm shadow-[0_1px_0_0_rgba(0,0,0,0.06)]">
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
                 scope="col"
-                className={`whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 ${col.headerClassName || ''}`}
+                className={`whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 bg-gray-50/95 ${col.headerClassName || ''}`}
               >
                 {col.header}
               </th>

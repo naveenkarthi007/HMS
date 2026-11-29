@@ -179,40 +179,38 @@ async function summary(user, query) {
 
   // Upcoming birthdays (next 7 days) of the students this user looks after.
   let upcomingBirthdays = [];
-  if (user.role !== 'super_admin') {
-    const bdayWhere = new Where();
-    bdayWhere.clauses.push(...studentWhere.clauses);
-    bdayWhere.params.push(...studentWhere.params);
-    bdayWhere.add('u.is_active = 1').add('s.date_of_birth IS NOT NULL');
-    const [rows] = await pool.query(
-      `SELECT * FROM (
-         SELECT s.id, u.name, s.register_no AS registerNo, u.gender, s.department, s.year,
-                s.date_of_birth AS dateOfBirth, h.name AS hostelName, r.room_number AS roomNumber,
-                DATE_ADD(s.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(s.date_of_birth)
-                  + IF(DATE_FORMAT(s.date_of_birth, '%m%d') < DATE_FORMAT(CURDATE(), '%m%d'), 1, 0)) YEAR) AS nextBirthday
-           FROM students s
-           JOIN users u ON u.id = s.user_id
-           LEFT JOIN allocations ba ON ba.student_id = s.id AND ba.status = 'active'
-           LEFT JOIN rooms r ON r.id = ba.room_id
-           LEFT JOIN hostels h ON h.id = r.hostel_id
-           ${bdayWhere.toSql()}
-       ) b
-       WHERE DATEDIFF(b.nextBirthday, CURDATE()) BETWEEN 0 AND ?
-       ORDER BY b.nextBirthday, b.name
-       LIMIT 20`,
-      [...bdayWhere.params, BIRTHDAY_WINDOW_DAYS],
-    );
-    const today = new Date().toISOString().slice(0, 10);
-    upcomingBirthdays = rows.map((b) => {
-      const next = b.nextBirthday instanceof Date ? b.nextBirthday.toISOString().slice(0, 10) : String(b.nextBirthday);
-      return {
-        ...b,
-        nextBirthday: next,
-        turning: Number(next.slice(0, 4)) - Number(String(b.dateOfBirth).slice(0, 4)),
-        daysAway: Math.round((Date.parse(next) - Date.parse(today)) / 86400000),
-      };
-    });
-  }
+  const bdayWhere = new Where();
+  bdayWhere.clauses.push(...studentWhere.clauses);
+  bdayWhere.params.push(...studentWhere.params);
+  bdayWhere.add('u.is_active = 1').add('s.date_of_birth IS NOT NULL');
+  const [rows] = await pool.query(
+    `SELECT * FROM (
+       SELECT s.id, u.name, s.register_no AS registerNo, u.gender, s.department, s.year,
+              s.date_of_birth AS dateOfBirth, h.name AS hostelName, r.room_number AS roomNumber,
+              DATE_ADD(s.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(s.date_of_birth)
+                + IF(DATE_FORMAT(s.date_of_birth, '%m%d') < DATE_FORMAT(CURDATE(), '%m%d'), 1, 0)) YEAR) AS nextBirthday
+         FROM students s
+         JOIN users u ON u.id = s.user_id
+         LEFT JOIN allocations ba ON ba.student_id = s.id AND ba.status = 'active'
+         LEFT JOIN rooms r ON r.id = ba.room_id
+         LEFT JOIN hostels h ON h.id = r.hostel_id
+         ${bdayWhere.toSql()}
+     ) b
+     WHERE DATEDIFF(b.nextBirthday, CURDATE()) BETWEEN 0 AND ?
+     ORDER BY b.nextBirthday, b.name
+     LIMIT 20`,
+    [...bdayWhere.params, BIRTHDAY_WINDOW_DAYS],
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  upcomingBirthdays = rows.map((b) => {
+    const next = b.nextBirthday instanceof Date ? b.nextBirthday.toISOString().slice(0, 10) : String(b.nextBirthday);
+    return {
+      ...b,
+      nextBirthday: next,
+      turning: Number(next.slice(0, 4)) - Number(String(b.dateOfBirth).slice(0, 4)),
+      daysAway: Math.round((Date.parse(next) - Date.parse(today)) / 86400000),
+    };
+  });
 
   let organisations = null;
   if (user.role === 'super_admin') {
