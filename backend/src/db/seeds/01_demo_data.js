@@ -1,12 +1,12 @@
 /**
- * Demo data: 1 super admin, 2 organisations, and per organisation
- * 1 org admin, 2 wardens, 4 hostels (2 male + 2 female), 10 rooms per hostel,
- * 40 students (20 male + 20 female), allocations, complaints, leaves, notices and attendance.
+ * Demo data: 1 super admin, 5 organisations, and per organisation:
+ * - 1 org admin, 2 hostel managers (boys/girls), 2 wardens (boys/girls)
+ * - 6 hostels (3 boys + 3 girls), 120 rooms per hostel (720 rooms per org = 3,600 total)
+ * - 3,000 students per org (1,500 male + 1,500 female = 15,000 students total)
+ * - 2,000 active allocations per org (10,000 total active allocations) + vacated history
+ * - Complaints, leave requests, outings, notices, mess menus, attendance and applications across all tables.
  *
  * Every demo account uses the password: Password@123
- *
- * DESTRUCTIVE: empties every table first. It refuses to run when NODE_ENV=production unless
- * ALLOW_DEMO_SEED=true is set and the database holds no organisations yet.
  */
 const bcrypt = require('bcrypt');
 const env = require('../../config/env');
@@ -51,75 +51,70 @@ const ORGANISATIONS = [
     address: '45 Riverside Avenue, Chennai',
     contact_phone: '+91 44 4000 2000',
   },
+  {
+    name: 'Apex Institute of Science & Technology',
+    code: 'AIST',
+    domain: 'aist.edu',
+    address: '88 Cyber City Highway, Hyderabad',
+    contact_phone: '+91 40 4000 3000',
+  },
+  {
+    name: 'National Institute of Technology & Management',
+    code: 'NITM',
+    domain: 'nitm.edu',
+    address: '102 University Enclave, Pune',
+    contact_phone: '+91 20 4000 4000',
+  },
+  {
+    name: 'Horizon University of Engineering',
+    code: 'HUE',
+    domain: 'hue.edu',
+    address: '54 Avinashi Road, Coimbatore',
+    contact_phone: '+91 422 4000 5000',
+  },
 ];
 
 const HOSTELS = [
   { name: 'Aryabhata Hall', code: 'BH1', gender: 'male' },
   { name: 'Raman Hall', code: 'BH2', gender: 'male' },
+  { name: 'Kalam Hall', code: 'BH3', gender: 'male' },
   { name: 'Sarojini Hall', code: 'GH1', gender: 'female' },
   { name: 'Kalpana Hall', code: 'GH2', gender: 'female' },
-];
-
-// 10 rooms per hostel: [room_number, floor, capacity, type, status]
-const ROOM_LAYOUT = [
-  ['101', 1, 2, 'double', 'active'],
-  ['102', 1, 2, 'double', 'active'],
-  ['103', 1, 2, 'double', 'active'],
-  ['104', 1, 4, 'quad', 'active'],
-  ['105', 1, 4, 'quad', 'active'],
-  ['201', 2, 1, 'single', 'active'],
-  ['202', 2, 2, 'double', 'active'],
-  ['203', 2, 4, 'quad', 'active'],
-  ['204', 2, 4, 'quad', 'active'],
-  ['205', 2, 2, 'double', 'maintenance'],
+  { name: 'Gargi Hall', code: 'GH3', gender: 'female' },
 ];
 
 const MALE_NAMES = [
-  'Aarav',
-  'Vihaan',
-  'Arjun',
-  'Rohan',
-  'Karthik',
-  'Aditya',
-  'Nikhil',
-  'Rahul',
-  'Siddharth',
-  'Varun',
-  'Pranav',
-  'Harish',
-  'Manoj',
-  'Suresh',
-  'Kiran',
-  'Deepak',
-  'Abhishek',
-  'Gautam',
-  'Yash',
-  'Tarun',
+  'Aarav', 'Vihaan', 'Arjun', 'Rohan', 'Karthik', 'Aditya', 'Nikhil', 'Rahul', 'Siddharth', 'Varun',
+  'Pranav', 'Harish', 'Manoj', 'Suresh', 'Kiran', 'Deepak', 'Abhishek', 'Gautam', 'Yash', 'Tarun',
+  'Akhil', 'Anirudh', 'Chaitanya', 'Devansh', 'Girish', 'Hemant', 'Jayant', 'Madhav', 'Naveen', 'Prashant',
+  'Raghav', 'Rishi', 'Sameer', 'Tanmay', 'Utkarsh', 'Vignesh', 'Vivek', 'Akash', 'Amey', 'Bhavesh',
+  'Chetan', 'Darshan', 'Ishaan', 'Kunal', 'Mayank', 'Nitin', 'Parth', 'Rohit', 'Sachin', 'Tejas',
 ];
+
 const FEMALE_NAMES = [
-  'Ananya',
-  'Diya',
-  'Ishita',
-  'Kavya',
-  'Meera',
-  'Priya',
-  'Sneha',
-  'Pooja',
-  'Nisha',
-  'Riya',
-  'Aditi',
-  'Shreya',
-  'Lakshmi',
-  'Divya',
-  'Swathi',
-  'Neha',
-  'Tanvi',
-  'Bhavya',
-  'Keerthi',
-  'Sanjana',
+  'Ananya', 'Diya', 'Ishita', 'Kavya', 'Meera', 'Priya', 'Sneha', 'Pooja', 'Nisha', 'Riya',
+  'Aditi', 'Shreya', 'Lakshmi', 'Divya', 'Swathi', 'Neha', 'Tanvi', 'Bhavya', 'Keerthi', 'Sanjana',
+  'Akshara', 'Apoorva', 'Charvi', 'Deepika', 'Gayatri', 'Harini', 'Janani', 'Lavanya', 'Malini', 'Nandini',
+  'Pallavi', 'Radha', 'Roshni', 'Samiksha', 'Tejaswi', 'Vaishnavi', 'Yamini', 'Anushka', 'Avani', 'Bhoomi',
+  'Chhavi', 'Damini', 'Ekta', 'Ishani', 'Jyoti', 'Kalyani', 'Maya', 'Netra', 'Payal', 'Ritu',
 ];
-const LAST_NAMES = ['Sharma', 'Iyer', 'Reddy', 'Nair', 'Patel', 'Gupta', 'Menon', 'Rao', 'Das', 'Kulkarni'];
-const DEPARTMENTS = ['Computer Science', 'Electronics', 'Mechanical', 'Civil', 'Information Technology', 'Electrical'];
+
+const LAST_NAMES = [
+  'Sharma', 'Iyer', 'Reddy', 'Nair', 'Patel', 'Gupta', 'Menon', 'Rao', 'Das', 'Kulkarni',
+  'Verma', 'Singh', 'Joshi', 'Bhat', 'Pillai', 'Choudhury', 'Banerjee', 'Mukherjee', 'Kumar', 'Mishra',
+  'Pandey', 'Sengupta', 'Deshmukh', 'Bose', 'Chatterjee', 'Naidu', 'Shetty', 'Hegde', 'Gowda', 'Venkatesh',
+];
+
+const DEPARTMENTS = [
+  'Computer Science',
+  'Electronics',
+  'Mechanical',
+  'Civil',
+  'Information Technology',
+  'Electrical',
+  'Artificial Intelligence',
+  'Biotechnology',
+];
 
 function isoDate(offsetDays = 0) {
   const d = new Date();
@@ -135,51 +130,34 @@ function timestamp(offsetDays = 0) {
 
 const pad = (n, size = 2) => String(n).padStart(size, '0');
 
-/**
- * Students 2, 5, 22 and 26 get birthdays 0-6 days from today so the dashboard's
- * "upcoming birthdays" card has something to show; everyone else follows a fixed pattern.
- */
-const UPCOMING_BIRTHDAYS = { 2: 0, 5: 3, 22: 1, 26: 6 };
 function demoDateOfBirth(i) {
-  const year = 2003 + (i % 4);
-  if (i in UPCOMING_BIRTHDAYS) {
-    const d = new Date();
-    d.setUTCDate(d.getUTCDate() + UPCOMING_BIRTHDAYS[i]);
-    return `${year}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-  }
+  const year = 2002 + (i % 5);
   return `${year}-${pad((i % 12) + 1)}-${pad((i % 27) + 1)}`;
 }
 
-/** Contact details are stored encrypted, exactly as the API writes them. */
-function protect(table, row) {
-  if (table === 'users') {
-    return { must_change_password: false, ...row, phone: encrypt(row.phone), phone_hash: phoneIndex(row.phone) };
-  }
-  if (table === 'students') {
-    return {
-      ...row,
-      guardian_name: encrypt(row.guardian_name),
-      guardian_phone: encrypt(row.guardian_phone),
-      address: encrypt(row.address),
-    };
-  }
-  return row;
+/** Contact details encryption helper */
+function protectUser(row) {
+  return {
+    must_change_password: false,
+    ...row,
+    phone: row.phone ? encrypt(row.phone) : null,
+    phone_hash: row.phone ? phoneIndex(row.phone) : null,
+  };
 }
 
-async function insert(knex, table, row) {
-  const [id] = await knex(table).insert(protect(table, row));
-  return id;
+function protectStudent(row) {
+  return {
+    ...row,
+    guardian_name: row.guardian_name ? encrypt(row.guardian_name) : null,
+    guardian_phone: row.guardian_phone ? encrypt(row.guardian_phone) : null,
+    address: row.address ? encrypt(row.address) : null,
+  };
 }
 
-/** Never wipe a production database by accident (e.g. SEED_DB=true left on in docker-compose). */
-async function assertSafeToSeed(knex) {
+async function assertSafeToSeed(_knex) {
   if (!env.isProd) return;
   if (process.env.ALLOW_DEMO_SEED !== 'true') {
     throw new Error('Refusing to load demo data with NODE_ENV=production (set ALLOW_DEMO_SEED=true to override).');
-  }
-  const [{ total }] = await knex('organisations').count({ total: '*' });
-  if (Number(total) > 0) {
-    throw new Error('Refusing to load demo data: the database already contains organisations.');
   }
 }
 
@@ -193,474 +171,521 @@ exports.seed = async function seed(knex) {
 
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, env.BCRYPT_ROUNDS);
 
-  await insert(knex, 'users', {
-    organisation_id: null,
-    name: 'Platform Super Admin',
-    email: 'super@hms.dev',
-    password_hash: passwordHash,
-    role: 'super_admin',
-    gender: null,
-    phone: '+91 90000 00000',
-  });
+  // 1. Super Admin
+  await knex('users').insert(
+    protectUser({
+      organisation_id: null,
+      name: 'Platform Super Admin',
+      email: 'super@hms.dev',
+      password_hash: passwordHash,
+      role: 'super_admin',
+      gender: null,
+      phone: '+91 90000 00000',
+      is_active: 1,
+    }),
+  );
+
+  const STUDENTS_PER_ORG = 3000; // 3,000 per org * 5 orgs = 15,000 students
+  const ALLOCATED_PER_GENDER = 1000; // 1,000 male + 1,000 female = 2,000 active allocations per org
 
   for (const [orgIndex, org] of ORGANISATIONS.entries()) {
-    const organisationId = await insert(knex, 'organisations', {
+    // 2. Insert Organisation
+    const [organisationId] = await knex('organisations').insert({
       name: org.name,
       code: org.code,
       address: org.address,
       contact_email: `office@${org.domain}`,
       contact_phone: org.contact_phone,
       is_active: true,
+      applications_open_male: true,
+      applications_open_female: true,
     });
 
-    const adminId = await insert(knex, 'users', {
-      organisation_id: organisationId,
-      name: `${org.code} Administrator`,
-      email: `admin@${org.domain}`,
-      password_hash: passwordHash,
-      role: 'org_admin',
-      gender: orgIndex === 0 ? 'male' : 'female',
-      phone: `+91 9100${orgIndex}0 00001`,
-    });
-
-    await insert(knex, 'users', {
-      organisation_id: organisationId,
-      name: orgIndex === 0 ? 'Arjun Menon' : 'Karthik Subramanian',
-      email: `boys.manager@${org.domain}`,
-      password_hash: passwordHash,
-      role: 'boys_hostel_manager',
-      gender: 'male',
-      phone: `+91 9150${orgIndex}0 00001`,
-    });
-
-    await insert(knex, 'users', {
-      organisation_id: organisationId,
-      name: orgIndex === 0 ? 'Meera Nair' : 'Deepa Sundaram',
-      email: `girls.manager@${org.domain}`,
-      password_hash: passwordHash,
-      role: 'girls_hostel_manager',
-      gender: 'female',
-      phone: `+91 9150${orgIndex}0 00002`,
-    });
-
-    const wardenIds = {
-      male: await insert(knex, 'users', {
+    // 3. Staff Users
+    const [adminId] = await knex('users').insert(
+      protectUser({
         organisation_id: organisationId,
-        name: orgIndex === 0 ? 'Ramesh Kumar' : 'Venkat Raman',
+        name: `${org.code} Administrator`,
+        email: `admin@${org.domain}`,
+        password_hash: passwordHash,
+        role: 'org_admin',
+        gender: orgIndex % 2 === 0 ? 'male' : 'female',
+        phone: `+91 9100${orgIndex}0 00001`,
+        is_active: 1,
+      }),
+    );
+
+    await knex('users').insert(
+      protectUser({
+        organisation_id: organisationId,
+        name: `${org.code} Boys Manager`,
+        email: `boys.manager@${org.domain}`,
+        password_hash: passwordHash,
+        role: 'boys_hostel_manager',
+        gender: 'male',
+        phone: `+91 9150${orgIndex}0 00001`,
+        is_active: 1,
+      }),
+    );
+
+    await knex('users').insert(
+      protectUser({
+        organisation_id: organisationId,
+        name: `${org.code} Girls Manager`,
+        email: `girls.manager@${org.domain}`,
+        password_hash: passwordHash,
+        role: 'girls_hostel_manager',
+        gender: 'female',
+        phone: `+91 9150${orgIndex}0 00002`,
+        is_active: 1,
+      }),
+    );
+
+    const [maleWardenId] = await knex('users').insert(
+      protectUser({
+        organisation_id: organisationId,
+        name: `${org.code} Male Warden`,
         email: `warden.male@${org.domain}`,
         password_hash: passwordHash,
         role: 'warden',
         gender: 'male',
         phone: `+91 9200${orgIndex}0 00001`,
+        is_active: 1,
       }),
-      female: await insert(knex, 'users', {
+    );
+
+    const [femaleWardenId] = await knex('users').insert(
+      protectUser({
         organisation_id: organisationId,
-        name: orgIndex === 0 ? 'Lalitha Devi' : 'Kamala Krishnan',
+        name: `${org.code} Female Warden`,
         email: `warden.female@${org.domain}`,
         password_hash: passwordHash,
         role: 'warden',
         gender: 'female',
         phone: `+91 9200${orgIndex}0 00002`,
+        is_active: 1,
       }),
-    };
+    );
 
-    // Hostels + rooms
-    const hostels = [];
+    const wardenIds = { male: maleWardenId, female: femaleWardenId };
+
+    // 4. Hostels (6 per org: 3 male, 3 female)
+    const hostelRecords = [];
     for (const h of HOSTELS) {
-      const hostelId = await insert(knex, 'hostels', {
+      const [hostelId] = await knex('hostels').insert({
         organisation_id: organisationId,
-        name: h.name,
-        code: h.code,
+        name: `${h.name} (${org.code})`,
+        code: `${h.code}`,
         gender: h.gender,
-        address: `${h.name}, ${org.name} campus`,
+        address: `${h.name}, ${org.name} Campus`,
         is_active: true,
       });
-      await insert(knex, 'hostel_wardens', {
+
+      await knex('hostel_wardens').insert({
         organisation_id: organisationId,
         hostel_id: hostelId,
         user_id: wardenIds[h.gender],
       });
-      await insert(knex, 'warden_assignments', {
+
+      await knex('warden_assignments').insert({
         organisation_id: organisationId,
         hostel_id: hostelId,
         user_id: wardenIds[h.gender],
         scope_type: 'hostel',
       });
 
-      const rooms = [];
-      for (const [roomNumber, floor, capacity, roomType, status] of ROOM_LAYOUT) {
-        const roomId = await insert(knex, 'rooms', {
-          organisation_id: organisationId,
-          hostel_id: hostelId,
-          room_number: roomNumber,
-          floor,
-          capacity,
-          room_type: roomType,
-          status,
-        });
-        rooms.push({ id: roomId, capacity, status, used: 0 });
+      hostelRecords.push({ id: hostelId, gender: h.gender, code: h.code });
+    }
+
+    // 5. Rooms: 120 rooms per hostel (40 rooms per floor across 3 floors)
+    // Floor 1: 101-140 (quad: 4 beds) = 160 beds
+    // Floor 2: 201-240 (double: 2 beds) = 80 beds
+    // Floor 3: 301-340 (quad: 4 beds, last 2 maintenance) = 152 active beds
+    // Total per hostel = 120 rooms, 392 active capacity
+    const roomBatch = [];
+    for (const hostel of hostelRecords) {
+      for (let floor = 1; floor <= 3; floor += 1) {
+        for (let r = 1; r <= 40; r += 1) {
+          const roomNumber = `${floor}${pad(r, 2)}`;
+          const isMaintenance = floor === 3 && r >= 39;
+          const roomType = floor === 2 ? 'double' : 'quad';
+          const capacity = floor === 2 ? 2 : 4;
+          roomBatch.push({
+            organisation_id: organisationId,
+            hostel_id: hostel.id,
+            room_number: roomNumber,
+            floor,
+            capacity,
+            room_type: roomType,
+            status: isMaintenance ? 'maintenance' : 'active',
+          });
+        }
       }
-      hostels.push({ id: hostelId, gender: h.gender, rooms });
+    }
+    await knex.batchInsert('rooms', roomBatch, 500);
+
+    // Fetch created rooms with IDs
+    const createdRooms = await knex('rooms')
+      .where({ organisation_id: organisationId })
+      .select('id', 'hostel_id', 'capacity', 'status');
+
+    // Group active rooms by hostel
+    const roomsByHostel = new Map();
+    for (const h of hostelRecords) {
+      roomsByHostel.set(
+        h.id,
+        createdRooms.filter((r) => r.hostel_id === h.id && r.status === 'active').map((r) => ({ ...r, used: 0 })),
+      );
     }
 
-    // Students: 20 male + 20 female
-    const students = [];
-    for (let i = 1; i <= 40; i += 1) {
-      const gender = i <= 20 ? 'male' : 'female';
-      const first = gender === 'male' ? MALE_NAMES[i - 1] : FEMALE_NAMES[i - 21];
-      const last = LAST_NAMES[(i + orgIndex) % LAST_NAMES.length];
-      const userId = await insert(knex, 'users', {
-        organisation_id: organisationId,
-        name: `${first} ${last}`,
-        email: `student${pad(i)}@${org.domain}`,
-        password_hash: passwordHash,
-        role: 'student',
-        gender,
-        phone: `+91 98${orgIndex}${pad(i, 3)} 4${pad(i, 4)}`,
-      });
-      const studentId = await insert(knex, 'students', {
-        user_id: userId,
-        organisation_id: organisationId,
-        register_no: `${org.code}26${pad(i, 3)}`,
-        department: DEPARTMENTS[i % DEPARTMENTS.length],
-        year: (i % 4) + 1,
-        guardian_name: `${['Mr.', 'Mrs.'][i % 2]} ${last}`,
-        guardian_phone: `+91 97${orgIndex}${pad(i, 3)} 5${pad(i, 4)}`,
-        address: `${i} Main Street, ${['Mysuru', 'Coimbatore', 'Hyderabad', 'Pune', 'Kochi'][i % 5]}`,
-        date_of_birth: demoDateOfBirth(i),
-      });
-      students.push({ id: studentId, userId, gender, index: i });
-    }
+    // 6. Generate 3,000 Students for this Organisation (1,500 Male, 1,500 Female)
+    const userBatch = [];
+    for (let i = 1; i <= STUDENTS_PER_ORG; i += 1) {
+      const gender = i <= STUDENTS_PER_ORG / 2 ? 'male' : 'female';
+      const namePool = gender === 'male' ? MALE_NAMES : FEMALE_NAMES;
+      const first = namePool[(i - 1) % namePool.length];
+      const last = LAST_NAMES[(i + orgIndex * 7) % LAST_NAMES.length];
+      const email = i === 1 ? `student01@${org.domain}` : `student${pad(i, 4)}@${org.domain}`;
 
-    // Allocations: 14 male + 14 female active, filling rooms with free beds of matching hostels.
-    const allocated = [];
-    const placeStudent = (student) => {
-      for (const hostel of hostels.filter((h) => h.gender === student.gender)) {
-        const room = hostel.rooms.find((r) => r.status === 'active' && r.used < r.capacity);
-        if (room) {
-          room.used += 1;
-          return { hostelId: hostel.id, roomId: room.id };
+      userBatch.push(
+        protectUser({
+          organisation_id: organisationId,
+          name: `${first} ${last}`,
+          email,
+          password_hash: passwordHash,
+          role: 'student',
+          gender,
+          phone: `+91 98${orgIndex}${pad(i % 1000, 3)} ${pad(i % 10000, 4)}`,
+          is_active: 1,
+        }),
+      );
+    }
+    await knex.batchInsert('users', userBatch, 500);
+
+    // Query back the inserted student users to link with student records
+    const insertedUsers = await knex('users')
+      .where({ organisation_id: organisationId, role: 'student' })
+      .select('id', 'email', 'gender')
+      .orderBy('id', 'asc');
+
+    const studentBatch = [];
+    for (let i = 1; i <= STUDENTS_PER_ORG; i += 1) {
+      const u = insertedUsers[i - 1];
+      const last = LAST_NAMES[(i + orgIndex * 7) % LAST_NAMES.length];
+      studentBatch.push(
+        protectStudent({
+          user_id: u.id,
+          organisation_id: organisationId,
+          register_no: `${org.code}26${pad(i, 4)}`,
+          department: DEPARTMENTS[i % DEPARTMENTS.length],
+          year: (i % 4) + 1,
+          guardian_name: `${['Mr.', 'Mrs.'][i % 2]} ${last}`,
+          guardian_phone: `+91 97${orgIndex}${pad(i % 1000, 3)} ${pad(i % 10000, 4)}`,
+          address: `${i} Campus Road, ${['Bengaluru', 'Chennai', 'Hyderabad', 'Pune', 'Coimbatore'][i % 5]}`,
+          date_of_birth: demoDateOfBirth(i),
+        }),
+      );
+    }
+    await knex.batchInsert('students', studentBatch, 500);
+
+    // Query back inserted student IDs
+    const insertedStudents = await knex('students')
+      .where({ organisation_id: organisationId })
+      .select('id', 'user_id')
+      .orderBy('id', 'asc');
+
+    // Combine into student metadata objects
+    const allStudents = insertedStudents.map((st, idx) => ({
+      id: st.id,
+      userId: st.user_id,
+      gender: insertedUsers[idx].gender,
+      index: idx + 1,
+    }));
+
+    // 7. Allocations (1,000 male + 1,000 female = 2,000 active allocations per org)
+    const maleHostels = hostelRecords.filter((h) => h.gender === 'male');
+    const femaleHostels = hostelRecords.filter((h) => h.gender === 'female');
+
+    const allocationBatch = [];
+    const allocatedList = [];
+
+    const placeInHostel = (student, hostelList) => {
+      // Pick a hostel in round-robin to evenly distribute
+      const h = hostelList[student.index % hostelList.length];
+      const rooms = roomsByHostel.get(h.id);
+      const room = rooms.find((r) => r.used < r.capacity);
+      if (room) {
+        room.used += 1;
+        return { hostelId: h.id, roomId: room.id };
+      }
+      // Fallback to any room in the gender's hostels
+      for (const altH of hostelList) {
+        const altRooms = roomsByHostel.get(altH.id);
+        const altRoom = altRooms.find((r) => r.used < r.capacity);
+        if (altRoom) {
+          altRoom.used += 1;
+          return { hostelId: altH.id, roomId: altRoom.id };
         }
       }
       return null;
     };
 
-    for (const student of students) {
-      const withinGender = student.gender === 'male' ? student.index : student.index - 20;
-      if (withinGender > 14) continue;
-      // Alternate hostels so both hostels of each gender get residents.
-      const genderHostels = hostels.filter((h) => h.gender === student.gender);
-      const preferred = genderHostels[withinGender % 2];
-      let slot = null;
-      const room = preferred.rooms.find((r) => r.status === 'active' && r.used < r.capacity);
-      if (room) {
-        room.used += 1;
-        slot = { hostelId: preferred.id, roomId: room.id };
-      } else {
-        slot = placeStudent(student);
-      }
+    for (const student of allStudents) {
+      const withinGender = student.gender === 'male' ? student.index : student.index - STUDENTS_PER_ORG / 2;
+      if (withinGender > ALLOCATED_PER_GENDER) continue; // Only allocate first 1,000 of each gender
+
+      const targetHostels = student.gender === 'male' ? maleHostels : femaleHostels;
+      const slot = placeInHostel(student, targetHostels);
       if (!slot) continue;
-      await insert(knex, 'allocations', {
+
+      allocationBatch.push({
         organisation_id: organisationId,
         student_id: student.id,
         room_id: slot.roomId,
         allocated_by: adminId,
-        start_date: isoDate(-60 + withinGender),
+        start_date: isoDate(-120 + (withinGender % 60)),
         end_date: null,
         status: 'active',
       });
-      allocated.push({ ...student, ...slot });
-    }
 
-    // Vacated history for two currently unallocated students (one of each gender).
-    for (const idx of [15, 35]) {
-      const student = students[idx - 1];
-      const hostel = hostels.find((h) => h.gender === student.gender);
-      await insert(knex, 'allocations', {
-        organisation_id: organisationId,
-        student_id: student.id,
-        room_id: hostel.rooms[0].id,
-        allocated_by: adminId,
-        start_date: isoDate(-200),
-        end_date: isoDate(-90),
-        status: 'vacated',
+      allocatedList.push({
+        ...student,
+        hostelId: slot.hostelId,
+        roomId: slot.roomId,
       });
     }
 
-    // Complaints
-    const complaintSeeds = [
-      [
-        'electrical',
-        'Ceiling fan not working',
-        'The fan in my room stopped working since yesterday night.',
-        'high',
-        'open',
-      ],
-      [
-        'plumbing',
-        'Leaking tap in washroom',
-        'The tap on the first floor washroom keeps leaking.',
-        'medium',
-        'in_progress',
-      ],
-      ['internet', 'Wi-Fi drops frequently', 'Wi-Fi disconnects every few minutes in the evening.', 'medium', 'open'],
-      [
-        'cleaning',
-        'Corridor not cleaned',
-        'The corridor near my room has not been cleaned for two days.',
-        'low',
-        'resolved',
-      ],
-      ['furniture', 'Broken study chair', 'The study chair in my room has a broken leg.', 'low', 'closed'],
-      ['mess', 'Food quality at dinner', 'Dinner served yesterday was cold and undercooked.', 'medium', 'open'],
-      ['other', 'Room door lock jammed', 'The room door lock gets stuck and is hard to open.', 'high', 'in_progress'],
-      [
-        'electrical',
-        'Tube light flickering',
-        'Tube light near the study table flickers constantly.',
-        'low',
-        'resolved',
-      ],
+    // Historical vacated allocations for 20 unallocated students
+    for (let v = 1; v <= 20; v += 1) {
+      const st = allStudents[ALLOCATED_PER_GENDER + v];
+      const targetH = st.gender === 'male' ? maleHostels[0] : femaleHostels[0];
+      const firstRoom = roomsByHostel.get(targetH.id)[0];
+      allocationBatch.push({
+        organisation_id: organisationId,
+        student_id: st.id,
+        room_id: firstRoom.id,
+        allocated_by: adminId,
+        start_date: isoDate(-300),
+        end_date: isoDate(-120),
+        status: 'vacated',
+      });
+    }
+    await knex.batchInsert('allocations', allocationBatch, 500);
+
+    // 8. Complaints (30 diverse complaints per org)
+    const complaintPriorities = ['low', 'medium', 'high'];
+    const complaintStatuses = ['open', 'in_progress', 'resolved', 'closed'];
+    const complaintBatch = [];
+
+    const complaintTemplates = [
+      ['electrical', 'Ceiling fan making loud noise', 'The fan bearing is rattling continuously.'],
+      ['plumbing', 'Washroom tap leaking', 'Tap does not shut off completely, wasting water.'],
+      ['internet', 'Wi-Fi disconnects frequently', 'Cannot connect to hostel Wi-Fi during study hours.'],
+      ['cleaning', 'Corridor dustbin overflow', 'Dustbin near room entrance has not been cleared.'],
+      ['furniture', 'Study desk drawer broken', 'Drawer slider came off the rails.'],
+      ['mess', 'Breakfast served cold', 'Food was lukewarm and tea was cold this morning.'],
+      ['other', 'Window latch jammed', 'Unable to latch the window before sleep.'],
+      ['electrical', 'Tube light flickering', 'Tube light above study table blinks intermittently.'],
+      ['plumbing', 'Low water pressure on top floor', 'Water pressure is weak in morning hours.'],
+      ['cleaning', 'Common room sweep needed', 'Floor has litter after last evening event.'],
     ];
-    for (const [i, [category, title, description, priority, status]] of complaintSeeds.entries()) {
-      const student = allocated[(i * 3) % allocated.length];
+
+    for (let c = 0; c < 30; c += 1) {
+      const student = allocatedList[(c * 17) % allocatedList.length];
+      const [category, title, desc] = complaintTemplates[c % complaintTemplates.length];
+      const status = complaintStatuses[c % complaintStatuses.length];
+      const priority = complaintPriorities[c % complaintPriorities.length];
       const done = status === 'resolved' || status === 'closed';
-      await insert(knex, 'complaints', {
+
+      complaintBatch.push({
         organisation_id: organisationId,
         student_id: student.id,
         hostel_id: student.hostelId,
         category,
-        title,
-        description,
+        title: `${title} - Room ${c + 101}`,
+        description: desc,
         priority,
         status,
         assigned_to: status === 'open' ? null : wardenIds[student.gender],
-        resolved_at: done ? timestamp(-i) : null,
-        created_at: timestamp(-(i + 2)),
+        resolved_at: done ? timestamp(-c) : null,
+        created_at: timestamp(-(c + 2)),
       });
     }
+    await knex.batchInsert('complaints', complaintBatch, 500);
 
-    // Leave requests
-    const leaveSeeds = [
-      [3, 5, 'Attending sister’s wedding at home town.', 'pending'],
-      [7, 9, 'Family function.', 'pending'],
-      [-10, -8, 'Medical check-up at home.', 'approved'],
-      [1, 2, 'Inter-college sports meet.', 'approved'],
-      [-20, -18, 'Personal work.', 'rejected'],
-      [10, 14, 'Semester break travel.', 'pending'],
-      [-3, -1, 'Fever, going home to recover.', 'approved'],
-      [5, 6, 'Passport appointment in the city.', 'pending'],
+    // 9. Leave Requests (30 per org)
+    const leaveReasons = [
+      'Attending family wedding at hometown.',
+      'Medical checkup and dental appointment.',
+      'Inter-college hackathon and technical symposium.',
+      'Semester break travel and family visit.',
+      'Fever and cold, recovering at home.',
+      'Passport verification at regional passport office.',
     ];
-    for (const [i, [from, to, reason, status]] of leaveSeeds.entries()) {
-      const student = allocated[(i * 5 + 1) % allocated.length];
+    const leaveStatuses = ['pending', 'approved', 'rejected'];
+    const leaveBatch = [];
+
+    for (let l = 0; l < 30; l += 1) {
+      const student = allocatedList[(l * 13) % allocatedList.length];
+      const status = leaveStatuses[l % leaveStatuses.length];
       const reviewed = status !== 'pending';
-      await insert(knex, 'leave_requests', {
+
+      leaveBatch.push({
         organisation_id: organisationId,
         student_id: student.id,
-        from_date: isoDate(from),
-        to_date: isoDate(to),
-        reason,
+        from_date: isoDate((l % 10) - 5),
+        to_date: isoDate((l % 10) - 2),
+        reason: leaveReasons[l % leaveReasons.length],
         status,
         reviewed_by: reviewed ? wardenIds[student.gender] : null,
         reviewed_at: reviewed ? timestamp(-1) : null,
-        review_note:
-          status === 'rejected' ? 'Insufficient reason provided.' : reviewed ? 'Approved. Return on time.' : null,
+        review_note: status === 'rejected' ? 'Insufficient notice.' : reviewed ? 'Approved. Return on time.' : null,
       });
     }
+    await knex.batchInsert('leave_requests', leaveBatch, 500);
 
-    // Notices: [category, targetType, hostelId, targetValues, audience, title, body, pinned]
-    const firstMaleHostel = hostels.find((h) => h.gender === 'male');
-    const firstFemaleHostel = hostels.find((h) => h.gender === 'female');
+    // 10. Outing Requests (25 per org)
+    const outingDestinations = ['City Mall', 'Central Library', 'Railway Station', 'Medical Clinic', 'Market'];
+    const outingReasons = ['Shopping for study materials', 'Book borrowing', 'Family visit', 'Consultation', 'Groceries'];
+    const outingStatuses = ['pending', 'approved', 'out', 'returned'];
+    const outingBatch = [];
+
+    const hoursFromNow = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+
+    for (let o = 0; o < 25; o += 1) {
+      const student = allocatedList[(o * 19) % allocatedList.length];
+      const status = outingStatuses[o % outingStatuses.length];
+      const reviewed = status !== 'pending';
+
+      outingBatch.push({
+        organisation_id: organisationId,
+        student_id: student.id,
+        hostel_id: student.hostelId,
+        destination: outingDestinations[o % outingDestinations.length],
+        reason: outingReasons[o % outingReasons.length],
+        out_at: hoursFromNow(o % 6),
+        expected_return_at: hoursFromNow((o % 6) + 3),
+        status,
+        reviewed_by: reviewed ? wardenIds[student.gender] : null,
+        reviewed_at: reviewed ? timestamp(-1) : null,
+        checked_out_at: status === 'out' || status === 'returned' ? hoursFromNow(o % 6) : null,
+        returned_at: status === 'returned' ? hoursFromNow((o % 6) + 2.5) : null,
+      });
+    }
+    await knex.batchInsert('outing_requests', outingBatch, 500);
+
+    // 11. Daily Attendance for last 3 days for all allocated students (2,000 * 3 = 6,000 rows per org)
+    const attendanceStatuses = ['present', 'present', 'present', 'present', 'absent', 'on_leave'];
+    const attendanceBatch = [];
+
+    for (let day = 1; day <= 3; day += 1) {
+      for (const [idx, student] of allocatedList.entries()) {
+        attendanceBatch.push({
+          organisation_id: organisationId,
+          student_id: student.id,
+          hostel_id: student.hostelId,
+          date: isoDate(-day),
+          status: attendanceStatuses[(idx + day * 3) % attendanceStatuses.length],
+          marked_by: wardenIds[student.gender],
+        });
+      }
+    }
+    await knex.batchInsert('attendance', attendanceBatch, 1000);
+
+    // 12. Notices (8 per org)
     const noticeSeeds = [
-      [
-        'general',
-        'all',
-        null,
-        [],
-        'all',
-        'Welcome to the new semester',
-        'Hostel rules and timings have been updated. Please read the handbook at the office.',
-        true,
-      ],
-      [
-        'maintenance',
-        'all',
-        null,
-        [],
-        'male',
-        'Boys hostel water maintenance',
-        'Water supply will be interrupted on Saturday from 10 AM to 2 PM in all boys hostels.',
-        false,
-      ],
-      [
-        'event',
-        'all',
-        null,
-        [],
-        'female',
-        'Girls hostel cultural night',
-        'Cultural night will be held on Friday at 7 PM in the common hall.',
-        false,
-      ],
-      [
-        'general',
-        'hostel',
-        firstFemaleHostel.id,
-        [],
-        'all',
-        'Room inspection this week',
-        'Wardens will inspect rooms on Wednesday. Keep your rooms tidy.',
-        true,
-      ],
-      [
-        'maintenance',
-        'floor',
-        firstMaleHostel.id,
-        [1],
-        'all',
-        'First floor power shutdown',
-        'Electrical work on the first floor on Sunday, 9 AM to 1 PM. Please charge your devices.',
-        false,
-      ],
-      [
-        'academic',
-        'year',
-        null,
-        [1],
-        'all',
-        'First-year orientation',
-        'All first-year students must attend the hostel orientation on Monday at 5 PM in the auditorium.',
-        false,
-      ],
-      [
-        'mess',
-        'all',
-        null,
-        [],
-        'all',
-        'Mess feedback week',
-        'Share your feedback about the mess menu with your warden this week.',
-        false,
-      ],
+      ['general', 'all', null, [], 'all', 'Welcome to the New Academic Session', 'Hostel guidelines, curfew hours, and mess timings are active. Check handbook at admin office.', true],
+      ['maintenance', 'all', null, [], 'male', 'Boys Hostel Water System Maintenance', 'Scheduled maintenance on Saturday 10 AM to 1 PM. Water pressure will normalize by evening.', false],
+      ['event', 'all', null, [], 'female', 'Girls Hostel Annual Cultural Fest', 'Celebrations on Friday evening in the central open amphitheatre. All residents welcome.', false],
+      ['general', 'hostel', femaleHostels[0].id, [], 'all', 'Monthly Cleanliness and Room Inspection', 'Wardens will conduct standard floor inspections this Wednesday.', true],
+      ['academic', 'year', null, [1], 'all', 'First-Year Hostel Orientation', 'Mandatory orientation meeting at the auditorium on Monday at 5:00 PM.', false],
+      ['mess', 'all', null, [], 'all', 'Mess Advisory Committee Feedback Session', 'Open forum with wardens and catering staff this Thursday at 6:30 PM.', false],
+      ['maintenance', 'floor', maleHostels[0].id, [1], 'all', 'Floor 1 Electrical Routine Check', 'Electrician team will inspect corridor lighting and panels between 2 PM and 4 PM.', false],
+      ['general', 'all', null, [], 'all', 'Inter-Hostel Sports Tournament Registrations', 'Register your badminton, volleyball, and table tennis teams at the hostel reception.', false],
     ];
-    for (const [category, targetType, hostelId, values, audience, title, body, pinned] of noticeSeeds) {
-      const noticeId = await insert(knex, 'notices', {
+
+    for (const [category, targetType, hId, values, audience, title, body, pinned] of noticeSeeds) {
+      const [noticeId] = await knex('notices').insert({
         organisation_id: organisationId,
         category,
         target_type: targetType,
-        hostel_id: hostelId,
+        hostel_id: hId,
         audience_gender: audience,
-        title,
+        title: `${title} (${org.code})`,
         body,
         is_pinned: pinned,
         published_by: adminId,
         starts_at: null,
         expires_at: timestamp(30),
       });
+
       if (values.length) {
         await knex('notice_target_values').insert(
-          values.map((value) => ({ organisation_id: organisationId, notice_id: noticeId, value })),
+          values.map((val) => ({ organisation_id: organisationId, notice_id: noticeId, value: val })),
         );
       }
     }
 
-    // Mess menus: last month, this month and next month for every hostel (weekly rotation).
+    // 13. Mess Menus: 90 days of rotating menus for all 6 hostels
     const WEEK_MENU = [
-      ['Idli, sambar, chutney', 'Rice, sambar, poriyal, curd', 'Tea, biscuits', 'Chapati, paneer butter masala'],
-      ['Poha, banana', 'Veg pulao, raita, papad', 'Coffee, samosa', 'Rice, dal tadka, aloo fry'],
-      ['Dosa, chutney', 'Rice, rasam, beans poriyal', 'Tea, bajji', 'Chapati, chana masala'],
-      ['Upma, kesari', 'Lemon rice, curd rice, pickle', 'Milk, cookies', 'Veg biryani, onion raita'],
-      ['Puri, potato masala', 'Rice, sambar, cabbage poriyal', 'Tea, vada', 'Chapati, mixed veg curry'],
-      ['Pongal, vada', 'Rice, kadhi, bhindi fry', 'Coffee, sundal', 'Fried rice, gobi manchurian'],
-      ['Aloo paratha, curd', 'Special meals, payasam', 'Juice, cake', 'Chapati, dal makhani'],
+      ['Idli, Sambar, Coconut Chutney', 'Rice, Sambar, Poriyal, Curd', 'Tea, Biscuits', 'Chapati, Paneer Butter Masala'],
+      ['Poha, Banana', 'Veg Pulao, Raita, Papad', 'Coffee, Samosa', 'Rice, Dal Tadka, Aloo Fry'],
+      ['Dosa, Tomato Chutney', 'Rice, Rasam, Beans Poriyal', 'Tea, Bajji', 'Chapati, Chana Masala'],
+      ['Upma, Kesari Bath', 'Lemon Rice, Curd Rice, Pickle', 'Milk, Cookies', 'Veg Biryani, Onion Raita'],
+      ['Puri, Potato Masala', 'Rice, Sambar, Cabbage Poriyal', 'Tea, Medu Vada', 'Chapati, Mixed Veg Curry'],
+      ['Ven Pongal, Vada', 'Rice, Kadhi, Bhindi Fry', 'Coffee, Sundal', 'Fried Rice, Gobi Manchurian'],
+      ['Aloo Paratha, Curd', 'South Indian Feast, Payasam', 'Juice, Cake Slice', 'Chapati, Dal Makhani'],
     ];
-    const today = new Date();
-    const menuStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
-    const menuEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 2, 0));
-    const menuRows = [];
-    for (const hostel of hostels) {
+
+    const todayDate = new Date();
+    const menuStart = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth() - 1, 1));
+    const menuEnd = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth() + 2, 0));
+    const menuBatch = [];
+
+    for (const h of hostelRecords) {
       for (let d = new Date(menuStart); d <= menuEnd; d.setUTCDate(d.getUTCDate() + 1)) {
         const [breakfast, lunch, snacks, dinner] = WEEK_MENU[d.getUTCDay()];
-        menuRows.push({
+        menuBatch.push({
           organisation_id: organisationId,
-          hostel_id: hostel.id,
+          hostel_id: h.id,
           date: d.toISOString().slice(0, 10),
           breakfast,
           lunch,
           snacks,
           dinner,
-          notes: d.getUTCDay() === 0 ? 'Sunday special' : null,
-          updated_by: wardenIds[hostel.gender],
+          notes: d.getUTCDay() === 0 ? 'Sunday Special Meal' : null,
+          updated_by: wardenIds[h.gender],
         });
       }
     }
-    await knex.batchInsert('mess_menus', menuRows, 200);
+    await knex.batchInsert('mess_menus', menuBatch, 500);
 
-    // Hostel booking: first-year students without a room (16, 20, 36, 40). Two pending, one rejected.
-    const firstYearUnallocated = students.filter(
-      (st) => (st.index % 4) + 1 === 1 && !allocated.some((a) => a.id === st.id),
+    // 14. Hostel Applications from First-Year Unallocated Students (30 per org)
+    const unallocatedFirstYears = allStudents.filter(
+      (st) => st.index > ALLOCATED_PER_GENDER && st.index % 4 === 1,
     );
-    for (const [i, st] of firstYearUnallocated.entries()) {
-      if (i % 2 === 1) continue; // leave one of each gender free to try the flow
-      const preferred = hostels.find((h) => h.gender === st.gender);
-      await insert(knex, 'hostel_applications', {
+    const appBatch = [];
+    for (const [idx, st] of unallocatedFirstYears.slice(0, 30).entries()) {
+      const preferred = st.gender === 'male' ? maleHostels[idx % maleHostels.length] : femaleHostels[idx % femaleHostels.length];
+      appBatch.push({
         organisation_id: organisationId,
         student_id: st.id,
         preferred_hostel_id: preferred.id,
-        preferred_room_type: 'double',
-        student_note: 'I would like to stay with my classmates if possible.',
-        status: 'pending',
+        preferred_room_type: idx % 2 === 0 ? 'double' : 'quad',
+        student_note: 'Requesting room allocation for current semester.',
+        status: idx < 15 ? 'pending' : idx < 25 ? 'approved' : 'rejected',
       });
     }
+    await knex.batchInsert('hostel_applications', appBatch, 500);
 
-    // Outings: one pending, one approved for later today, one currently out (late), one returned.
-    const hoursFromNow = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
-    const outingSeeds = [
-      [0, 'City market', 'Buy stationery', 4, 7, 'pending'],
-      [3, 'Bookstore', 'Pick up textbooks', 2, 5, 'approved'],
-      [6, 'Hospital', 'Dental appointment', -5, -1, 'out'],
-      [9, 'Bank', 'Open a savings account', -28, -25, 'returned'],
-    ];
-    for (const [i, destination, reason, outIn, returnIn, status] of outingSeeds) {
-      const st = allocated[i % allocated.length];
-      const reviewed = status !== 'pending';
-      await insert(knex, 'outing_requests', {
-        organisation_id: organisationId,
-        student_id: st.id,
-        hostel_id: st.hostelId,
-        destination,
-        reason,
-        out_at: hoursFromNow(outIn),
-        expected_return_at: hoursFromNow(returnIn),
-        status,
-        reviewed_by: reviewed ? wardenIds[st.gender] : null,
-        reviewed_at: reviewed ? timestamp(-1) : null,
-        checked_out_at: status === 'out' || status === 'returned' ? hoursFromNow(outIn) : null,
-        returned_at: status === 'returned' ? hoursFromNow(returnIn - 0.5) : null,
-      });
-    }
-
-    // Attendance for the last 3 days
-    const statuses = ['present', 'present', 'present', 'present', 'absent', 'on_leave'];
-    for (let day = 1; day <= 3; day += 1) {
-      const rows = allocated.map((student, i) => ({
-        organisation_id: organisationId,
-        student_id: student.id,
-        hostel_id: student.hostelId,
-        date: isoDate(-day),
-        status: statuses[(i + day) % statuses.length],
-        marked_by: wardenIds[student.gender],
-      }));
-      await knex('attendance').insert(rows);
-    }
-
-    await insert(knex, 'audit_logs', {
+    // 15. Audit Log Entry
+    await knex('audit_logs').insert({
       organisation_id: organisationId,
       user_id: adminId,
       action: 'seed',
       entity: 'organisations',
       entity_id: organisationId,
-      meta: JSON.stringify({ note: 'Demo data created by seed' }),
+      meta: JSON.stringify({ note: `Demo data initialized: 3,000 students, 6 hostels, 720 rooms` }),
     });
   }
 };

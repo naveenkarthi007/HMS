@@ -26,7 +26,7 @@ const DEMO_ACCOUNTS = [
   { label: 'Warden (male)', email: 'warden.male@git.edu' },
   { label: 'Warden (female)', email: 'warden.female@git.edu' },
   { label: 'Student (male)', email: 'student01@git.edu' },
-  { label: 'Student (female)', email: 'student21@git.edu' },
+  { label: 'Student (female)', email: 'student1501@git.edu' },
 ];
 
 /** Only allow same-app relative redirects (no protocol-relative or backslash tricks). */
