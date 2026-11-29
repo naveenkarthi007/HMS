@@ -247,7 +247,8 @@ export default function MessPage() {
   const access = useAccess();
   const isStudent = access.role === 'student';
   const { filters, setFilters } = useUrlFilters(DEFAULTS);
-  const { options: hostelOptions, hostels } = useHostelOptions(filters.gender, {}, { enabled: !isStudent });
+  const effectiveGender = access.managedGender || filters.gender;
+  const { options: hostelOptions, hostels } = useHostelOptions(effectiveGender, {}, { enabled: !isStudent });
   const month = filters.month || currentMonth();
   const hostelId = isStudent ? undefined : filters.hostelId || (hostels[0] ? String(hostels[0].id) : '');
   const { data, isLoading } = useMessMonth({ month, hostelId }, { enabled: isStudent || Boolean(hostelId) });

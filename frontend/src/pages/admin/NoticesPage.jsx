@@ -278,8 +278,9 @@ function NoticeFormModal({ open, onClose, notice }) {
 export default function NoticesPage() {
   const access = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
-  const { data, isLoading, isFetching } = useNotices(filters);
-  const { options: hostelOptions } = useHostelOptions(filters.gender);
+  const effectiveGender = access.managedGender || filters.gender;
+  const { data, isLoading, isFetching } = useNotices({ ...filters, gender: effectiveGender });
+  const { options: hostelOptions } = useHostelOptions(effectiveGender);
   const deleteMutation = useDeleteNotice();
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);

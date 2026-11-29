@@ -285,12 +285,13 @@ function StudentExportMenu({ filters }) {
 }
 
 export default function StudentsPage() {
-  const { adminView, canManage: isAdmin, isSuperAdmin } = useAccess();
+  const { adminView, canManage: isAdmin, isSuperAdmin, managedGender } = useAccess();
   const navigate = useNavigate();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
-  const { data, isLoading, isFetching } = useStudents(filters);
+  const effectiveGender = managedGender || filters.gender;
+  const { data, isLoading, isFetching } = useStudents({ ...filters, gender: effectiveGender });
   const { data: deptList } = useStudentDepartments();
-  const { options: hostelOptions } = useHostelOptions(filters.gender);
+  const { options: hostelOptions } = useHostelOptions(effectiveGender);
   const deleteMutation = useDeleteStudent();
   const [importOpen, setImportOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);

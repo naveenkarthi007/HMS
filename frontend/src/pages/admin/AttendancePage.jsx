@@ -58,7 +58,9 @@ function StatusToggle({ value, onChange }) {
 }
 
 function MarkAttendance({ filters, setFilters }) {
-  const { options: hostelOptions, hostels } = useHostelOptions(filters.gender);
+  const { managedGender } = useAccess();
+  const effectiveGender = managedGender || filters.gender;
+  const { options: hostelOptions, hostels } = useHostelOptions(effectiveGender);
   const hostelId = filters.hostelId || (hostels.length === 1 ? String(hostels[0].id) : '');
   const date = filters.date || todayIso();
   const {
@@ -204,16 +206,18 @@ function MarkAttendance({ filters, setFilters }) {
 }
 
 function AttendanceRecords({ filters, setFilters, resetFilters }) {
+  const { managedGender } = useAccess();
+  const effectiveGender = managedGender || filters.gender;
   const { data, isLoading, isFetching } = useAttendance({
     page: filters.page,
     limit: filters.limit,
     search: filters.search,
-    gender: filters.gender,
+    gender: effectiveGender,
     hostelId: filters.hostelId,
     status: filters.status,
     date: filters.date,
   });
-  const { options: hostelOptions } = useHostelOptions(filters.gender);
+  const { options: hostelOptions } = useHostelOptions(effectiveGender);
   const summary = data?.meta?.summary;
 
   const columns = [

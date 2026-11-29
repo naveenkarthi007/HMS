@@ -107,8 +107,9 @@ function ReviewModal({ review, onClose }) {
 export default function OutingsPage() {
   const access = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
-  const { data, isLoading, isFetching } = useOutings(filters);
-  const { options: hostelOptions } = useHostelOptions(filters.gender);
+  const effectiveGender = access.managedGender || filters.gender;
+  const { data, isLoading, isFetching } = useOutings({ ...filters, gender: effectiveGender });
+  const { options: hostelOptions } = useHostelOptions(effectiveGender);
   const checkOutMutation = useCheckOutOuting();
   const checkInMutation = useCheckInOuting();
   const [review, setReview] = useState(null);

@@ -119,10 +119,11 @@ function UpdateComplaintModal({ complaint, onClose }) {
 
 export default function ComplaintsPage() {
   const { user } = useAuth();
-  const { canHandle } = useAccess();
+  const { managedGender, canHandle } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
-  const { data, isLoading, isFetching } = useComplaints(filters);
-  const { options: hostelOptions } = useHostelOptions(filters.gender);
+  const effectiveGender = managedGender || filters.gender;
+  const { data, isLoading, isFetching } = useComplaints({ ...filters, gender: effectiveGender });
+  const { options: hostelOptions } = useHostelOptions(effectiveGender);
   const [editing, setEditing] = useState(null);
 
   const columns = [

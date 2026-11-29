@@ -8,7 +8,7 @@ const ADMIN_ROLES = ['org_admin', ...MANAGER_ROLES];
 const STAFF_ROLES = [...ADMIN_ROLES, 'warden'];
 
 function getManagedGender(user) {
-  return MANAGER_GENDER[user?.role] || null;
+  return MANAGER_GENDER[user?.role] || (user?.role === 'warden' ? user?.gender : null);
 }
 
 function isAdminRole(role) {

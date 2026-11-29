@@ -421,12 +421,18 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
 }
 
 function WardenAssignmentsEditor({ value, onChange, preferredGender }) {
-  const { hostels, isLoading } = useHostelOptions();
+  const { hostels, isLoading } = useHostelOptions(preferredGender);
   if (isLoading) return <p className="text-sm text-gray-500">Loading hostels...</p>;
-  if (!hostels.length) return <p className="text-sm text-gray-500">No hostels yet.</p>;
+  if (!hostels.length) {
+    return (
+      <p className="text-sm text-gray-500">
+        {preferredGender ? `No ${preferredGender} hostels available.` : 'No hostels yet.'}
+      </p>
+    );
+  }
 
-  const sortedHostels = preferredGender
-    ? [...hostels].sort((a, b) => (a.gender === preferredGender ? -1 : b.gender === preferredGender ? 1 : 0))
+  const displayedHostels = preferredGender
+    ? hostels.filter((h) => h.gender === preferredGender)
     : hostels;
 
   const toggleHostel = (id) => {
@@ -452,7 +458,7 @@ function WardenAssignmentsEditor({ value, onChange, preferredGender }) {
 
   return (
     <div className="space-y-2.5">
-      {sortedHostels.map((h) => (
+      {displayedHostels.map((h) => (
         <HostelAssignmentCard
           key={h.id}
           hostel={h}
@@ -471,7 +477,11 @@ function WardenFormModal({ open, onClose, warden }) {
   const createMutation = useCreateWarden();
   const updateMutation = useUpdateWarden();
   const [assignmentState, setAssignmentState] = useState({});
-  const genderOptions = managedGender ? GENDER_OPTIONS.filter((o) => o.value === managedGender) : GENDER_OPTIONS;
+  const genderOptions = isEdit && warden?.gender
+    ? GENDER_OPTIONS.filter((o) => o.value === warden.gender)
+    : managedGender
+      ? GENDER_OPTIONS.filter((o) => o.value === managedGender)
+      : GENDER_OPTIONS;
   const {
     register,
     handleSubmit,
@@ -540,6 +550,7 @@ function WardenFormModal({ open, onClose, warden }) {
           required
           placeholder="Select gender"
           options={genderOptions}
+          disabled={isEdit}
           error={errors.gender?.message}
           {...register('gender')}
         />

@@ -85,10 +85,11 @@ function ReviewModal({ review, onClose }) {
 
 export default function LeavesPage() {
   const { user } = useAuth();
-  const { canHandle } = useAccess();
+  const { managedGender, canHandle } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
-  const { data, isLoading, isFetching } = useLeaves(filters);
-  const { options: hostelOptions } = useHostelOptions(filters.gender);
+  const effectiveGender = managedGender || filters.gender;
+  const { data, isLoading, isFetching } = useLeaves({ ...filters, gender: effectiveGender });
+  const { options: hostelOptions } = useHostelOptions(effectiveGender);
   const [review, setReview] = useState(null);
 
   const columns = [

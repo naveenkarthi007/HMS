@@ -15,8 +15,8 @@ export function useAccess() {
   const { user } = useAuth();
   const { org } = usePlatformView();
   const role = user?.role;
-  const managedGender = MANAGER_GENDER[role] || null;
-  const isManager = Boolean(managedGender);
+  const managedGender = MANAGER_GENDER[role] || (role === 'warden' ? user?.gender : null);
+  const isManager = Boolean(MANAGER_GENDER[role]);
   const isSuper = role === 'super_admin';
   const platformView = isSuper && Boolean(org);
   const orgAdminRights = role === 'org_admin' || isSuper;
