@@ -7,25 +7,27 @@ const ACCESS_COOKIE = 'access_token';
 const REFRESH_COOKIE = 'refresh_token';
 
 /**
- * Cookies are scoped to the API path the browser actually used (/api/v1 or /hostel/api/v1):
- * the access token goes only to API calls and the refresh token only to /auth endpoints.
- * HttpOnly (no JavaScript access), SameSite=Strict (never sent by other sites), Secure in production.
+ * Cookies use path '/' with HttpOnly + SameSite=Strict + Secure (in production) so they work
+ * reliably both directly (/api/v1) and behind reverse proxies (/hostel/api/v1) even if the
+ * proxy strips the /hostel prefix before forwarding.
  */
-function cookiePaths(req) {
-  const apiBase = req.baseUrl.replace(/\/auth\/?$/, '') || '/api/v1';
-  return { access: apiBase, refresh: `${apiBase}/auth` };
+function cookiePaths() {
+  return { access: '/', refresh: '/' };
 }
 
 function cookieOptions(path, maxAge) {
   return { httpOnly: true, secure: env.cookieSecure, sameSite: 'strict', path, maxAge };
 }
 
-/** Cookies set by older versions (path "/" or "/api/v1/auth"); removed so they can never be replayed. */
+/** Cookies set by older versions (path "/api/v1", "/api/v1/auth", "/hostel/api/v1"); removed so they don't shadow. */
 function clearLegacyCookies(res) {
-  const legacy = { httpOnly: true, secure: env.cookieSecure, sameSite: 'lax' };
-  res.clearCookie(ACCESS_COOKIE, { ...legacy, path: '/' });
-  res.clearCookie(REFRESH_COOKIE, { ...legacy, path: '/' });
-  res.clearCookie(REFRESH_COOKIE, { ...legacy, path: '/api/v1/auth' });
+  const legacy = { httpOnly: true, secure: env.cookieSecure, sameSite: 'strict' };
+  for (const p of ['/api/v1', '/api/v1/auth', '/hostel/api/v1', '/hostel/api/v1/auth']) {
+    res.clearCookie(ACCESS_COOKIE, { ...legacy, path: p });
+    res.clearCookie(REFRESH_COOKIE, { ...legacy, path: p });
+  }
+  res.clearCookie(ACCESS_COOKIE, { httpOnly: true, secure: env.cookieSecure, sameSite: 'lax', path: '/' });
+  res.clearCookie(REFRESH_COOKIE, { httpOnly: true, secure: env.cookieSecure, sameSite: 'lax', path: '/' });
 }
 
 function setAuthCookies(req, res, { access, refresh }) {

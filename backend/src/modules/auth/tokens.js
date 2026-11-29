@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const env = require('../../config/env');
+const { encrypt, decrypt, isEncrypted } = require('../../utils/fieldCrypto');
 
 const ISSUER = 'hms-api';
 const AUDIENCE = 'hms-web';
@@ -23,11 +24,19 @@ function signAccessToken(userId, sessionId) {
     audience: AUDIENCE,
     expiresIn: expiresInSeconds,
   });
-  return { token, expiresAt: Date.now() + expiresInSeconds * 1000 };
+  return { token: encrypt(token), expiresAt: Date.now() + expiresInSeconds * 1000 };
 }
 
 /** Returns `{ userId, sessionId }` or throws (expired, bad signature, wrong type...). */
-function verifyAccessToken(token) {
+function verifyAccessToken(rawToken) {
+  let token = rawToken;
+  if (isEncrypted(rawToken)) {
+    try {
+      token = decrypt(rawToken);
+    } catch {
+      throw new jwt.JsonWebTokenError('invalid encrypted token');
+    }
+  }
   const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
     algorithms: [ALGORITHM],
     issuer: ISSUER,
@@ -40,16 +49,25 @@ function verifyAccessToken(token) {
 }
 
 function signRefreshToken(userId, sessionId, expiresInSeconds) {
-  return jwt.sign({ sid: sessionId, typ: 'refresh', jti: crypto.randomUUID() }, env.JWT_REFRESH_SECRET, {
+  const token = jwt.sign({ sid: sessionId, typ: 'refresh', jti: crypto.randomUUID() }, env.JWT_REFRESH_SECRET, {
     algorithm: ALGORITHM,
     subject: String(userId),
     issuer: ISSUER,
     audience: AUDIENCE,
     expiresIn: Math.max(1, Math.floor(expiresInSeconds)),
   });
+  return encrypt(token);
 }
 
-function verifyRefreshToken(token) {
+function verifyRefreshToken(rawToken) {
+  let token = rawToken;
+  if (isEncrypted(rawToken)) {
+    try {
+      token = decrypt(rawToken);
+    } catch {
+      throw new jwt.JsonWebTokenError('invalid encrypted token');
+    }
+  }
   const payload = jwt.verify(token, env.JWT_REFRESH_SECRET, {
     algorithms: [ALGORITHM],
     issuer: ISSUER,
