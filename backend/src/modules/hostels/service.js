@@ -14,6 +14,9 @@ const { hostelImportRow } = require('./validation');
  * organisation_id always comes from the JWT (req.user).
  */
 function hostelScope(user, alias = 'h') {
+  if (user.role === 'super_admin') {
+    return { sql: '1=1', params: [] };
+  }
   if (user.role === 'warden') {
     return {
       sql: `${alias}.organisation_id = ? AND ${alias}.id IN (SELECT hw.hostel_id FROM hostel_wardens hw WHERE hw.user_id = ?)`,
@@ -155,10 +158,10 @@ async function getById(user, id) {
 /** Throws 404 unless the hostel exists inside the user's scope. */
 async function assertAccessible(user, hostelId, conn = pool) {
   const scope = hostelScope(user);
-  const [rows] = await conn.query(`SELECT h.id, h.gender, h.is_active FROM hostels h WHERE h.id = ? AND ${scope.sql}`, [
-    hostelId,
-    ...scope.params,
-  ]);
+  const [rows] = await conn.query(
+    `SELECT h.id, h.organisation_id, h.gender, h.is_active FROM hostels h WHERE h.id = ? AND ${scope.sql}`,
+    [hostelId, ...scope.params],
+  );
   if (!rows[0]) throw AppError.notFound('Hostel not found');
   return rows[0];
 }
@@ -265,7 +268,8 @@ async function importCsv(user, { csv }) {
   const managedGender = getManagedGender(user);
   if (managedGender) {
     for (const r of rows) {
-      if (r.gender !== managedGender) addRowError(errors, r.line, 'gender', `You can only import ${managedGender} hostels`);
+      if (r.gender !== managedGender)
+        addRowError(errors, r.line, 'gender', `You can only import ${managedGender} hostels`);
     }
   }
   if (rows.length) {

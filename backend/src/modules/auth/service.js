@@ -72,13 +72,14 @@ function signAccessToken(row) {
   return { token, expiresAt: Date.now() + expiresInSeconds * 1000 };
 }
 
-async function issueRefreshToken(conn, userId) {
+async function issueRefreshToken(conn, userId, organisationId = null) {
   const expiresInSeconds = env.REFRESH_TOKEN_TTL_DAYS * 86400;
   const token = jwt.sign({ sub: String(userId), jti: crypto.randomUUID() }, env.JWT_REFRESH_SECRET, {
     expiresIn: expiresInSeconds,
   });
   const expiresAt = new Date(Date.now() + expiresInSeconds * 1000);
-  await conn.query('INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)', [
+  await conn.query('INSERT INTO refresh_tokens (organisation_id, user_id, token_hash, expires_at) VALUES (?, ?, ?, ?)', [
+    organisationId,
     userId,
     sha256(token),
     toMysqlDate(expiresAt),
@@ -96,7 +97,7 @@ async function login({ email, password }, meta) {
     await conn.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?', [row.id]);
     // Housekeeping: drop this user's expired tokens.
     await conn.query('DELETE FROM refresh_tokens WHERE user_id = ? AND expires_at < CURRENT_TIMESTAMP', [row.id]);
-    return issueRefreshToken(conn, row.id);
+    return issueRefreshToken(conn, row.id, row.organisation_id);
   });
 
   await logAudit({
@@ -147,7 +148,7 @@ async function refresh(rawToken) {
     assertCanSignIn(user);
 
     await conn.query('UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?', [stored.id]);
-    const next = await issueRefreshToken(conn, user.id);
+    const next = await issueRefreshToken(conn, user.id, user.organisation_id);
     return { user: await buildPublicUser(user), access: signAccessToken(user), refresh: next };
   });
 }

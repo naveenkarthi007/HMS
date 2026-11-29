@@ -38,11 +38,6 @@ router.get(
   validate({ query: v.sheetQuerySchema }),
   asyncHandler(controller.sheet),
 );
-router.post(
-  '/',
-  authorize(...STAFF_ROLES),
-  validate({ body: v.markAttendanceSchema }),
-  asyncHandler(controller.mark),
-);
+router.post('/', authorize(...STAFF_ROLES), validate({ body: v.markAttendanceSchema }), asyncHandler(controller.mark));
 
 module.exports = router;

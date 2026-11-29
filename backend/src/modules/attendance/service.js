@@ -118,7 +118,7 @@ async function mark(user, { hostelId, date, records }) {
     throw AppError.badRequest('Attendance cannot be marked for a future date', { date: 'Choose today or earlier' });
 
   return withTransaction(async (conn) => {
-    await assertAccessible(user, hostelId, conn);
+    const hostel = await assertAccessible(user, hostelId, conn);
     const ids = [...new Set(records.map((r) => r.studentId))];
     const residentParams = [hostelId, ids];
     let wardenSql = '';
@@ -139,9 +139,9 @@ async function mark(user, { hostelId, date, records }) {
       });
     }
 
-    const values = records.map((r) => [r.studentId, hostelId, date, r.status, user.id]);
+    const values = records.map((r) => [user.organisationId || hostel.organisation_id, r.studentId, hostelId, date, r.status, user.id]);
     await conn.query(
-      `INSERT INTO attendance (student_id, hostel_id, date, status, marked_by) VALUES ? AS incoming
+      `INSERT INTO attendance (organisation_id, student_id, hostel_id, date, status, marked_by) VALUES ? AS incoming
        ON DUPLICATE KEY UPDATE hostel_id = incoming.hostel_id, status = incoming.status, marked_by = incoming.marked_by`,
       [values],
     );
@@ -174,7 +174,7 @@ async function importCsv(user, { csv }) {
   if (rows.length) {
     const scope = roomScope(user, 'r', 'h');
     const [residents] = await pool.query(
-      `SELECT s.id, s.register_no, r.hostel_id
+      `SELECT s.id, s.register_no, r.hostel_id, h.organisation_id
          FROM students s
          JOIN allocations a ON a.student_id = s.id AND a.status = 'active'
          JOIN rooms r ON r.id = a.room_id
@@ -187,7 +187,7 @@ async function importCsv(user, { csv }) {
     for (const r of rows) {
       const resident = byReg.get(r.register_no);
       if (!resident) addRowError(errors, r.line, 'register_no', 'Not a current resident of a hostel you manage');
-      else Object.assign(r, { studentId: resident.id, hostelId: resident.hostel_id });
+      else Object.assign(r, { studentId: resident.id, hostelId: resident.hostel_id, organisationId: resident.organisation_id });
       if (r.date > latest) addRowError(errors, r.line, 'date', 'Attendance cannot be in the future');
     }
   }
@@ -195,9 +195,9 @@ async function importCsv(user, { csv }) {
 
   await withTransaction(async (conn) => {
     await conn.query(
-      `INSERT INTO attendance (student_id, hostel_id, date, status, marked_by) VALUES ? AS incoming
+      `INSERT INTO attendance (organisation_id, student_id, hostel_id, date, status, marked_by) VALUES ? AS incoming
        ON DUPLICATE KEY UPDATE hostel_id = incoming.hostel_id, status = incoming.status, marked_by = incoming.marked_by`,
-      [rows.map((r) => [r.studentId, r.hostelId, r.date, r.status, user.id])],
+      [rows.map((r) => [r.organisationId, r.studentId, r.hostelId, r.date, r.status, user.id])],
     );
     await logAudit(
       {

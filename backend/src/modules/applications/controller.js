@@ -51,4 +51,12 @@ async function exportCsv(req, res) {
   sendCsv(res, 'hostel-applications', APPLICATION_COLUMNS, rows);
 }
 
-module.exports = { list, getById, options, create, cancel, review, exportCsv };
+async function getBooking(req, res) {
+  sendData(res, await service.getBookingStatus(req.user));
+}
+
+async function setBooking(req, res) {
+  sendData(res, await service.setBookingStatus(req.user, req.body));
+}
+
+module.exports = { list, getById, options, create, cancel, review, exportCsv, getBooking, setBooking };

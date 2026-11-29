@@ -28,12 +28,7 @@ router.post(
   asyncHandler(controller.importCsv),
 );
 
-router.get(
-  '/',
-  authorize(...STAFF_ROLES),
-  validate({ query: v.listHostelsSchema }),
-  asyncHandler(controller.list),
-);
+router.get('/', authorize(...STAFF_ROLES), validate({ query: v.listHostelsSchema }), asyncHandler(controller.list));
 router.post('/', authorize(...ADMIN_ROLES), validate({ body: v.createHostelSchema }), asyncHandler(controller.create));
 router.get('/:id', authorize(...STAFF_ROLES), validate({ params: idParam }), asyncHandler(controller.getById));
 router.patch(

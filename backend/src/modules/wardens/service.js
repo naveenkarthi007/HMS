@@ -79,7 +79,8 @@ async function fetchAssignmentsMap(userIds) {
 
 async function list(user, query) {
   const pagination = getPagination(query);
-  const where = new Where().add("u.organisation_id = ? AND u.role = 'warden'", user.organisationId);
+  const where = new Where().add("u.role = 'warden'");
+  if (user.role !== 'super_admin') where.add('u.organisation_id = ?', user.organisationId);
   const managedGender = getManagedGender(user);
   where.addIf(managedGender, 'u.gender = ?', managedGender);
   if (query.search) {
@@ -104,7 +105,8 @@ async function list(user, query) {
 }
 
 async function getById(user, id) {
-  const where = new Where().add("u.id = ? AND u.organisation_id = ? AND u.role = 'warden'", id, user.organisationId);
+  const where = new Where().add("u.id = ? AND u.role = 'warden'", id);
+  if (user.role !== 'super_admin') where.add('u.organisation_id = ?', user.organisationId);
   where.addIf(getManagedGender(user), 'u.gender = ?', getManagedGender(user));
   const [rows] = await pool.query(`${SELECT} ${where.toSql()}`, where.params);
   if (!rows[0]) throw AppError.notFound('Warden not found');
@@ -142,25 +144,38 @@ function normaliseAssignmentItems(input) {
 async function replaceAssignments(conn, user, wardenId, input) {
   const items = normaliseAssignmentItems(input);
   const uniqueHostelIds = [...new Set(items.map((i) => i.hostelId))];
+  const hostelOrgMap = new Map();
   if (uniqueHostelIds.length) {
     const scope = hostelScope(user, 'h');
-    const [owned] = await conn.query(`SELECT h.id FROM hostels h WHERE ${scope.sql} AND h.id IN (?)`, [
+    const [owned] = await conn.query(`SELECT h.id, h.organisation_id FROM hostels h WHERE ${scope.sql} AND h.id IN (?)`, [
       ...scope.params,
       uniqueHostelIds,
     ]);
     if (owned.length !== uniqueHostelIds.length) {
       throw AppError.badRequest('One or more hostels do not exist', { hostelIds: 'Unknown hostel selected' });
     }
+    for (const h of owned) hostelOrgMap.set(h.id, h.organisation_id);
   }
   await conn.query('DELETE FROM warden_assignments WHERE user_id = ?', [wardenId]);
   await conn.query('DELETE FROM hostel_wardens WHERE user_id = ?', [wardenId]);
   if (items.length) {
     await conn.query(
-      'INSERT INTO warden_assignments (user_id, hostel_id, scope_type, floor, room_start, room_end, room_number) VALUES ?',
-      [items.map((i) => [wardenId, i.hostelId, i.scopeType, i.floor, i.roomStart, i.roomEnd, i.roomNumber])],
+      'INSERT INTO warden_assignments (organisation_id, user_id, hostel_id, scope_type, floor, room_start, room_end, room_number) VALUES ?',
+      [
+        items.map((i) => [
+          hostelOrgMap.get(i.hostelId) || user.organisationId,
+          wardenId,
+          i.hostelId,
+          i.scopeType,
+          i.floor,
+          i.roomStart,
+          i.roomEnd,
+          i.roomNumber,
+        ]),
+      ],
     );
-    await conn.query('INSERT INTO hostel_wardens (hostel_id, user_id) VALUES ?', [
-      uniqueHostelIds.map((h) => [h, wardenId]),
+    await conn.query('INSERT INTO hostel_wardens (organisation_id, hostel_id, user_id) VALUES ?', [
+      uniqueHostelIds.map((h) => [hostelOrgMap.get(h) || user.organisationId, h, wardenId]),
     ]);
   }
 }
@@ -282,12 +297,13 @@ async function importCsv(user, { csv, defaultPassword }) {
   checkDuplicates(rows, errors, 'email', (r) => r.email);
 
   const scope = hostelScope(user, 'h');
-  const [hostels] = await pool.query(`SELECT h.id, h.code FROM hostels h WHERE ${scope.sql}`, scope.params);
-  const hostelByCode = new Map(hostels.map((h) => [h.code.toUpperCase(), h.id]));
+  const [hostels] = await pool.query(`SELECT h.id, h.code, h.organisation_id FROM hostels h WHERE ${scope.sql}`, scope.params);
+  const hostelByCode = new Map(hostels.map((h) => [h.code.toUpperCase(), h]));
   const managedGender = getManagedGender(user);
   if (managedGender) {
     for (const r of rows) {
-      if (r.gender !== managedGender) addRowError(errors, r.line, 'gender', `You can only import ${managedGender} wardens`);
+      if (r.gender !== managedGender)
+        addRowError(errors, r.line, 'gender', `You can only import ${managedGender} wardens`);
     }
   }
   if (rows.length) {
@@ -309,15 +325,17 @@ async function importCsv(user, { csv, defaultPassword }) {
          VALUES (?, ?, ?, ?, 'warden', ?, ?)`,
         [user.organisationId, r.name, r.email, hash, r.gender, r.phone ?? null],
       );
-      const ids = [...new Set(r.hostel_codes.map((c) => hostelByCode.get(c)))];
-      if (ids.length) {
-        await conn.query('INSERT INTO hostel_wardens (hostel_id, user_id) VALUES ?', [
-          ids.map((h) => [h, result.insertId]),
+      const uniqueHostels = [...new Map(r.hostel_codes.map((c) => {
+        const h = hostelByCode.get(c);
+        return [h.id, h];
+      })).values()];
+      if (uniqueHostels.length) {
+        await conn.query('INSERT INTO hostel_wardens (organisation_id, hostel_id, user_id) VALUES ?', [
+          uniqueHostels.map((h) => [h.organisation_id, h.id, result.insertId]),
         ]);
-        await conn.query(
-          'INSERT INTO warden_assignments (user_id, hostel_id, scope_type) VALUES ?',
-          [ids.map((h) => [result.insertId, h, 'hostel'])],
-        );
+        await conn.query('INSERT INTO warden_assignments (organisation_id, user_id, hostel_id, scope_type) VALUES ?', [
+          uniqueHostels.map((h) => [h.organisation_id, result.insertId, h.id, 'hostel']),
+        ]);
       }
     }
     await logAudit(

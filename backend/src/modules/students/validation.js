@@ -1,5 +1,5 @@
 const { z } = require('zod');
-const { listQuery, optionalString, phone, gender, isoDate } = require('../../utils/schemas');
+const { emptyToUndefined, id, listQuery, optionalString, phone, gender, isoDate } = require('../../utils/schemas');
 const { password } = require('../auth/validation');
 
 const registerNo = z
@@ -51,6 +51,9 @@ const listStudentsSchema = listQuery.extend({
     z.enum(['allocated', 'unallocated', 'inactive']).optional(),
   ),
   department: z.preprocess((v) => (v === '' ? undefined : v), z.string().trim().max(100).optional()),
+  year: emptyToUndefined(z.coerce.number().int().min(1).max(5).optional()),
+  floor: emptyToUndefined(z.coerce.number().int().min(-5).max(100).optional()),
+  organisationId: emptyToUndefined(id.optional()),
 });
 
 const importSchema = z.object({

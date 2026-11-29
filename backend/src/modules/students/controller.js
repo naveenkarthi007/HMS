@@ -7,6 +7,10 @@ async function list(req, res) {
   sendList(res, rows, pagination, total);
 }
 
+async function departments(req, res) {
+  sendData(res, await service.getDepartments(req.user));
+}
+
 async function getById(req, res) {
   sendData(res, await service.getById(req.user, req.params.id));
 }
@@ -49,7 +53,9 @@ const STUDENT_COLUMNS = [
   { header: 'address', value: (s) => s.address },
   { header: 'date_of_birth', value: (s) => fmt.date(s.dateOfBirth) },
   { header: 'hostel', value: (s) => s.hostelName },
+  { header: 'floor', value: (s) => (s.floor !== null && s.floor !== undefined ? s.floor : '') },
   { header: 'room_number', value: (s) => s.roomNumber },
+  { header: 'organisation', value: (s) => s.organisationName },
   { header: 'allocated_on', value: (s) => fmt.date(s.allocatedOn) },
   { header: 'is_active', value: (s) => fmt.yesNo(s.isActive) },
 ];
@@ -59,4 +65,4 @@ async function exportCsv(req, res) {
   sendCsv(res, 'students', STUDENT_COLUMNS, rows);
 }
 
-module.exports = { list, getById, me, updateMe, create, update, remove, importCsv, exportCsv };
+module.exports = { list, departments, getById, me, updateMe, create, update, remove, importCsv, exportCsv };

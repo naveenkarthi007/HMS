@@ -53,10 +53,15 @@ async function studentContext(user) {
 }
 
 async function scopeWhere(user) {
-  const where = new Where().add('n.organisation_id = ?', user.organisationId);
+  const where = new Where();
+  if (user.role !== 'super_admin') where.add('n.organisation_id = ?', user.organisationId);
   const managedGender = getManagedGender(user);
   if (managedGender) {
-    where.add("(h.gender = ? OR (n.hostel_id IS NULL AND n.audience_gender IN ('all', ?)))", managedGender, managedGender);
+    where.add(
+      "(h.gender = ? OR (n.hostel_id IS NULL AND n.audience_gender IN ('all', ?)))",
+      managedGender,
+      managedGender,
+    );
   }
   if (user.role === 'warden') {
     where.add(
@@ -136,8 +141,12 @@ async function resolveTarget(user, body) {
     return { hostelId: null, targetValues };
   }
 
-  const params = [hostelId, user.organisationId];
-  let sql = 'SELECT h.id, h.gender FROM hostels h WHERE h.id = ? AND h.organisation_id = ?';
+  const params = [hostelId];
+  let sql = 'SELECT h.id, h.gender, h.organisation_id FROM hostels h WHERE h.id = ?';
+  if (user.role !== 'super_admin') {
+    sql += ' AND h.organisation_id = ?';
+    params.push(user.organisationId);
+  }
   if (managedGender) {
     sql += ' AND h.gender = ?';
     params.push(managedGender);
@@ -157,11 +166,11 @@ async function resolveTarget(user, body) {
   return { hostelId, targetValues };
 }
 
-async function saveTargetValues(conn, noticeId, values) {
+async function saveTargetValues(conn, noticeId, organisationId, values) {
   await conn.query('DELETE FROM notice_target_values WHERE notice_id = ?', [noticeId]);
   if (values.length) {
-    await conn.query('INSERT INTO notice_target_values (notice_id, value) VALUES ?', [
-      values.map((v) => [noticeId, v]),
+    await conn.query('INSERT INTO notice_target_values (organisation_id, notice_id, value) VALUES ?', [
+      values.map((v) => [organisationId, noticeId, v]),
     ]);
   }
 }
@@ -187,7 +196,7 @@ async function create(user, body) {
         body.expiresAt,
       ],
     );
-    await saveTargetValues(conn, result.insertId, targetValues);
+    await saveTargetValues(conn, result.insertId, user.organisationId, targetValues);
     await logAudit(
       {
         organisationId: user.organisationId,

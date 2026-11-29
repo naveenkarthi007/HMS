@@ -16,6 +16,8 @@ const SORTS = {
   registerNo: 's.register_no',
   department: 's.department',
   year: 's.year',
+  hostel: 'h.name',
+  floor: 'r.floor',
   createdAt: 's.created_at',
 };
 
@@ -23,6 +25,7 @@ const SORTS = {
 const FROM = `
     FROM students s
     JOIN users u ON u.id = s.user_id
+    JOIN organisations o ON o.id = s.organisation_id
     LEFT JOIN allocations a ON a.student_id = s.id AND a.status = 'active'
     LEFT JOIN rooms r ON r.id = a.room_id
     LEFT JOIN hostels h ON h.id = r.hostel_id`;
@@ -31,9 +34,9 @@ const SELECT = `
   SELECT s.id, s.user_id AS userId, u.name, u.email, u.gender, u.phone, u.is_active AS isActive,
          s.register_no AS registerNo, s.department, s.year, s.guardian_name AS guardianName,
          s.guardian_phone AS guardianPhone, s.address, s.date_of_birth AS dateOfBirth,
-         s.created_at AS createdAt,
+         s.created_at AS createdAt, o.id AS organisationId, o.name AS organisationName, o.code AS organisationCode,
          a.id AS allocationId, a.start_date AS allocatedOn,
-         r.id AS roomId, r.room_number AS roomNumber, h.id AS hostelId, h.name AS hostelName
+         r.id AS roomId, r.room_number AS roomNumber, r.floor AS floor, h.id AS hostelId, h.name AS hostelName
   ${FROM}`;
 
 function normalise(row) {
@@ -41,7 +44,9 @@ function normalise(row) {
 }
 
 function studentScope(user, where) {
-  where.add('s.organisation_id = ?', user.organisationId);
+  if (user.role !== 'super_admin') {
+    where.add('s.organisation_id = ?', user.organisationId);
+  }
   if (user.role === 'warden') {
     where.add(wardenRoomMatchSql('r'), user.id);
   } else {
@@ -66,8 +71,11 @@ async function list(user, query) {
     );
   }
   where.addIf(query.gender, 'u.gender = ?', query.gender);
+  where.addIf(query.organisationId, 's.organisation_id = ?', query.organisationId);
   where.addIf(query.hostelId, 'h.id = ?', query.hostelId);
   where.addIf(query.department, 's.department = ?', query.department);
+  where.addIf(query.year, 's.year = ?', query.year);
+  if (query.floor !== undefined) where.add('r.floor = ?', query.floor);
   if (query.status === 'allocated') where.add('a.id IS NOT NULL');
   if (query.status === 'unallocated') where.add('a.id IS NULL AND u.is_active = 1');
   if (query.status === 'inactive') where.add('u.is_active = 0');
@@ -78,6 +86,15 @@ async function list(user, query) {
     [...where.params, pagination.limit, pagination.offset],
   );
   return { rows: rows.map(normalise), total, pagination };
+}
+
+async function getDepartments(user) {
+  const where = studentScope(user, new Where());
+  const [rows] = await pool.query(
+    `SELECT DISTINCT s.department ${FROM} ${where.toSql()} ORDER BY s.department ASC`,
+    where.params,
+  );
+  return rows.map((r) => r.department).filter(Boolean);
 }
 
 async function getById(user, id) {
@@ -438,4 +455,4 @@ async function importCsv(user, { csv, defaultPassword }) {
   return { imported: created };
 }
 
-module.exports = { list, getById, getOwnProfile, updateOwnProfile, create, update, remove, importCsv };
+module.exports = { list, getDepartments, getById, getOwnProfile, updateOwnProfile, create, update, remove, importCsv };

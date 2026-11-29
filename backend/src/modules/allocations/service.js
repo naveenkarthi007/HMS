@@ -86,11 +86,11 @@ async function allocateInTransaction(conn, user, { studentId, roomId, startDate 
   }
 
   const [rooms] = await conn.query(
-    `SELECT r.id, r.capacity, r.status, r.room_number, h.id AS hostel_id, h.gender, h.is_active AS hostel_active, h.name AS hostel_name
+    `SELECT r.id, r.capacity, r.status, r.room_number, h.id AS hostel_id, h.organisation_id, h.gender, h.is_active AS hostel_active, h.name AS hostel_name
          FROM rooms r JOIN hostels h ON h.id = r.hostel_id
-        WHERE r.id = ? AND h.organisation_id = ?
+        WHERE r.id = ? AND ${user.role === 'super_admin' ? '1=1' : 'h.organisation_id = ?'}
         FOR UPDATE`,
-    [roomId, user.organisationId],
+    user.role === 'super_admin' ? [roomId] : [roomId, user.organisationId],
   );
   const room = rooms[0];
   if (!room) throw AppError.notFound('Room not found');
@@ -135,8 +135,8 @@ async function allocateInTransaction(conn, user, { studentId, roomId, startDate 
 
   const [result] = await conn
     .query(
-      "INSERT INTO allocations (student_id, room_id, allocated_by, start_date, status) VALUES (?, ?, ?, ?, 'active')",
-      [studentId, roomId, user.id, start],
+      "INSERT INTO allocations (organisation_id, student_id, room_id, allocated_by, start_date, status) VALUES (?, ?, ?, ?, ?, 'active')",
+      [user.organisationId || room.organisation_id, studentId, roomId, user.id, start],
     )
     .catch((err) => {
       if (err.code === 'ER_DUP_ENTRY')

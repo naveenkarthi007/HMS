@@ -107,9 +107,9 @@ async function create(user, body) {
   }
 
   const [result] = await pool.query(
-    `INSERT INTO outing_requests (student_id, hostel_id, destination, reason, out_at, expected_return_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [student.student_id, student.hostel_id, body.destination, body.reason, body.outAt, body.expectedReturnAt],
+    `INSERT INTO outing_requests (organisation_id, student_id, hostel_id, destination, reason, out_at, expected_return_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [user.organisationId, student.student_id, student.hostel_id, body.destination, body.reason, body.outAt, body.expectedReturnAt],
   );
   await logAudit({
     organisationId: user.organisationId,

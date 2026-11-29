@@ -26,7 +26,8 @@ const SELECT = `
   ${FROM}`;
 
 function scopeWhere(user) {
-  const where = new Where().add('s.organisation_id = ?', user.organisationId);
+  const where = new Where();
+  if (user.role !== 'super_admin') where.add('s.organisation_id = ?', user.organisationId);
   if (user.role === 'student') where.add('s.user_id = ?', user.id);
   else if (user.role === 'warden') {
     where.add(wardenRoomMatchSql('r'), user.id);
@@ -91,8 +92,8 @@ async function create(user, body) {
   }
 
   const [result] = await pool.query(
-    'INSERT INTO leave_requests (student_id, from_date, to_date, reason) VALUES (?, ?, ?, ?)',
-    [studentId, body.fromDate, body.toDate, body.reason],
+    'INSERT INTO leave_requests (organisation_id, student_id, from_date, to_date, reason) VALUES (?, ?, ?, ?, ?)',
+    [user.organisationId, studentId, body.fromDate, body.toDate, body.reason],
   );
   await logAudit({
     organisationId: user.organisationId,

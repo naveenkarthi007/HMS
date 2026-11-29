@@ -130,6 +130,21 @@ function timestamp(offsetDays = 0) {
 
 const pad = (n, size = 2) => String(n).padStart(size, '0');
 
+/**
+ * Students 2, 5, 22 and 26 get birthdays 0-6 days from today so the dashboard's
+ * "upcoming birthdays" card has something to show; everyone else follows a fixed pattern.
+ */
+const UPCOMING_BIRTHDAYS = { 2: 0, 5: 3, 22: 1, 26: 6 };
+function demoDateOfBirth(i) {
+  const year = 2003 + (i % 4);
+  if (i in UPCOMING_BIRTHDAYS) {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() + UPCOMING_BIRTHDAYS[i]);
+    return `${year}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  }
+  return `${year}-${pad((i % 12) + 1)}-${pad((i % 27) + 1)}`;
+}
+
 async function insert(knex, table, row) {
   const [id] = await knex(table).insert(row);
   return id;
@@ -226,8 +241,13 @@ exports.seed = async function seed(knex) {
         address: `${h.name}, ${org.name} campus`,
         is_active: true,
       });
-      await insert(knex, 'hostel_wardens', { hostel_id: hostelId, user_id: wardenIds[h.gender] });
+      await insert(knex, 'hostel_wardens', {
+        organisation_id: organisationId,
+        hostel_id: hostelId,
+        user_id: wardenIds[h.gender],
+      });
       await insert(knex, 'warden_assignments', {
+        organisation_id: organisationId,
         hostel_id: hostelId,
         user_id: wardenIds[h.gender],
         scope_type: 'hostel',
@@ -236,6 +256,7 @@ exports.seed = async function seed(knex) {
       const rooms = [];
       for (const [roomNumber, floor, capacity, roomType, status] of ROOM_LAYOUT) {
         const roomId = await insert(knex, 'rooms', {
+          organisation_id: organisationId,
           hostel_id: hostelId,
           room_number: roomNumber,
           floor,
@@ -272,7 +293,7 @@ exports.seed = async function seed(knex) {
         guardian_name: `${['Mr.', 'Mrs.'][i % 2]} ${last}`,
         guardian_phone: `+91 97${orgIndex}${pad(i, 3)} 5${pad(i, 4)}`,
         address: `${i} Main Street, ${['Mysuru', 'Coimbatore', 'Hyderabad', 'Pune', 'Kochi'][i % 5]}`,
-        date_of_birth: `${2003 + (i % 4)}-${pad((i % 12) + 1)}-${pad((i % 27) + 1)}`,
+        date_of_birth: demoDateOfBirth(i),
       });
       students.push({ id: studentId, userId, gender, index: i });
     }
@@ -306,6 +327,7 @@ exports.seed = async function seed(knex) {
       }
       if (!slot) continue;
       await insert(knex, 'allocations', {
+        organisation_id: organisationId,
         student_id: student.id,
         room_id: slot.roomId,
         allocated_by: adminId,
@@ -321,6 +343,7 @@ exports.seed = async function seed(knex) {
       const student = students[idx - 1];
       const hostel = hostels.find((h) => h.gender === student.gender);
       await insert(knex, 'allocations', {
+        organisation_id: organisationId,
         student_id: student.id,
         room_id: hostel.rooms[0].id,
         allocated_by: adminId,
@@ -369,6 +392,7 @@ exports.seed = async function seed(knex) {
       const student = allocated[(i * 3) % allocated.length];
       const done = status === 'resolved' || status === 'closed';
       await insert(knex, 'complaints', {
+        organisation_id: organisationId,
         student_id: student.id,
         hostel_id: student.hostelId,
         category,
@@ -397,6 +421,7 @@ exports.seed = async function seed(knex) {
       const student = allocated[(i * 5 + 1) % allocated.length];
       const reviewed = status !== 'pending';
       await insert(knex, 'leave_requests', {
+        organisation_id: organisationId,
         student_id: student.id,
         from_date: isoDate(from),
         to_date: isoDate(to),
@@ -499,7 +524,9 @@ exports.seed = async function seed(knex) {
         expires_at: timestamp(30),
       });
       if (values.length) {
-        await knex('notice_target_values').insert(values.map((value) => ({ notice_id: noticeId, value })));
+        await knex('notice_target_values').insert(
+          values.map((value) => ({ organisation_id: organisationId, notice_id: noticeId, value })),
+        );
       }
     }
 
@@ -521,6 +548,7 @@ exports.seed = async function seed(knex) {
       for (let d = new Date(menuStart); d <= menuEnd; d.setUTCDate(d.getUTCDate() + 1)) {
         const [breakfast, lunch, snacks, dinner] = WEEK_MENU[d.getUTCDay()];
         menuRows.push({
+          organisation_id: organisationId,
           hostel_id: hostel.id,
           date: d.toISOString().slice(0, 10),
           breakfast,
@@ -542,6 +570,7 @@ exports.seed = async function seed(knex) {
       if (i % 2 === 1) continue; // leave one of each gender free to try the flow
       const preferred = hostels.find((h) => h.gender === st.gender);
       await insert(knex, 'hostel_applications', {
+        organisation_id: organisationId,
         student_id: st.id,
         preferred_hostel_id: preferred.id,
         preferred_room_type: 'double',
@@ -562,6 +591,7 @@ exports.seed = async function seed(knex) {
       const st = allocated[i % allocated.length];
       const reviewed = status !== 'pending';
       await insert(knex, 'outing_requests', {
+        organisation_id: organisationId,
         student_id: st.id,
         hostel_id: st.hostelId,
         destination,
@@ -580,6 +610,7 @@ exports.seed = async function seed(knex) {
     const statuses = ['present', 'present', 'present', 'present', 'absent', 'on_leave'];
     for (let day = 1; day <= 3; day += 1) {
       const rows = allocated.map((student, i) => ({
+        organisation_id: organisationId,
         student_id: student.id,
         hostel_id: student.hostelId,
         date: isoDate(-day),

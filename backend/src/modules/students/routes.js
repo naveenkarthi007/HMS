@@ -15,10 +15,12 @@ router.use(authenticate);
 // Declared before /:id. CSV of every row matching the same filters as the list.
 router.get(
   '/export',
-  authorize(...STAFF_ROLES),
+  authorize('super_admin', ...STAFF_ROLES),
   validate({ query: v.listStudentsSchema }),
   asyncHandler(controller.exportCsv),
 );
+
+router.get('/departments', authorize('super_admin', ...STAFF_ROLES), asyncHandler(controller.departments));
 
 // Student self-service (declared before /:id)
 router.get('/me', authorize('student'), asyncHandler(controller.me));
@@ -29,16 +31,16 @@ router.patch(
   asyncHandler(controller.updateMe),
 );
 
-router.post('/import', authorize(...ADMIN_ROLES), validate({ body: v.importSchema }), asyncHandler(controller.importCsv));
-
-router.get(
-  '/',
-  authorize(...STAFF_ROLES),
-  validate({ query: v.listStudentsSchema }),
-  asyncHandler(controller.list),
+router.post(
+  '/import',
+  authorize(...ADMIN_ROLES),
+  validate({ body: v.importSchema }),
+  asyncHandler(controller.importCsv),
 );
+
+router.get('/', authorize('super_admin', ...STAFF_ROLES), validate({ query: v.listStudentsSchema }), asyncHandler(controller.list));
 router.post('/', authorize(...ADMIN_ROLES), validate({ body: v.createStudentSchema }), asyncHandler(controller.create));
-router.get('/:id', authorize(...STAFF_ROLES), validate({ params: idParam }), asyncHandler(controller.getById));
+router.get('/:id', authorize('super_admin', ...STAFF_ROLES), validate({ params: idParam }), asyncHandler(controller.getById));
 router.patch(
   '/:id',
   authorize(...ADMIN_ROLES),

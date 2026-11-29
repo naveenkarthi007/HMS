@@ -21,6 +21,14 @@ router.get(
 );
 
 router.get('/options', authorize('student'), asyncHandler(controller.options));
+// Open / close first-year hostel booking, separately for boys and girls.
+router.get('/booking', authorize(...ADMIN_ROLES, 'student'), asyncHandler(controller.getBooking));
+router.put(
+  '/booking',
+  authorize(...ADMIN_ROLES),
+  validate({ body: v.bookingStatusSchema }),
+  asyncHandler(controller.setBooking),
+);
 router.get(
   '/',
   authorize(...ADMIN_ROLES, 'student'),
@@ -28,7 +36,12 @@ router.get(
   asyncHandler(controller.list),
 );
 router.post('/', authorize('student'), validate({ body: v.createApplicationSchema }), asyncHandler(controller.create));
-router.get('/:id', authorize(...ADMIN_ROLES, 'student'), validate({ params: idParam }), asyncHandler(controller.getById));
+router.get(
+  '/:id',
+  authorize(...ADMIN_ROLES, 'student'),
+  validate({ params: idParam }),
+  asyncHandler(controller.getById),
+);
 router.post('/:id/cancel', authorize('student'), validate({ params: idParam }), asyncHandler(controller.cancel));
 router.post(
   '/:id/review',

@@ -26,12 +26,7 @@ router.get(
   validate({ query: v.listNoticesSchema }),
   asyncHandler(controller.list),
 );
-router.post(
-  '/',
-  authorize(...STAFF_ROLES),
-  validate({ body: v.createNoticeSchema }),
-  asyncHandler(controller.create),
-);
+router.post('/', authorize(...STAFF_ROLES), validate({ body: v.createNoticeSchema }), asyncHandler(controller.create));
 router.get(
   '/:id',
   authorize(...STAFF_ROLES, 'student'),

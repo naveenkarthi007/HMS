@@ -51,7 +51,7 @@ async function month(user, { month: monthValue, hostelId }) {
 }
 
 async function upsert(user, { hostelId, date }, body) {
-  await assertAccessible(user, hostelId);
+  const hostel = await assertAccessible(user, hostelId);
   const values = [
     body.breakfast ?? null,
     body.lunch ?? null,
@@ -60,11 +60,11 @@ async function upsert(user, { hostelId, date }, body) {
     body.notes ?? null,
   ];
   await pool.query(
-    `INSERT INTO mess_menus (hostel_id, date, breakfast, lunch, snacks, dinner, notes, updated_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?) AS incoming
+    `INSERT INTO mess_menus (organisation_id, hostel_id, date, breakfast, lunch, snacks, dinner, notes, updated_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) AS incoming
      ON DUPLICATE KEY UPDATE breakfast = incoming.breakfast, lunch = incoming.lunch, snacks = incoming.snacks,
                              dinner = incoming.dinner, notes = incoming.notes, updated_by = incoming.updated_by`,
-    [hostelId, date, ...values, user.id],
+    [user.organisationId || hostel.organisation_id, hostelId, date, ...values, user.id],
   );
   await logAudit({
     organisationId: user.organisationId,
@@ -107,21 +107,23 @@ async function importCsv(user, { csv }) {
   checkDuplicates(rows, errors, 'date', (r) => `${r.hostel_code}|${r.date}`);
 
   const scope = hostelScope(user);
-  const [hostels] = await pool.query(`SELECT h.id, h.code FROM hostels h WHERE ${scope.sql}`, scope.params);
-  const hostelByCode = new Map(hostels.map((h) => [h.code.toUpperCase(), h.id]));
+  const [hostels] = await pool.query(`SELECT h.id, h.code, h.organisation_id FROM hostels h WHERE ${scope.sql}`, scope.params);
+  const hostelByCode = new Map(hostels.map((h) => [h.code.toUpperCase(), h]));
   for (const r of rows) {
-    r.hostelId = hostelByCode.get(r.hostel_code);
+    const h = hostelByCode.get(r.hostel_code);
+    r.hostelId = h?.id;
+    r.organisationId = h?.organisation_id;
     if (!r.hostelId) addRowError(errors, r.line, 'hostel_code', `No hostel with code ${r.hostel_code} that you manage`);
   }
   failIfErrors(errors);
 
   await withTransaction(async (conn) => {
     await conn.query(
-      `INSERT INTO mess_menus (hostel_id, date, breakfast, lunch, snacks, dinner, notes, updated_by)
+      `INSERT INTO mess_menus (organisation_id, hostel_id, date, breakfast, lunch, snacks, dinner, notes, updated_by)
        VALUES ? AS incoming
        ON DUPLICATE KEY UPDATE breakfast = incoming.breakfast, lunch = incoming.lunch, snacks = incoming.snacks,
                                dinner = incoming.dinner, notes = incoming.notes, updated_by = incoming.updated_by`,
-      [rows.map((r) => [r.hostelId, r.date, r.breakfast, r.lunch, r.snacks, r.dinner, r.notes, user.id])],
+      [rows.map((r) => [r.organisationId, r.hostelId, r.date, r.breakfast, r.lunch, r.snacks, r.dinner, r.notes, user.id])],
     );
     await logAudit(
       {

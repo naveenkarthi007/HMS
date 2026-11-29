@@ -68,16 +68,20 @@ async function getById(user, id) {
 }
 
 async function create(user, body) {
-  await assertAccessible(user, body.hostelId);
+  const hostel = await assertAccessible(user, body.hostelId);
   const [result] = await pool
-    .query('INSERT INTO rooms (hostel_id, room_number, floor, capacity, room_type, status) VALUES (?, ?, ?, ?, ?, ?)', [
-      body.hostelId,
-      body.roomNumber,
-      body.floor,
-      body.capacity,
-      body.roomType,
-      body.status,
-    ])
+    .query(
+      'INSERT INTO rooms (organisation_id, hostel_id, room_number, floor, capacity, room_type, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        user.organisationId || hostel.organisation_id,
+        body.hostelId,
+        body.roomNumber,
+        body.floor,
+        body.capacity,
+        body.roomType,
+        body.status,
+      ],
+    )
     .catch((err) => {
       if (err.code === 'ER_DUP_ENTRY') {
         throw AppError.conflict('This room number already exists in the hostel', {
@@ -172,15 +176,17 @@ async function importCsv(user, { csv }) {
   checkDuplicates(rows, errors, 'room_number', (r) => `${r.hostel_code}|${r.room_number.toUpperCase()}`);
 
   const scope = hostelScope(user);
-  const [hostels] = await pool.query(`SELECT h.id, h.code FROM hostels h WHERE ${scope.sql}`, scope.params);
-  const hostelByCode = new Map(hostels.map((h) => [h.code.toUpperCase(), h.id]));
+  const [hostels] = await pool.query(`SELECT h.id, h.code, h.organisation_id FROM hostels h WHERE ${scope.sql}`, scope.params);
+  const hostelByCode = new Map(hostels.map((h) => [h.code.toUpperCase(), h]));
   const [existing] = await pool.query(
     `SELECT r.hostel_id, r.room_number FROM rooms r JOIN hostels h ON h.id = r.hostel_id WHERE ${scope.sql}`,
     scope.params,
   );
   const taken = new Set(existing.map((r) => `${r.hostel_id}|${r.room_number.toUpperCase()}`));
   for (const r of rows) {
-    r.hostelId = hostelByCode.get(r.hostel_code);
+    const h = hostelByCode.get(r.hostel_code);
+    r.hostelId = h?.id;
+    r.organisationId = h?.organisation_id;
     if (!r.hostelId) addRowError(errors, r.line, 'hostel_code', `No hostel with code ${r.hostel_code}`);
     else if (taken.has(`${r.hostelId}|${r.room_number.toUpperCase()}`)) {
       addRowError(errors, r.line, 'room_number', 'Room already exists in this hostel');
@@ -189,8 +195,8 @@ async function importCsv(user, { csv }) {
   failIfErrors(errors);
 
   await withTransaction(async (conn) => {
-    await conn.query('INSERT INTO rooms (hostel_id, room_number, floor, capacity, room_type, status) VALUES ?', [
-      rows.map((r) => [r.hostelId, r.room_number, r.floor, r.capacity, r.room_type, r.status]),
+    await conn.query('INSERT INTO rooms (organisation_id, hostel_id, room_number, floor, capacity, room_type, status) VALUES ?', [
+      rows.map((r) => [r.organisationId, r.hostelId, r.room_number, r.floor, r.capacity, r.room_type, r.status]),
     ]);
     await logAudit(
       {

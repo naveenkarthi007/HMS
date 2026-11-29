@@ -4,6 +4,9 @@ const { getManagedGender, isAdminRole } = require('../../utils/roles');
 const { hostelScope, studentActiveRoomScope, wardenRoomMatchSql } = require('../hostels/service');
 
 const COMPLAINT_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
+const ROOM_TYPES = ['single', 'double', 'quad'];
+/** How far ahead the dashboard looks for student birthdays. */
+const BIRTHDAY_WINDOW_DAYS = 7;
 
 /**
  * Builds the WHERE clause applied to the `hostels h` alias for every dashboard query.
@@ -25,8 +28,7 @@ async function summary(user, query) {
   const sql = where.toSql();
   const params = where.params;
 
-  const roomWardenJoin =
-    user.role === 'warden' ? `AND ${wardenRoomMatchSql('v')}` : '';
+  const roomWardenJoin = user.role === 'warden' ? `AND ${wardenRoomMatchSql('v')}` : '';
 
   const [[hostelStats]] = await pool.query(
     `SELECT COUNT(DISTINCT h.id) AS hostels,
@@ -39,6 +41,29 @@ async function summary(user, query) {
        ${sql}`,
     user.role === 'warden' ? [user.id, ...params] : params,
   );
+
+  // Beds and vacancies per room type (single / double / quad). Maintenance rooms have no usable beds.
+  const [bedTypeRows] = await pool.query(
+    `SELECT v.room_type AS roomType,
+            COUNT(*) AS rooms,
+            COALESCE(SUM(CASE WHEN v.room_status = 'active' THEN v.capacity ELSE 0 END), 0) AS beds,
+            COALESCE(SUM(v.occupied), 0) AS occupied
+       FROM hostels h
+       JOIN v_room_occupancy v ON v.hostel_id = h.id ${roomWardenJoin}
+       ${sql}
+      GROUP BY v.room_type`,
+    user.role === 'warden' ? [user.id, ...params] : params,
+  );
+  const bedTypes = ROOM_TYPES.map((roomType) => {
+    const row = bedTypeRows.find((r) => r.roomType === roomType) || { rooms: 0, beds: 0, occupied: 0 };
+    return {
+      roomType,
+      rooms: row.rooms,
+      beds: row.beds,
+      occupied: row.occupied,
+      vacant: Math.max(0, row.beds - row.occupied),
+    };
+  });
 
   const activeRoomWhere = new Where();
   if (user.role !== 'super_admin') {
@@ -152,6 +177,43 @@ async function summary(user, query) {
     count: complaintRows.find((r) => r.status === status)?.count || 0,
   }));
 
+  // Upcoming birthdays (next 7 days) of the students this user looks after.
+  let upcomingBirthdays = [];
+  if (user.role !== 'super_admin') {
+    const bdayWhere = new Where();
+    bdayWhere.clauses.push(...studentWhere.clauses);
+    bdayWhere.params.push(...studentWhere.params);
+    bdayWhere.add('u.is_active = 1').add('s.date_of_birth IS NOT NULL');
+    const [rows] = await pool.query(
+      `SELECT * FROM (
+         SELECT s.id, u.name, s.register_no AS registerNo, u.gender, s.department, s.year,
+                s.date_of_birth AS dateOfBirth, h.name AS hostelName, r.room_number AS roomNumber,
+                DATE_ADD(s.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(s.date_of_birth)
+                  + IF(DATE_FORMAT(s.date_of_birth, '%m%d') < DATE_FORMAT(CURDATE(), '%m%d'), 1, 0)) YEAR) AS nextBirthday
+           FROM students s
+           JOIN users u ON u.id = s.user_id
+           LEFT JOIN allocations ba ON ba.student_id = s.id AND ba.status = 'active'
+           LEFT JOIN rooms r ON r.id = ba.room_id
+           LEFT JOIN hostels h ON h.id = r.hostel_id
+           ${bdayWhere.toSql()}
+       ) b
+       WHERE DATEDIFF(b.nextBirthday, CURDATE()) BETWEEN 0 AND ?
+       ORDER BY b.nextBirthday, b.name
+       LIMIT 20`,
+      [...bdayWhere.params, BIRTHDAY_WINDOW_DAYS],
+    );
+    const today = new Date().toISOString().slice(0, 10);
+    upcomingBirthdays = rows.map((b) => {
+      const next = b.nextBirthday instanceof Date ? b.nextBirthday.toISOString().slice(0, 10) : String(b.nextBirthday);
+      return {
+        ...b,
+        nextBirthday: next,
+        turning: Number(next.slice(0, 4)) - Number(String(b.dateOfBirth).slice(0, 4)),
+        daysAway: Math.round((Date.parse(next) - Date.parse(today)) / 86400000),
+      };
+    });
+  }
+
   let organisations = null;
   if (user.role === 'super_admin') {
     const [[orgStats]] = await pool.query(
@@ -181,6 +243,8 @@ async function summary(user, query) {
     occupancyByHostel: occupancyByHostel.map((h) => ({ ...h, available: Math.max(0, h.beds - h.occupied) })),
     genderOccupancy,
     complaintsByStatus,
+    bedTypes,
+    upcomingBirthdays,
   };
 }
 
@@ -216,7 +280,9 @@ async function platform() {
                          SUM(u.gender = 'female') AS femaleStudents
                     FROM students s JOIN users u ON u.id = s.user_id GROUP BY s.organisation_id) st
               ON st.organisation_id = o.id
-       LEFT JOIN (SELECT organisation_id, SUM(role = 'org_admin') AS admins, SUM(role = 'warden') AS wardens
+       LEFT JOIN (SELECT organisation_id,
+                         SUM(role IN ('org_admin', 'boys_hostel_manager', 'girls_hostel_manager')) AS admins,
+                         SUM(role = 'warden') AS wardens
                     FROM users WHERE organisation_id IS NOT NULL GROUP BY organisation_id) us
               ON us.organisation_id = o.id
       ORDER BY o.name`,

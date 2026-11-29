@@ -35,7 +35,8 @@ function normalise(row) {
 }
 
 function scopeWhere(user) {
-  const where = new Where().add('s.organisation_id = ?', user.organisationId);
+  const where = new Where();
+  if (user.role !== 'super_admin') where.add('s.organisation_id = ?', user.organisationId);
   if (user.role === 'student') where.add('s.user_id = ?', user.id);
   else where.addIf(getManagedGender(user), 'u.gender = ?', getManagedGender(user));
   return where;
@@ -81,10 +82,62 @@ async function loadStudent(user) {
   return rows[0];
 }
 
+const BOOKING_COLUMN = { male: 'applications_open_male', female: 'applications_open_female' };
+const GENDERS = ['male', 'female'];
+
+/** Booking is opened and closed separately for boys and girls. */
+async function bookingFlags(organisationId) {
+  const [[org]] = await pool.query(
+    'SELECT applications_open_male, applications_open_female FROM organisations WHERE id = ?',
+    [organisationId],
+  );
+  return { male: Boolean(org?.applications_open_male), female: Boolean(org?.applications_open_female) };
+}
+
+async function isBookingOpen(organisationId, gender) {
+  return (await bookingFlags(organisationId))[gender] === true;
+}
+
+/**
+ * { male, female } for staff (a hostel manager only gets their own gender),
+ * { open, gender } for a student.
+ */
+async function getBookingStatus(user) {
+  if (user.role === 'super_admin' && !user.organisationId) {
+    return { male: false, female: false };
+  }
+  const flags = await bookingFlags(user.organisationId);
+  if (user.role === 'student') {
+    const student = await loadStudent(user);
+    return { gender: student.gender, open: flags[student.gender] };
+  }
+  const managed = getManagedGender(user);
+  return managed ? { [managed]: flags[managed] } : flags;
+}
+
+/** Org admins may switch either gender; a hostel manager only their own. */
+async function setBookingStatus(user, { gender, open }) {
+  const managed = getManagedGender(user);
+  if (managed && managed !== gender) {
+    throw AppError.forbidden(`You can only open or close booking for ${managed === 'male' ? 'boys' : 'girls'}`);
+  }
+  if (!GENDERS.includes(gender)) throw AppError.badRequest('Choose boys or girls', { gender: 'Invalid gender' });
+  await pool.query(`UPDATE organisations SET ${BOOKING_COLUMN[gender]} = ? WHERE id = ?`, [open, user.organisationId]);
+  await logAudit({
+    organisationId: user.organisationId,
+    userId: user.id,
+    action: `${open ? 'open' : 'close'}_booking_${gender}`,
+    entity: 'organisations',
+    entityId: user.organisationId,
+  });
+  return getBookingStatus(user);
+}
+
 /** What the booking form needs: eligibility and the same-gender hostels with free beds. */
 async function options(user) {
   const student = await loadStudent(user);
-  const eligible = student.year === ELIGIBLE_YEAR && !student.has_room && Boolean(student.is_active);
+  const bookingOpen = await isBookingOpen(user.organisationId, student.gender);
+  const eligible = bookingOpen && student.year === ELIGIBLE_YEAR && !student.has_room && Boolean(student.is_active);
   const [hostels] = await pool.query(
     `SELECT h.id, h.name, h.code, h.gender,
             COALESCE(SUM(CASE WHEN v.room_status = 'active' THEN GREATEST(v.available, 0) ELSE 0 END), 0) AS available,
@@ -99,13 +152,16 @@ async function options(user) {
   );
   return {
     eligible,
+    bookingOpen,
     year: student.year,
     hasRoom: Boolean(student.has_room),
     reason: student.has_room
       ? 'You already have a room.'
       : student.year !== ELIGIBLE_YEAR
         ? 'Hostel booking is only open to first-year students.'
-        : null,
+        : !bookingOpen
+          ? 'Hostel booking is closed right now. Please check back later.'
+          : null,
     hostels: hostels.map((h) => ({ ...h, roomTypes: h.roomTypes ? h.roomTypes.split(',') : [] })),
   };
 }
@@ -117,6 +173,9 @@ async function create(user, body) {
     throw new AppError(403, 'NOT_ELIGIBLE', 'Hostel booking is only open to first-year students');
   }
   if (student.has_room) throw new AppError(409, 'ALREADY_ALLOCATED', 'You already have a room allocated');
+  if (!(await isBookingOpen(user.organisationId, student.gender))) {
+    throw new AppError(409, 'BOOKING_CLOSED', 'Hostel booking is closed right now');
+  }
 
   if (body.preferredHostelId) {
     const [hostels] = await pool.query(
@@ -136,9 +195,9 @@ async function create(user, body) {
 
   const [result] = await pool
     .query(
-      `INSERT INTO hostel_applications (student_id, preferred_hostel_id, preferred_room_type, student_note)
-       VALUES (?, ?, ?, ?)`,
-      [student.id, body.preferredHostelId, body.preferredRoomType, body.studentNote ?? null],
+      `INSERT INTO hostel_applications (organisation_id, student_id, preferred_hostel_id, preferred_room_type, student_note)
+       VALUES (?, ?, ?, ?, ?)`,
+      [user.organisationId, student.id, body.preferredHostelId, body.preferredRoomType, body.studentNote ?? null],
     )
     .catch((err) => {
       if (err.code === 'ER_DUP_ENTRY') {
@@ -213,4 +272,4 @@ async function review(user, id, body) {
   return getById(user, id);
 }
 
-module.exports = { list, getById, options, create, cancel, review };
+module.exports = { list, getById, options, create, cancel, review, getBookingStatus, setBookingStatus };

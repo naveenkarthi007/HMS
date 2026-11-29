@@ -26,6 +26,7 @@ const dashboardRoutes = require('./modules/dashboard/routes');
 const messRoutes = require('./modules/mess/routes');
 const applicationRoutes = require('./modules/applications/routes');
 const outingRoutes = require('./modules/outings/routes');
+const auditRoutes = require('./modules/audit/routes');
 
 const app = express();
 
@@ -100,6 +101,7 @@ api.use('/dashboard', dashboardRoutes);
 api.use('/mess', messRoutes);
 api.use('/applications', applicationRoutes);
 api.use('/outings', outingRoutes);
+api.use('/audit-logs', auditRoutes);
 
 app.use(['/api/v1', '/hostel/api/v1'], apiLimiter, api);
 

@@ -29,4 +29,14 @@ const listApplicationsSchema = listQuery.extend({
   ),
 });
 
-module.exports = { createApplicationSchema, reviewApplicationSchema, listApplicationsSchema };
+const bookingStatusSchema = z.object({
+  gender: z.enum(['male', 'female'], { error: 'Choose boys (male) or girls (female)' }),
+  open: z.boolean({ error: 'open must be true or false' }),
+});
+
+module.exports = {
+  bookingStatusSchema,
+  createApplicationSchema,
+  reviewApplicationSchema,
+  listApplicationsSchema,
+};

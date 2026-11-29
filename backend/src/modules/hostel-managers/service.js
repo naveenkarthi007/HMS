@@ -19,7 +19,8 @@ function normalise(row) {
 
 async function list(user, query) {
   const pagination = getPagination(query);
-  const where = new Where().add('u.organisation_id = ? AND u.role IN (?)', user.organisationId, MANAGER_ROLES);
+  const where = new Where().add('u.role IN (?)', MANAGER_ROLES);
+  if (user.role !== 'super_admin') where.add('u.organisation_id = ?', user.organisationId);
   if (query.search) {
     const like = likeParam(query.search);
     where.add('(u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)', like, like, like);
@@ -37,11 +38,9 @@ async function list(user, query) {
 }
 
 async function getById(user, id) {
-  const [rows] = await pool.query(`${SELECT} WHERE u.id = ? AND u.organisation_id = ? AND u.role IN (?)`, [
-    id,
-    user.organisationId,
-    MANAGER_ROLES,
-  ]);
+  const where = new Where().add('u.id = ? AND u.role IN (?)', id, MANAGER_ROLES);
+  if (user.role !== 'super_admin') where.add('u.organisation_id = ?', user.organisationId);
+  const [rows] = await pool.query(`${SELECT} ${where.toSql()}`, where.params);
   if (!rows[0]) throw AppError.notFound('Hostel manager not found');
   return normalise(rows[0]);
 }

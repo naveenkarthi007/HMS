@@ -82,8 +82,8 @@ async function create(user, body) {
     throw new AppError(409, 'NO_ACTIVE_ALLOCATION', 'You need an active room allocation to raise a complaint');
   }
   const [result] = await pool.query(
-    'INSERT INTO complaints (student_id, hostel_id, category, title, description, priority) VALUES (?, ?, ?, ?, ?, ?)',
-    [student.student_id, student.hostel_id, body.category, body.title, body.description, body.priority],
+    'INSERT INTO complaints (organisation_id, student_id, hostel_id, category, title, description, priority) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [user.organisationId, student.student_id, student.hostel_id, body.category, body.title, body.description, body.priority],
   );
   await logAudit({
     organisationId: user.organisationId,
@@ -116,12 +116,22 @@ async function update(user, id, body) {
                    AND EXISTS (SELECT 1 FROM warden_assignments wa WHERE wa.user_id = u.id AND wa.hostel_id = ?)
                  )
                )))`,
-      [body.assignedTo, user.organisationId, complaint.gender, complaint.studentId, complaint.studentId, complaint.hostelId],
+      [
+        body.assignedTo,
+        user.organisationId,
+        complaint.gender,
+        complaint.studentId,
+        complaint.studentId,
+        complaint.hostelId,
+      ],
     );
     if (!staff[0]) {
-      throw AppError.badRequest('Complaints can only be assigned to an admin, hostel manager or a warden of this hostel', {
-        assignedTo: 'Invalid assignee',
-      });
+      throw AppError.badRequest(
+        'Complaints can only be assigned to an admin, hostel manager or a warden of this hostel',
+        {
+          assignedTo: 'Invalid assignee',
+        },
+      );
     }
   }
   if (body.assignedTo !== undefined) {
@@ -140,7 +150,7 @@ async function update(user, id, body) {
     } else {
       sets.push('resolved_at = NULL');
     }
-    if (body.status === 'in_progress' && body.assignedTo === undefined && !complaint.assignedTo) {
+    if (body.status === 'in_progress' && body.assignedTo === undefined && !complaint.assignedTo && !user.platformView) {
       sets.push('assigned_to = ?');
       params.push(user.id);
     }
