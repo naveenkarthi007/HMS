@@ -81,7 +81,7 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
 
       {/* Mobile drawer */}
       <div
-        className={`fixed inset-0 z-40 lg:hidden transition-all duration-200 ${
+        className={`fixed inset-0 z-40 overflow-hidden lg:hidden transition-all duration-200 ${
           mobileOpen ? 'visible' : 'invisible pointer-events-none'
         }`}
       >

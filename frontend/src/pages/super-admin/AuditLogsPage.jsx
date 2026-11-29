@@ -179,7 +179,7 @@ export default function AuditLogsPage() {
   ];
 
   return (
-    <div>
+    <div className="w-full min-w-0">
       <PageHeader
         title="Audit logs"
         description="Clean database edit and activity trail across all organisations. Visible to Platform Administration only."

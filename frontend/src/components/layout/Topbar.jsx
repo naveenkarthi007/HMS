@@ -44,7 +44,7 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
   const orgCode = user?.organisation?.code || org?.code;
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-gray-200 bg-white/90 px-4 backdrop-blur sm:px-6">
+    <header className="sticky top-0 z-20 flex h-16 w-full items-center gap-3 border-b border-gray-200 bg-white/90 px-3 backdrop-blur sm:px-6">
       <button
         type="button"
         onClick={onOpenMobile}

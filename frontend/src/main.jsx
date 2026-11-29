@@ -62,10 +62,19 @@ createRoot(document.getElementById('root')).render(
           <AuthProvider>
             <App />
             <Toaster
-              position="top-right"
+              position="top-center"
+              containerStyle={{
+                top: 24,
+              }}
               toastOptions={{
                 duration: 4000,
-                className: '!rounded-xl !text-sm',
+                className: '!rounded-xl !text-sm !shadow-soft-lg !font-medium',
+                style: {
+                  background: '#ffffff',
+                  color: '#111827',
+                  border: '1px solid #e5e7eb',
+                  padding: '10px 18px',
+                },
               }}
             />
           </AuthProvider>
