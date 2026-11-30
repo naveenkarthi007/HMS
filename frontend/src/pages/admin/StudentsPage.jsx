@@ -396,9 +396,10 @@ export default function StudentsPage() {
   ];
 
   return (
-    <div>
+    <div className="flex flex-1 min-h-0 flex-col">
       <PageHeader
         title="Students"
+        className="mb-3 shrink-0"
         description={
           isSuperAdmin
             ? 'All students across all organisations. Filter and export details.'
@@ -431,52 +432,54 @@ export default function StudentsPage() {
           </>
         }
       />
-      <Card padded={false}>
-        <FilterBar
-          filters={filters}
-          setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
-          resetFilters={resetFilters}
-          searchPlaceholder="Name, email, register no"
-        >
-          {!isSuperAdmin && (
+      <Card padded={false} className="flex flex-1 min-h-0 flex-col overflow-hidden">
+        <div className="shrink-0">
+          <FilterBar
+            filters={filters}
+            setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
+            resetFilters={resetFilters}
+            searchPlaceholder="Name, email, register no"
+          >
+            {!isSuperAdmin && (
+              <FilterSelect
+                value={filters.hostelId}
+                onChange={(hostelId) => setFilters({ hostelId })}
+                allLabel="All hostels"
+                options={hostelOptions}
+              />
+            )}
             <FilterSelect
-              value={filters.hostelId}
-              onChange={(hostelId) => setFilters({ hostelId })}
-              allLabel="All hostels"
-              options={hostelOptions}
+              value={filters.department}
+              onChange={(department) => setFilters({ department })}
+              allLabel="All departments"
+              options={departmentOptions}
             />
-          )}
-          <FilterSelect
-            value={filters.department}
-            onChange={(department) => setFilters({ department })}
-            allLabel="All departments"
-            options={departmentOptions}
-          />
-          <FilterSelect
-            value={filters.year}
-            onChange={(year) => setFilters({ year })}
-            allLabel="All years"
-            options={YEAR_OPTIONS}
-          />
-          <FilterSelect
-            value={filters.floor}
-            onChange={(floor) => setFilters({ floor })}
-            allLabel="All floors"
-            options={FLOOR_OPTIONS}
-          />
-          {(adminView || isSuperAdmin) && (
             <FilterSelect
-              value={filters.status}
-              onChange={(status) => setFilters({ status })}
-              allLabel="All students"
-              options={[
-                { value: 'allocated', label: 'Allocated' },
-                { value: 'unallocated', label: 'Not allocated' },
-                { value: 'inactive', label: 'Inactive accounts' },
-              ]}
+              value={filters.year}
+              onChange={(year) => setFilters({ year })}
+              allLabel="All years"
+              options={YEAR_OPTIONS}
             />
-          )}
-        </FilterBar>
+            <FilterSelect
+              value={filters.floor}
+              onChange={(floor) => setFilters({ floor })}
+              allLabel="All floors"
+              options={FLOOR_OPTIONS}
+            />
+            {(adminView || isSuperAdmin) && (
+              <FilterSelect
+                value={filters.status}
+                onChange={(status) => setFilters({ status })}
+                allLabel="All students"
+                options={[
+                  { value: 'allocated', label: 'Allocated' },
+                  { value: 'unallocated', label: 'Not allocated' },
+                  { value: 'inactive', label: 'Inactive accounts' },
+                ]}
+              />
+            )}
+          </FilterBar>
+        </div>
         <Table
           columns={columns}
           rows={data?.data}
@@ -484,11 +487,13 @@ export default function StudentsPage() {
           emptyIcon={Users}
           emptyTitle="No students found"
         />
-        <Pagination
-          meta={data?.meta}
-          onPageChange={(page) => setFilters({ page })}
-          onLimitChange={(limit) => setFilters({ limit })}
-        />
+        <div className="shrink-0 border-t border-gray-100 bg-white">
+          <Pagination
+            meta={data?.meta}
+            onPageChange={(page) => setFilters({ page })}
+            onLimitChange={(limit) => setFilters({ limit })}
+          />
+        </div>
       </Card>
 
       {isAdmin && (

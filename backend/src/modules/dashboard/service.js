@@ -198,11 +198,11 @@ async function summary(user, query) {
      ) b
      WHERE DATEDIFF(b.nextBirthday, CURDATE()) BETWEEN 0 AND ?
      ORDER BY b.nextBirthday, b.name
-     LIMIT 20`,
+     LIMIT 5`,
     [...bdayWhere.params, BIRTHDAY_WINDOW_DAYS],
   );
   const today = new Date().toISOString().slice(0, 10);
-  upcomingBirthdays = rows.map((b) => {
+  upcomingBirthdays = rows.slice(0, 5).map((b) => {
     const next = b.nextBirthday instanceof Date ? b.nextBirthday.toISOString().slice(0, 10) : String(b.nextBirthday);
     return {
       ...b,

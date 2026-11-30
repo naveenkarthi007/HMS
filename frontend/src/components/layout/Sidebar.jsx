@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { Building2, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usePlatformView } from '../../context/PlatformViewContext';
+import { useBookingStatus } from '../../hooks/useApplications';
 import { getNavigation } from '../../routes/navigation';
 import { ROLE_LABELS } from '../../lib/format';
 import OrgSwitcher from './OrgSwitcher';
@@ -60,7 +61,17 @@ function Brand({ collapsed }) {
 export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
   const { user } = useAuth();
   const { org } = usePlatformView();
-  const sections = getNavigation(user?.role, org);
+  const isStudent = user?.role === 'student';
+  const { data: bookingStatus } = useBookingStatus({ enabled: isStudent });
+  const bookingClosed = isStudent && bookingStatus && bookingStatus.open === false;
+
+  let sections = getNavigation(user?.role, org);
+  if (bookingClosed) {
+    sections = sections.map((sec) => ({
+      ...sec,
+      items: sec.items.filter((item) => item.to !== '/student/booking'),
+    }));
+  }
 
   return (
     <>

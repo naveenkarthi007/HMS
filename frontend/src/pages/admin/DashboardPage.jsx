@@ -53,11 +53,12 @@ function birthdayWhen(daysAway) {
   return `in ${daysAway} days`;
 }
 
-function UpcomingBirthdays({ birthdays, color }) {
+function UpcomingBirthdays({ birthdays = [], color }) {
+  const displayBirthdays = birthdays.slice(0, 5);
   return (
     <Card>
-      <CardHeader title="Upcoming birthdays" description="Students with a birthday in the next 7 days" />
-      {birthdays.length === 0 ? (
+      <CardHeader title="Upcoming birthdays" description="Next 5 students with birthdays this week" />
+      {displayBirthdays.length === 0 ? (
         <EmptyState
           icon={Cake}
           title="No birthdays this week"
@@ -65,7 +66,7 @@ function UpcomingBirthdays({ birthdays, color }) {
         />
       ) : (
         <ul className="divide-y divide-gray-100">
-          {birthdays.map((b) => (
+          {displayBirthdays.map((b) => (
             <li key={b.id} className="flex items-center gap-3 py-3">
               <span
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"

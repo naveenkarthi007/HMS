@@ -19,7 +19,7 @@ import { useComplaints } from '../../hooks/useComplaints';
 import { useLeaves } from '../../hooks/useLeaves';
 import { useOutings } from '../../hooks/useOutings';
 import { useAttendance } from '../../hooks/useAttendance';
-import { useApplications } from '../../hooks/useApplications';
+import { useApplications, useBookingStatus } from '../../hooks/useApplications';
 import { useMessMonth } from '../../hooks/useMess';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
@@ -84,6 +84,8 @@ export default function StudentHomePage() {
   const { data: outings } = useOutings({ limit: 100 });
   const { data: attendance } = useAttendance({ limit: 100 });
   const { data: applications } = useApplications({ limit: 1 });
+  const { data: bookingStatus } = useBookingStatus();
+  const bookingOpen = bookingStatus?.open !== false;
   const month = todayIso().slice(0, 7);
   const { data: mess } = useMessMonth({ month }, { enabled: Boolean(profile?.room) });
 
@@ -172,12 +174,16 @@ export default function StudentHomePage() {
               description={
                 application
                   ? `Your hostel application is ${application.status}.`
-                  : 'First-year students can apply for a hostel on the Hostel booking page.'
+                  : bookingOpen
+                  ? 'First-year students can apply for a hostel on the Hostel booking page.'
+                  : 'Hostel application is currently closed.'
               }
               action={
-                <Link to="/student/booking" className="text-sm font-medium text-primary-600 hover:text-primary-700">
-                  Go to Hostel booking
-                </Link>
+                !application && bookingOpen ? (
+                  <Link to="/student/booking" className="text-sm font-medium text-primary-600 hover:text-primary-700">
+                    Go to Hostel booking
+                  </Link>
+                ) : null
               }
             />
           ) : (

@@ -15,8 +15,8 @@ export const useApplicationOptions = () =>
   useQuery({ queryKey: ['applications', 'options'], queryFn: applicationsApi.options });
 
 /** Whether first-year hostel booking is open for the organisation. */
-export const useBookingStatus = () =>
-  useQuery({ queryKey: ['applications', 'booking'], queryFn: applicationsApi.booking });
+export const useBookingStatus = (options = {}) =>
+  useQuery({ queryKey: ['applications', 'booking'], queryFn: applicationsApi.booking, ...options });
 export const useSetBookingStatus = () => useResourceMutation(applicationsApi.setBooking, ['applications']);
 
 export const useCreateApplication = () => useResourceMutation(applicationsApi.create, KEYS);

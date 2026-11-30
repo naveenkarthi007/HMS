@@ -95,10 +95,11 @@ export default function AllocationsPage() {
   ];
 
   return (
-    <div>
+    <div className="flex flex-1 min-h-0 flex-col">
       <PageHeader
         title="Allocations"
         description="Bed allocations. A student can hold only one active allocation."
+        className="mb-3 shrink-0"
         actions={
           <>
             <ImportExportActions
@@ -115,30 +116,32 @@ export default function AllocationsPage() {
           </>
         }
       />
-      <Card padded={false}>
-        <FilterBar
-          filters={filters}
-          setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
-          resetFilters={resetFilters}
-          searchPlaceholder="Student, register no, room"
-        >
-          <FilterSelect
-            value={filters.hostelId}
-            onChange={(hostelId) => setFilters({ hostelId })}
-            allLabel="All hostels"
-            options={hostelOptions}
-          />
-          <select
-            value={filters.status}
-            onChange={(e) => setFilters({ status: e.target.value })}
-            aria-label="Allocation status"
-            className="form-control h-10 w-full py-0 pr-8 sm:w-auto"
+      <Card padded={false} className="flex flex-1 min-h-0 flex-col overflow-hidden">
+        <div className="shrink-0">
+          <FilterBar
+            filters={filters}
+            setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
+            resetFilters={resetFilters}
+            searchPlaceholder="Student, register no, room"
           >
-            <option value="active">Active</option>
-            <option value="vacated">Vacated</option>
-            <option value="all">All statuses</option>
-          </select>
-        </FilterBar>
+            <FilterSelect
+              value={filters.hostelId}
+              onChange={(hostelId) => setFilters({ hostelId })}
+              allLabel="All hostels"
+              options={hostelOptions}
+            />
+            <select
+              value={filters.status}
+              onChange={(e) => setFilters({ status: e.target.value })}
+              aria-label="Allocation status"
+              className="form-control h-10 w-full py-0 pr-8 sm:w-auto"
+            >
+              <option value="active">Active</option>
+              <option value="vacated">Vacated</option>
+              <option value="all">All statuses</option>
+            </select>
+          </FilterBar>
+        </div>
         <Table
           columns={columns}
           rows={data?.data}
@@ -146,11 +149,13 @@ export default function AllocationsPage() {
           emptyIcon={BedDouble}
           emptyTitle="No allocations found"
         />
-        <Pagination
-          meta={data?.meta}
-          onPageChange={(page) => setFilters({ page })}
-          onLimitChange={(limit) => setFilters({ limit })}
-        />
+        <div className="shrink-0 border-t border-gray-100 bg-white">
+          <Pagination
+            meta={data?.meta}
+            onPageChange={(page) => setFilters({ page })}
+            onLimitChange={(limit) => setFilters({ limit })}
+          />
+        </div>
       </Card>
 
       {isAdmin && (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { BedDouble, Building, CheckCircle2, ClipboardCheck, Info, Send, XCircle } from 'lucide-react';
 import {
@@ -86,6 +86,10 @@ export default function HostelBookingPage() {
         <Spinner size="lg" />
       </div>
     );
+  }
+
+  if (options.bookingOpen === false) {
+    return <Navigate to="/student/home" replace />;
   }
 
   return (
