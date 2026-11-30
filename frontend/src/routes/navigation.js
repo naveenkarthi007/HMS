@@ -44,6 +44,7 @@ export const NAVIGATION = {
   super_admin: [
     { to: '/super/dashboard', label: 'Platform overview', icon: LayoutDashboard },
     { to: '/super/organisations', label: 'Organisations', icon: Building2 },
+    { to: '/super/org-admins', label: 'Org admins', icon: UserCog },
     { to: '/super/students', label: 'Students', icon: Users },
     { to: '/super/audit-logs', label: 'Audit logs', icon: History },
   ],
@@ -73,12 +74,12 @@ export const NAVIGATION = {
   ],
 };
 
-/** Menu sections for the signed-in user; super_admin always has full access to platform and org management pages. */
+/** Menu sections for the signed-in user; org management links appear when viewing a specific organisation. */
 export function getNavigation(role, viewingOrg) {
   const sections = [{ items: NAVIGATION[role] || [] }];
-  if (role === 'super_admin') {
+  if (role === 'super_admin' && viewingOrg) {
     sections.push({
-      title: viewingOrg ? `Viewing ${viewingOrg.code}` : 'Management',
+      title: `Viewing ${viewingOrg.code}`,
       items: NAVIGATION.org_admin,
     });
   }

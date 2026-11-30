@@ -207,31 +207,64 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
   const complaintsTotal = complaintData.reduce((sum, c) => sum + c.count, 0);
 
   const cards = [
-    { label: 'Hostels', value: stats?.hostels, icon: Building, tone: section.tone },
+    {
+      label: 'Hostels',
+      value: stats?.hostels,
+      icon: Building,
+      tone: section.tone,
+      to: `/admin/dashboard/details?type=hostels&gender=${gender}`,
+    },
     {
       label: 'Rooms',
       value: stats?.rooms,
       icon: DoorOpen,
       tone: 'gray',
       hint: `${stats?.maintenanceRooms ?? 0} under maintenance`,
+      to: `/admin/dashboard/details?type=rooms&gender=${gender}`,
     },
-    { label: 'Beds', value: stats?.beds, icon: BedDouble, tone: section.tone },
+    {
+      label: 'Beds',
+      value: stats?.beds,
+      icon: BedDouble,
+      tone: section.tone,
+      to: `/admin/dashboard/details?type=beds&gender=${gender}`,
+    },
     {
       label: 'Occupied',
       value: stats?.occupied,
       icon: UserCheck,
       tone: 'green',
       hint: `${stats?.occupancyRate ?? 0}% occupancy`,
+      to: `/admin/dashboard/details?type=occupied&gender=${gender}`,
     },
-    { label: 'Vacant beds', value: stats?.available, icon: BedSingle, tone: 'yellow' },
-    { label: 'Open complaints', value: stats?.openComplaints, icon: MessageSquareWarning, tone: 'red' },
-    { label: 'Pending leaves', value: stats?.pendingLeaves, icon: CalendarDays, tone: 'indigo' },
+    {
+      label: 'Vacant beds',
+      value: stats?.available,
+      icon: BedSingle,
+      tone: 'yellow',
+      to: `/admin/dashboard/details?type=vacant&gender=${gender}`,
+    },
+    {
+      label: 'Open complaints',
+      value: stats?.openComplaints,
+      icon: MessageSquareWarning,
+      tone: 'red',
+      to: `/admin/dashboard/details?type=complaints&gender=${gender}`,
+    },
+    {
+      label: 'Pending leaves',
+      value: stats?.pendingLeaves,
+      icon: CalendarDays,
+      tone: 'indigo',
+      to: `/admin/dashboard/details?type=leaves&gender=${gender}`,
+    },
     {
       label: 'Students out',
       value: stats?.studentsOut,
       icon: Footprints,
       tone: 'gray',
       hint: `${stats?.pendingOutings ?? 0} outing requests pending`,
+      to: `/admin/dashboard/details?type=outings&gender=${gender}`,
     },
     !hideApplications && {
       label: 'Booking requests',
@@ -239,6 +272,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       icon: ClipboardCheck,
       tone: 'indigo',
       hint: 'first-year applications pending',
+      to: `/admin/dashboard/details?type=applications&gender=${gender}`,
     },
     {
       label: 'Students',
@@ -246,6 +280,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       icon: Users,
       tone: 'gray',
       hint: `${stats?.allocatedStudents ?? 0} with a room`,
+      to: `/admin/dashboard/details?type=students&gender=${gender}`,
     },
   ].filter(Boolean);
 

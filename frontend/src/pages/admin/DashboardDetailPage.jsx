@@ -1,0 +1,364 @@
+import { useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowLeft,
+  BedDouble,
+  BedSingle,
+  Building,
+  CalendarDays,
+  ClipboardCheck,
+  DoorOpen,
+  Footprints,
+  MessageSquareWarning,
+  Search,
+  UserCheck,
+  Users,
+} from 'lucide-react';
+import { hostelsApi } from '../../api/hostels';
+import { roomsApi } from '../../api/rooms';
+import { allocationsApi } from '../../api/allocations';
+import { complaintsApi } from '../../api/complaints';
+import { leavesApi } from '../../api/leaves';
+import { outingsApi } from '../../api/outings';
+import { applicationsApi } from '../../api/applications';
+import { studentsApi } from '../../api/students';
+import Card, { PageHeader } from '../../components/ui/Card';
+import Table from '../../components/ui/Table';
+import Button from '../../components/ui/Button';
+import Badge, { StatusBadge } from '../../components/ui/Badge';
+import OccupancyBar from '../../components/ui/OccupancyBar';
+import { formatDate, formatDateTime, labelize } from '../../lib/format';
+
+const DETAIL_META = {
+  hostels: { title: 'Hostels', icon: Building, empty: 'No hostels found' },
+  rooms: { title: 'Rooms', icon: DoorOpen, empty: 'No rooms found' },
+  beds: { title: 'Beds', icon: BedDouble, empty: 'No beds found' },
+  occupied: { title: 'Occupied Beds', icon: UserCheck, empty: 'No occupied beds found' },
+  vacant: { title: 'Vacant Beds', icon: BedSingle, empty: 'No vacant beds available' },
+  complaints: { title: 'Open Complaints', icon: MessageSquareWarning, empty: 'No open complaints' },
+  leaves: { title: 'Pending Leaves', icon: CalendarDays, empty: 'No pending leaves' },
+  outings: { title: 'Students Out', icon: Footprints, empty: 'No students currently out' },
+  applications: { title: 'Booking Requests', icon: ClipboardCheck, empty: 'No pending booking requests' },
+  students: { title: 'Students', icon: Users, empty: 'No students found' },
+};
+
+const GENDER_LABEL = {
+  male: 'Boys',
+  female: 'Girls',
+};
+
+async function fetchDetailRows(type, gender) {
+  const base = { ...(gender ? { gender } : {}), limit: 100 };
+  switch (type) {
+    case 'hostels': {
+      const res = await hostelsApi.list(base);
+      return res?.data || [];
+    }
+    case 'rooms':
+    case 'beds': {
+      const res = await roomsApi.list(base);
+      return res?.data || [];
+    }
+    case 'vacant': {
+      const res = await roomsApi.list(base);
+      return (res?.data || []).filter((r) => r.status === 'active' && Number(r.capacity) - Number(r.occupied) > 0);
+    }
+    case 'occupied': {
+      const res = await allocationsApi.list({ ...base, status: 'active' });
+      return res?.data || [];
+    }
+    case 'complaints': {
+      const res = await complaintsApi.list(base);
+      return (res?.data || []).filter((c) => c.status === 'open' || c.status === 'in_progress');
+    }
+    case 'leaves': {
+      const res = await leavesApi.list({ ...base, status: 'pending' });
+      return res?.data || [];
+    }
+    case 'outings': {
+      const res = await outingsApi.list({ ...base, status: 'out' });
+      return res?.data || [];
+    }
+    case 'applications': {
+      const res = await applicationsApi.list({ ...base, status: 'pending' });
+      return res?.data || [];
+    }
+    case 'students': {
+      const res = await studentsApi.list(base);
+      return res?.data || [];
+    }
+    default:
+      return [];
+  }
+}
+
+function getColumns(type) {
+  if (type === 'hostels') {
+    return [
+      {
+        key: 'name',
+        header: 'Hostel',
+        render: (h) => (
+          <div>
+            <p className="font-medium text-gray-900">{h.name}</p>
+            <p className="text-xs text-gray-500">{h.code}</p>
+          </div>
+        ),
+      },
+      {
+        key: 'occupancy',
+        header: 'Occupancy',
+        render: (h) => <OccupancyBar occupied={h.occupied} capacity={h.capacity} gender={h.gender} />,
+      },
+      {
+        key: 'vacant',
+        header: 'Vacant',
+        className: 'tabular-nums text-emerald-600 font-medium',
+        render: (h) => Math.max(0, Number(h.capacity || 0) - Number(h.occupied || 0)),
+      },
+      { key: 'address', header: 'Address', render: (h) => h.address || '—' },
+      { key: 'isActive', header: 'Status', render: (h) => <StatusBadge status={h.isActive ? 'active' : 'inactive'} /> },
+    ];
+  }
+
+  if (type === 'rooms' || type === 'beds' || type === 'vacant') {
+    return [
+      {
+        key: 'roomNumber',
+        header: 'Room',
+        render: (r) => <span className="font-medium text-gray-900">Room {r.roomNumber}</span>,
+      },
+      { key: 'hostelName', header: 'Hostel' },
+      {
+        key: 'roomType',
+        header: 'Type',
+        render: (r) => (r.roomType ? <Badge tone="indigo">{labelize(r.roomType)}</Badge> : '—'),
+      },
+      {
+        key: 'occupancy',
+        header: 'Occupancy',
+        render: (r) => <OccupancyBar occupied={r.occupied} capacity={r.capacity} />,
+      },
+      {
+        key: 'vacant',
+        header: 'Vacant',
+        className: 'tabular-nums text-emerald-600 font-medium',
+        render: (r) => Math.max(0, Number(r.capacity || 0) - Number(r.occupied || 0)),
+      },
+      { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+    ];
+  }
+
+  if (type === 'occupied') {
+    return [
+      {
+        key: 'studentName',
+        header: 'Student',
+        render: (a) => (
+          <div>
+            <p className="font-medium text-gray-900">{a.studentName}</p>
+            <p className="text-xs text-gray-500">{a.registerNo}</p>
+          </div>
+        ),
+      },
+      { key: 'hostelName', header: 'Hostel' },
+      { key: 'roomNumber', header: 'Room', render: (a) => `Room ${a.roomNumber}` },
+      { key: 'startDate', header: 'Allocated From', render: (a) => formatDate(a.startDate) },
+      { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
+    ];
+  }
+
+  if (type === 'complaints') {
+    return [
+      {
+        key: 'title',
+        header: 'Complaint',
+        render: (c) => (
+          <div>
+            <p className="font-medium text-gray-900">{c.title}</p>
+            <p className="text-xs text-gray-500">{labelize(c.category)}</p>
+          </div>
+        ),
+      },
+      {
+        key: 'studentName',
+        header: 'Student',
+        render: (c) => (
+          <div>
+            <p className="font-medium text-gray-900">{c.studentName}</p>
+            <p className="text-xs text-gray-500">{c.registerNo}</p>
+          </div>
+        ),
+      },
+      {
+        key: 'hostelName',
+        header: 'Hostel / Room',
+        render: (c) => `${c.hostelName || '—'}${c.roomNumber ? ` · Room ${c.roomNumber}` : ''}`,
+      },
+      { key: 'createdAt', header: 'Raised', render: (c) => formatDateTime(c.createdAt) },
+      { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
+    ];
+  }
+
+  if (type === 'leaves') {
+    return [
+      {
+        key: 'studentName',
+        header: 'Student',
+        render: (l) => (
+          <div>
+            <p className="font-medium text-gray-900">{l.studentName}</p>
+            <p className="text-xs text-gray-500">{l.registerNo}</p>
+          </div>
+        ),
+      },
+      {
+        key: 'hostelName',
+        header: 'Hostel / Room',
+        render: (l) => (l.hostelName ? `${l.hostelName} · Room ${l.roomNumber}` : 'No room'),
+      },
+      {
+        key: 'dates',
+        header: 'Dates',
+        render: (l) => `${formatDate(l.fromDate)} → ${formatDate(l.toDate)}`,
+      },
+      { key: 'reason', header: 'Reason', render: (l) => <span className="line-clamp-1 max-w-xs">{l.reason || '—'}</span> },
+      { key: 'status', header: 'Status', render: (l) => <StatusBadge status={l.status} /> },
+    ];
+  }
+
+  if (type === 'outings') {
+    return [
+      {
+        key: 'studentName',
+        header: 'Student',
+        render: (o) => (
+          <div>
+            <p className="font-medium text-gray-900">{o.studentName}</p>
+            <p className="text-xs text-gray-500">{o.registerNo}</p>
+          </div>
+        ),
+      },
+      {
+        key: 'hostelName',
+        header: 'Hostel / Room',
+        render: (o) => (o.hostelName ? `${o.hostelName} · Room ${o.roomNumber}` : 'No room'),
+      },
+      { key: 'destination', header: 'Destination', render: (o) => o.destination || '—' },
+      { key: 'reason', header: 'Reason', render: (o) => <span className="line-clamp-1 max-w-xs">{o.reason || '—'}</span> },
+      { key: 'status', header: 'Status', render: (o) => <StatusBadge status={o.status} /> },
+    ];
+  }
+
+  if (type === 'applications') {
+    return [
+      {
+        key: 'studentName',
+        header: 'Student',
+        render: (a) => (
+          <div>
+            <p className="font-medium text-gray-900">{a.studentName}</p>
+            <p className="text-xs text-gray-500">{a.registerNo}</p>
+          </div>
+        ),
+      },
+      {
+        key: 'preferredRoomType',
+        header: 'Preferred Room',
+        render: (a) => labelize(a.preferredRoomType || 'any'),
+      },
+      { key: 'hostelName', header: 'Hostel', render: (a) => a.hostelName || '—' },
+      { key: 'createdAt', header: 'Applied', render: (a) => formatDateTime(a.createdAt) },
+      { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
+    ];
+  }
+
+  // students
+  return [
+    {
+      key: 'name',
+      header: 'Student',
+      render: (s) => (
+        <div>
+          <p className="font-medium text-gray-900">{s.name}</p>
+          <p className="text-xs text-gray-500">{s.registerNo}</p>
+        </div>
+      ),
+    },
+    {
+      key: 'department',
+      header: 'Department / Year',
+      render: (s) => `${s.department || '—'}${s.year ? ` · Year ${s.year}` : ''}`,
+    },
+    {
+      key: 'room',
+      header: 'Hostel / Room',
+      render: (s) => (s.hostelName ? `${s.hostelName} · Room ${s.roomNumber}` : <span className="text-gray-400">Unallocated</span>),
+    },
+    { key: 'isActive', header: 'Status', render: (s) => <StatusBadge status={s.isActive ? 'active' : 'inactive'} /> },
+  ];
+}
+
+export default function DashboardDetailPage() {
+  const [searchParams] = useSearchParams();
+  const type = searchParams.get('type') || 'occupied';
+  const gender = searchParams.get('gender') || '';
+  const [search, setSearch] = useState('');
+
+  const meta = DETAIL_META[type] || DETAIL_META.occupied;
+  const Icon = meta.icon;
+  const genderTitle = GENDER_LABEL[gender] ? `${GENDER_LABEL[gender]} · ` : '';
+
+  const { data: rows = [], isLoading } = useQuery({
+    queryKey: ['dashboard-detail', type, gender],
+    queryFn: () => fetchDetailRows(type, gender),
+  });
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((item) => JSON.stringify(item).toLowerCase().includes(q));
+  }, [rows, search]);
+
+  const columns = useMemo(() => getColumns(type), [type]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Link to="/admin/dashboard">
+          <Button variant="secondary" size="sm" icon={ArrowLeft}>
+            Back
+          </Button>
+        </Link>
+      </div>
+
+      <PageHeader
+        title={`${genderTitle}${meta.title}`}
+        description={`Showing ${filtered.length} ${filtered.length === 1 ? 'record' : 'records'}`}
+        actions={
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search details..."
+              className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+            />
+          </div>
+        }
+      />
+
+      <Card padded={false}>
+        <Table
+          columns={columns}
+          rows={filtered}
+          loading={isLoading}
+          emptyIcon={Icon}
+          emptyTitle={meta.empty}
+        />
+      </Card>
+    </div>
+  );
+}

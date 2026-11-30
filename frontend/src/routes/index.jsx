@@ -9,9 +9,11 @@ import NotFoundPage from '../pages/NotFoundPage';
 
 import SuperAdminDashboardPage from '../pages/super-admin/SuperAdminDashboardPage';
 import OrganisationsPage from '../pages/super-admin/OrganisationsPage';
+import OrgAdminsPage from '../pages/super-admin/OrgAdminsPage';
 import AuditLogsPage from '../pages/super-admin/AuditLogsPage';
 
 import AdminDashboardPage from '../pages/admin/DashboardPage';
+import DashboardDetailPage from '../pages/admin/DashboardDetailPage';
 import HostelsPage from '../pages/admin/HostelsPage';
 import RoomsPage from '../pages/admin/RoomsPage';
 import StudentsPage from '../pages/admin/StudentsPage';
@@ -62,6 +64,7 @@ export default function AppRoutes() {
           <Route element={<RoleRoute roles={['super_admin']} />}>
             <Route path="/super/dashboard" element={<SuperAdminDashboardPage />} />
             <Route path="/super/organisations" element={<OrganisationsPage />} />
+            <Route path="/super/org-admins" element={<OrgAdminsPage />} />
             <Route path="/super/students" element={<StudentsPage />} />
             <Route path="/super/audit-logs" element={<AuditLogsPage />} />
           </Route>
@@ -74,6 +77,7 @@ export default function AppRoutes() {
             element={<RoleRoute roles={['org_admin', 'boys_hostel_manager', 'girls_hostel_manager']} />}
           >
             <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+            <Route path="/admin/dashboard/details" element={<DashboardDetailPage />} />
             <Route path="/admin/hostels" element={<HostelsPage />} />
             <Route path="/admin/rooms" element={<RoomsPage />} />
             <Route path="/admin/students" element={<StudentsPage />} />

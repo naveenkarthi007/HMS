@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 const TONES = {
   indigo: 'bg-primary-50 text-primary-600',
   blue: 'bg-blue-50 text-blue-600',
@@ -8,9 +10,16 @@ const TONES = {
   gray: 'bg-gray-100 text-gray-600',
 };
 
-export default function StatCard({ label, value, icon: Icon, tone = 'indigo', hint, loading = false }) {
-  return (
-    <div className="card flex items-center gap-3.5 p-4 sm:gap-4 sm:p-5">
+export default function StatCard({ label, value, icon: Icon, tone = 'indigo', hint, loading = false, to, onClick }) {
+  const interactive = Boolean(to || onClick);
+  const className = `card flex items-center gap-3.5 p-4 sm:gap-4 sm:p-5 ${
+    interactive
+      ? 'cursor-pointer transition hover:shadow-md hover:ring-1 hover:ring-primary-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500'
+      : ''
+  }`;
+
+  const content = (
+    <>
       {Icon && (
         <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}>
           <Icon className="h-5 w-5" aria-hidden="true" />
@@ -30,6 +39,24 @@ export default function StatCard({ label, value, icon: Icon, tone = 'indigo', hi
           </>
         )}
       </div>
-    </div>
+    </>
   );
+
+  if (to) {
+    return (
+      <Link to={to} className={className}>
+        {content}
+      </Link>
+    );
+  }
+
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={`${className} w-full text-left`}>
+        {content}
+      </button>
+    );
+  }
+
+  return <div className={className}>{content}</div>;
 }

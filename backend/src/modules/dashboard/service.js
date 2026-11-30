@@ -302,6 +302,15 @@ async function platform() {
       LIMIT 15`,
   );
 
+  const [orgAdmins] = await pool.query(
+    `SELECT u.id, u.name, u.email, u.phone, u.is_active AS isActive, u.last_login_at AS lastLoginAt,
+            o.id AS organisationId, o.name AS organisationName, o.code AS organisationCode
+       FROM users u
+       LEFT JOIN organisations o ON o.id = u.organisation_id
+      WHERE u.role = 'org_admin'
+      ORDER BY o.name, u.name`,
+  );
+
   return {
     organisations: organisations.map((o) => ({
       ...o,
@@ -310,6 +319,7 @@ async function platform() {
       occupancyRate: o.beds ? Math.round((o.occupied / o.beds) * 100) : 0,
     })),
     usersByRole,
+    orgAdmins: orgAdmins.map((a) => ({ ...a, isActive: Boolean(a.isActive) })),
     recentActivity,
   };
 }

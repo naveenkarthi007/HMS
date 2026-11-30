@@ -17,7 +17,6 @@ import { useDashboardSummary, usePlatformOverview } from '../../hooks/useDashboa
 import { usePlatformView } from '../../context/PlatformViewContext';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
 import StatCard from '../../components/ui/StatCard';
-import Table from '../../components/ui/Table';
 import Button from '../../components/ui/Button';
 import Badge, { StatusBadge } from '../../components/ui/Badge';
 import OccupancyBar from '../../components/ui/OccupancyBar';
@@ -184,127 +183,211 @@ function GenderOverviewCard({ gender }) {
   );
 }
 
-function OrganisationsTable({ organisations, loading }) {
-  const { enter } = usePlatformView();
-  const columns = [
-    {
-      key: 'name',
-      header: 'Organisation',
-      render: (o) => (
-        <div>
-          <p className="font-medium text-gray-900">{o.name}</p>
-          <p className="text-xs text-gray-500">
-            {o.code} · {o.admins} admin{o.admins === 1 ? '' : 's'}, {o.wardens} warden{o.wardens === 1 ? '' : 's'}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'hostels',
-      header: 'Hostels',
-      render: (o) => (
-        <div className="text-sm">
-          <p className="font-medium text-gray-900">{o.hostels}</p>
-          <p className="text-xs text-gray-500">
-            <span className="text-blue-600">{o.maleHostels} Boys</span> ·{' '}
-            <span className="text-pink-600">{o.femaleHostels} Girls</span>
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'students',
-      header: 'Students',
-      render: (o) => (
-        <div className="text-sm">
-          <p className="font-medium text-gray-900">{o.students}</p>
-          <p className="text-xs text-gray-500">
-            <span className="text-blue-600">{o.maleStudents} Boys</span> ·{' '}
-            <span className="text-pink-600">{o.femaleStudents} Girls</span>
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: 'occupancy',
-      header: 'Occupancy',
-      render: (o) => (
-        <div>
-          <OccupancyBar occupied={o.occupied} capacity={o.beds} />
-          <p className="mt-0.5 text-xs text-gray-500">
-            {o.occupancyRate}% · {o.available} free · {o.rooms} rooms
-          </p>
-        </div>
-      ),
-    },
-    { key: 'openComplaints', header: 'Complaints', render: (o) => <Pending value={o.openComplaints} tone="red" /> },
-    { key: 'pendingLeaves', header: 'Leaves', render: (o) => <Pending value={o.pendingLeaves} tone="yellow" /> },
-    { key: 'studentsOut', header: 'Out now', render: (o) => <Pending value={o.studentsOut} tone="blue" /> },
-    { key: 'isActive', header: 'Status', render: (o) => <StatusBadge status={o.isActive ? 'active' : 'inactive'} /> },
-    {
-      key: 'actions',
-      header: <span className="sr-only">Actions</span>,
-      className: 'text-right',
-      render: (o) => (
-        <Button variant="secondary" size="sm" icon={Eye} onClick={() => enter(o)}>
-          Manage
-        </Button>
-      ),
-    },
-  ];
+function OrganisationCardSkeleton() {
   return (
-    <Card padded={false}>
-      <div className="px-6 pt-5">
-        <CardHeader
-          title="Organisations"
-          description="Live metrics per organisation. Click Manage to work inside an organisation."
-          action={
-            <Link to="/super/organisations" className="text-xs font-medium text-primary-600 hover:text-primary-700">
-              All organisations →
-            </Link>
-          }
-        />
+    <Card className="flex flex-col justify-between">
+      <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="skeleton h-10 w-10 rounded-xl" />
+          <div>
+            <div className="skeleton h-4 w-32" />
+            <div className="skeleton mt-1.5 h-3.5 w-20" />
+          </div>
+        </div>
+        <div className="skeleton h-8 w-20 rounded-lg" />
       </div>
-      <Table
-        columns={columns}
-        rows={organisations}
-        loading={loading}
-        skeletonRows={2}
-        emptyTitle="No organisations yet"
-      />
+      <div className="mt-4 space-y-2">
+        <div className="skeleton h-3 w-full" />
+        <div className="skeleton h-2 w-full rounded-full" />
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <div className="skeleton h-16 rounded-xl" />
+        <div className="skeleton h-16 rounded-xl" />
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <div className="skeleton h-12 rounded-xl" />
+        <div className="skeleton h-12 rounded-xl" />
+        <div className="skeleton h-12 rounded-xl" />
+      </div>
     </Card>
   );
 }
 
-function UsersByRole({ rows }) {
+function OrganisationsSection({ organisations = [], loading }) {
+  const { enter } = usePlatformView();
+
   return (
-    <Card>
-      <CardHeader title="Platform users" description="Active and total accounts by role" />
-      <ul className="space-y-3">
-        {rows.map((r) => {
-          const Icon = ROLE_ICONS[r.role] || Users;
-          return (
-            <li key={r.role} className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
-                <Icon className="h-4 w-4" />
-              </span>
-              <span className="flex-1 text-sm text-gray-700">{ROLE_LABELS[r.role] || labelize(r.role)}</span>
-              <span className="text-sm font-semibold tabular-nums text-gray-900">{r.total}</span>
-              {r.active !== r.total && <Badge tone="gray">{r.total - r.active} inactive</Badge>}
-            </li>
-          );
-        })}
-      </ul>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Organisations</h2>
+          <p className="text-sm text-gray-500">Live metrics per organisation. Click Manage to work inside an organisation.</p>
+        </div>
+        <Link
+          to="/super/organisations"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary-600 hover:text-primary-700"
+        >
+          All organisations
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <OrganisationCardSkeleton />
+          <OrganisationCardSkeleton />
+          <OrganisationCardSkeleton />
+        </div>
+      ) : organisations.length === 0 ? (
+        <Card>
+          <EmptyState icon={Building2} title="No organisations yet" />
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {organisations.map((o) => (
+            <Card key={o.id} className="flex flex-col justify-between">
+              <div>
+                <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-semibold text-gray-900">{o.name}</h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <Badge tone="gray">{o.code}</Badge>
+                        <StatusBadge status={o.isActive ? 'active' : 'inactive'} />
+                      </div>
+                    </div>
+                  </div>
+                  <Button variant="secondary" size="sm" icon={Eye} onClick={() => enter(o)}>
+                    Manage
+                  </Button>
+                </div>
+
+                <div className="mt-4">
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="font-medium text-gray-500">Occupancy</span>
+                    <span className="tabular-nums text-gray-500">
+                      <strong className="text-gray-900">{o.occupancyRate}%</strong> · {o.available} free · {o.rooms} rooms
+                    </span>
+                  </div>
+                  <OccupancyBar occupied={o.occupied} capacity={o.beds} />
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl bg-gray-50 p-3">
+                    <p className="text-xs text-gray-500">Hostels</p>
+                    <p className="mt-0.5 text-lg font-semibold tabular-nums text-gray-900">{o.hostels}</p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      <span className="text-blue-600">{o.maleHostels} Boys</span> ·{' '}
+                      <span className="text-pink-600">{o.femaleHostels} Girls</span>
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 p-3">
+                    <p className="text-xs text-gray-500">Students</p>
+                    <p className="mt-0.5 text-lg font-semibold tabular-nums text-gray-900">{o.students}</p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      <span className="text-blue-600">{o.maleStudents} Boys</span> ·{' '}
+                      <span className="text-pink-600">{o.femaleStudents} Girls</span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-gray-50 px-2.5 py-2 text-center">
+                    <p className="text-[11px] text-gray-500">Complaints</p>
+                    <div className="mt-1 flex justify-center">
+                      <Pending value={o.openComplaints} tone="red" />
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 px-2.5 py-2 text-center">
+                    <p className="text-[11px] text-gray-500">Leaves</p>
+                    <div className="mt-1 flex justify-center">
+                      <Pending value={o.pendingLeaves} tone="yellow" />
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 px-2.5 py-2 text-center">
+                    <p className="text-[11px] text-gray-500">Out now</p>
+                    <div className="mt-1 flex justify-center">
+                      <Pending value={o.studentsOut} tone="blue" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3.5 flex items-center justify-between border-t border-gray-100 pt-3 text-xs text-gray-500">
+                <span>
+                  {o.admins} admin{o.admins === 1 ? '' : 's'} · {o.wardens} warden{o.wardens === 1 ? '' : 's'}
+                </span>
+                <span className="tabular-nums">
+                  {o.occupied}/{o.beds} beds
+                </span>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UsersByRole({ rows, loading }) {
+  const totalUsers = rows.reduce((sum, r) => sum + Number(r.total || 0), 0);
+  const activeUsers = rows.reduce((sum, r) => sum + Number(r.active || 0), 0);
+
+  return (
+    <Card className="flex h-full flex-col justify-between">
+      <div>
+        <CardHeader
+          title="Platform users"
+          description="Active and total accounts by role"
+          action={!loading && totalUsers > 0 ? <Badge tone="indigo">{activeUsers}/{totalUsers} active</Badge> : null}
+        />
+        {loading ? (
+          <ul className="space-y-3">
+            {[0, 1, 2, 3].map((i) => (
+              <li key={i} className="flex items-center gap-3">
+                <div className="skeleton h-9 w-9 rounded-lg" />
+                <div className="skeleton h-4 flex-1" />
+                <div className="skeleton h-4 w-8" />
+              </li>
+            ))}
+          </ul>
+        ) : rows.length === 0 ? (
+          <EmptyState icon={Users} title="No users yet" />
+        ) : (
+          <ul className="space-y-2.5">
+            {rows.map((r) => {
+              const Icon = ROLE_ICONS[r.role] || Users;
+              return (
+                <li key={r.role} className="flex items-center gap-3 rounded-xl bg-gray-50 px-3 py-2">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-gray-600 shadow-sm">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-700">
+                    {ROLE_LABELS[r.role] || labelize(r.role)}
+                  </span>
+                  <span className="text-sm font-semibold tabular-nums text-gray-900">{r.total}</span>
+                  {r.active !== r.total && <Badge tone="gray">{r.total - r.active} inactive</Badge>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </Card>
   );
 }
 
-function RecentActivity({ rows }) {
+function RecentActivity({ rows, loading }) {
+  const recentRows = rows.slice(0, 5);
+
   return (
-    <Card>
+    <Card className="flex h-full flex-col">
       <CardHeader
-        title="Recent audit activity"
-        description="Latest edits and actions across the platform"
+        title="Recent audit logs"
+        description="Latest 5 edits and actions across the platform"
         action={
           <Link
             to="/super/audit-logs"
@@ -315,12 +398,27 @@ function RecentActivity({ rows }) {
           </Link>
         }
       />
-      {rows.length === 0 ? (
+      {loading ? (
+        <ul className="space-y-2.5">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <li key={i} className="flex items-center justify-between gap-4 rounded-xl bg-gray-50 px-3.5 py-2.5">
+              <div className="space-y-1.5">
+                <div className="skeleton h-4 w-48" />
+                <div className="skeleton h-3 w-32" />
+              </div>
+              <div className="skeleton h-3 w-24" />
+            </li>
+          ))}
+        </ul>
+      ) : recentRows.length === 0 ? (
         <EmptyState icon={Activity} title="No activity yet" />
       ) : (
-        <ul className="divide-y divide-gray-100">
-          {rows.slice(0, 8).map((a) => (
-            <li key={a.id} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+        <ul className="space-y-2">
+          {recentRows.map((a) => (
+            <li
+              key={a.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 px-3.5 py-2.5 text-sm"
+            >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-gray-900">{a.userName || 'System'}</span>
@@ -330,11 +428,11 @@ function RecentActivity({ rows }) {
                     {a.entityId ? ` #${a.entityId}` : ''}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-gray-400">
+                <p className="mt-0.5 text-xs text-gray-500">
                   {a.organisationCode || 'Platform'} · {ROLE_LABELS[a.userRole] || '—'}
                 </p>
               </div>
-              <span className="shrink-0 text-xs text-gray-400">{formatDateTime(a.createdAt)}</span>
+              <span className="shrink-0 text-xs tabular-nums text-gray-400">{formatDateTime(a.createdAt)}</span>
             </li>
           ))}
         </ul>
@@ -413,7 +511,7 @@ export default function SuperAdminDashboardPage() {
         />
       </div>
 
-      <OrganisationsTable organisations={orgs} loading={isLoading} />
+      <OrganisationsSection organisations={orgs} loading={isLoading} />
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -431,9 +529,9 @@ export default function SuperAdminDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <UsersByRole rows={data?.usersByRole ?? []} />
+        <UsersByRole rows={data?.usersByRole ?? []} loading={isLoading} />
         <div className="lg:col-span-2">
-          <RecentActivity rows={data?.recentActivity ?? []} />
+          <RecentActivity rows={data?.recentActivity ?? []} loading={isLoading} />
         </div>
       </div>
     </div>

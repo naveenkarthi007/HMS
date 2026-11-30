@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Building2, Eye, Pencil, Plus, Trash2, UserCog } from 'lucide-react';
+import { Building2, Eye, Mail, MapPin, Pencil, Phone, Plus, Trash2, UserCog } from 'lucide-react';
 import {
   useCreateOrgAdmin,
   useCreateOrganisation,
@@ -18,9 +18,10 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { usePlatformView } from '../../context/PlatformViewContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
+import Badge from '../../components/ui/Badge';
+import EmptyState from '../../components/ui/EmptyState';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
 import Input, { Checkbox } from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
@@ -248,98 +249,15 @@ export default function OrganisationsPage() {
   const [managingAdmins, setManagingAdmins] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
-  const columns = [
-    {
-      key: 'name',
-      header: 'Organisation',
-      render: (o) => (
-        <div>
-          <p className="font-medium text-gray-900">{o.name}</p>
-          <p className="text-xs text-gray-500">{o.code}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'contact',
-      header: 'Contact',
-      render: (o) => (
-        <div className="text-sm">
-          <p>{o.contactEmail || '—'}</p>
-          <p className="text-xs text-gray-500">{o.contactPhone}</p>
-        </div>
-      ),
-    },
-    { key: 'hostelCount', header: 'Hostels', className: 'tabular-nums' },
-    { key: 'studentCount', header: 'Students', className: 'tabular-nums' },
-    { key: 'adminCount', header: 'Admins', className: 'tabular-nums' },
-    {
-      key: 'isActive',
-      header: 'Status',
-      render: (o) => (
-        <Toggle
-          checked={o.isActive}
-          onChange={(next) => setActive(o, next)}
-          loading={statusMutation.isPending && statusMutation.variables?.id === o.id}
-          ariaLabel={`${o.isActive ? 'Deactivate' : 'Activate'} ${o.name}`}
-        />
-      ),
-    },
-    {
-      key: 'actions',
-      header: <span className="sr-only">Actions</span>,
-      className: 'text-right',
-      render: (o) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Open organisation (full access)"
-            aria-label={`Open ${o.name}`}
-            onClick={() => enter(o)}
-          >
-            <Eye className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Admins"
-            aria-label={`Admins of ${o.name}`}
-            onClick={() => setManagingAdmins(o)}
-          >
-            <UserCog className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Edit"
-            aria-label={`Edit ${o.name}`}
-            onClick={() => {
-              setEditing(o);
-              setFormOpen(true);
-            }}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            title="Delete"
-            aria-label={`Delete ${o.name}`}
-            onClick={() => setDeleting(o)}
-          >
-            <Trash2 className="h-4 w-4 text-red-500" />
-          </Button>
-        </div>
-      ),
-    },
-  ];
+  const rows = data?.data || [];
+  const loading = isLoading || isFetching;
 
   return (
-    <div>
+    <div className="space-y-4">
       {needOrganisation && (
         <div
           role="status"
-          className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
           Choose an organisation and click <span className="font-semibold">Open</span> to manage its hostels,
           students and staff.
@@ -363,6 +281,7 @@ export default function OrganisationsPage() {
           </>
         }
       />
+
       <Card padded={false}>
         <FilterBar
           filters={filters}
@@ -381,19 +300,153 @@ export default function OrganisationsPage() {
             ]}
           />
         </FilterBar>
-        <Table
-          columns={columns}
-          rows={data?.data}
-          loading={isLoading || isFetching}
-          emptyIcon={Building2}
-          emptyTitle="No organisations found"
-        />
-        <Pagination
-          meta={data?.meta}
-          onPageChange={(page) => setFilters({ page })}
-          onLimitChange={(limit) => setFilters({ limit })}
-        />
       </Card>
+
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((i) => (
+            <Card key={i} className="space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="skeleton h-10 w-10 rounded-xl" />
+                  <div>
+                    <div className="skeleton h-4 w-32" />
+                    <div className="skeleton mt-1.5 h-3.5 w-16" />
+                  </div>
+                </div>
+                <div className="skeleton h-6 w-10 rounded-full" />
+              </div>
+              <div className="space-y-2">
+                <div className="skeleton h-3.5 w-44" />
+                <div className="skeleton h-3.5 w-32" />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="skeleton h-14 rounded-xl" />
+                <div className="skeleton h-14 rounded-xl" />
+                <div className="skeleton h-14 rounded-xl" />
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
+        <Card>
+          <EmptyState icon={Building2} title="No organisations found" />
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {rows.map((o) => (
+            <Card key={o.id} className="flex flex-col justify-between">
+              <div>
+                <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+                      <Building2 className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-semibold text-gray-900">{o.name}</h3>
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <Badge tone="gray">{o.code}</Badge>
+                      </div>
+                    </div>
+                  </div>
+                  <Toggle
+                    checked={o.isActive}
+                    onChange={(next) => setActive(o, next)}
+                    loading={statusMutation.isPending && statusMutation.variables?.id === o.id}
+                    ariaLabel={`${o.isActive ? 'Deactivate' : 'Activate'} ${o.name}`}
+                  />
+                </div>
+
+                <div className="mt-3.5 space-y-1.5 text-xs text-gray-600">
+                  <div className="flex items-center gap-2">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <span className="truncate">{o.contactEmail || '—'}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Phone className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                    <span className="truncate">{o.contactPhone || '—'}</span>
+                  </div>
+                  {o.address && (
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                      <span className="truncate">{o.address}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  <div className="rounded-xl bg-gray-50 p-2.5 text-center">
+                    <p className="text-[11px] text-gray-500">Hostels</p>
+                    <p className="mt-0.5 text-base font-semibold tabular-nums text-gray-900">{o.hostelCount ?? 0}</p>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 p-2.5 text-center">
+                    <p className="text-[11px] text-gray-500">Students</p>
+                    <p className="mt-0.5 text-base font-semibold tabular-nums text-gray-900">{o.studentCount ?? 0}</p>
+                  </div>
+                  <div className="rounded-xl bg-gray-50 p-2.5 text-center">
+                    <p className="text-[11px] text-gray-500">Admins</p>
+                    <p className="mt-0.5 text-base font-semibold tabular-nums text-gray-900">{o.adminCount ?? 0}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={Eye}
+                  aria-label={`Open ${o.name}`}
+                  onClick={() => enter(o)}
+                >
+                  Open
+                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Admins"
+                    aria-label={`Admins of ${o.name}`}
+                    onClick={() => setManagingAdmins(o)}
+                  >
+                    <UserCog className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Edit"
+                    aria-label={`Edit ${o.name}`}
+                    onClick={() => {
+                      setEditing(o);
+                      setFormOpen(true);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Delete"
+                    aria-label={`Delete ${o.name}`}
+                    onClick={() => setDeleting(o)}
+                  >
+                    <Trash2 className="h-4 w-4 text-red-500" />
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {data?.meta && (
+        <Card padded={false}>
+          <Pagination
+            meta={data?.meta}
+            onPageChange={(page) => setFilters({ page })}
+            onLimitChange={(limit) => setFilters({ limit })}
+          />
+        </Card>
+      )}
 
       <OrganisationFormModal open={formOpen} onClose={() => setFormOpen(false)} organisation={editing} />
       <AdminsModal organisation={managingAdmins} onClose={() => setManagingAdmins(null)} />
