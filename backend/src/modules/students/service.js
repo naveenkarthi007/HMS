@@ -253,6 +253,11 @@ async function update(user, id, body) {
   if (managedGender && body.gender && body.gender !== managedGender) {
     throw AppError.forbidden(`You can only manage ${managedGender} students`);
   }
+  if (body.isActive === false && student.isActive && student.allocationId) {
+    throw AppError.conflict('Vacate the student from their room before deactivating the account', {
+      isActive: 'Student has an active room allocation',
+    });
+  }
   if (body.gender && body.gender !== student.gender && student.allocationId) {
     throw AppError.conflict('Vacate the current room before changing the gender of this student', {
       gender: 'Student has an active allocation',

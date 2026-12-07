@@ -58,6 +58,19 @@ const schema = z
     SESSION_MAX_DAYS: int(30, 1, 90),
     BCRYPT_ROUNDS: int(12, 10, 15),
 
+    // Time zone of the institutes (IANA name). "Today" for default dates is this zone's calendar date.
+    APP_TIMEZONE: z
+      .string()
+      .default('Asia/Kolkata')
+      .refine((tz) => {
+        try {
+          new Intl.DateTimeFormat('en-CA', { timeZone: tz });
+          return true;
+        } catch {
+          return false;
+        }
+      }, 'APP_TIMEZONE must be an IANA time zone such as Asia/Kolkata'),
+
     // Cookies are only sent over HTTPS when true. Defaults to true in production.
     COOKIE_SECURE: optionalBool(),
 

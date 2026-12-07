@@ -43,7 +43,16 @@ const schema = z.object({
   roomType: z.enum(['single', 'double', 'quad']),
   capacity: z.coerce.number().int().min(1, 'Capacity must be 1–6').max(6, 'Capacity must be 1–6'),
   status: z.enum(['active', 'maintenance']),
-});
+})
+  // Same rule as the server: single = 1 bed, double = 2, quad (shared) = 3 to 6.
+  .superRefine((v, ctx) => {
+    const ok = v.roomType === 'single' ? v.capacity === 1 : v.roomType === 'double' ? v.capacity === 2 : v.capacity >= 3;
+    if (!ok) {
+      const message =
+        v.roomType === 'quad' ? 'A quad room has 3 to 6 beds' : `A ${v.roomType} room has ${v.roomType === 'single' ? '1 bed' : '2 beds'}`;
+      ctx.addIssue({ code: 'custom', path: ['capacity'], message });
+    }
+  });
 
 function RoomFormModal({ open, onClose, room, defaultHostelId }) {
   const { options: hostelOptions } = useHostelOptions();

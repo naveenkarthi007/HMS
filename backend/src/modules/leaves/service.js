@@ -72,37 +72,44 @@ async function create(user, body) {
   if (body.fromDate < earliestToday()) {
     throw AppError.badRequest('Leave cannot start in the past', { fromDate: 'Choose today or a later date' });
   }
-  const [students] = await pool.query('SELECT id FROM students WHERE user_id = ? AND organisation_id = ?', [
-    user.id,
-    user.organisationId,
-  ]);
-  if (!students[0]) throw AppError.notFound('Student profile not found');
-  const studentId = students[0].id;
+  // The student row is locked so two requests sent at once cannot both pass the overlap check.
+  const id = await withTransaction(async (conn) => {
+    const [students] = await conn.query(
+      'SELECT id FROM students WHERE user_id = ? AND organisation_id = ? FOR UPDATE',
+      [user.id, user.organisationId],
+    );
+    if (!students[0]) throw AppError.notFound('Student profile not found');
+    const studentId = students[0].id;
 
-  const [overlaps] = await pool.query(
+    const [overlaps] = await conn.query(
     `SELECT id FROM leave_requests
       WHERE student_id = ? AND status IN ('pending', 'approved') AND from_date <= ? AND to_date >= ?
       LIMIT 1`,
     [studentId, body.toDate, body.fromDate],
   );
-  if (overlaps.length) {
-    throw AppError.conflict('You already have a leave request covering some of these dates', {
-      fromDate: 'Overlaps an existing leave',
-    });
-  }
+    if (overlaps.length) {
+      throw AppError.conflict('You already have a leave request covering some of these dates', {
+        fromDate: 'Overlaps an existing leave',
+      });
+    }
 
-  const [result] = await pool.query(
-    'INSERT INTO leave_requests (organisation_id, student_id, from_date, to_date, reason) VALUES (?, ?, ?, ?, ?)',
-    [user.organisationId, studentId, body.fromDate, body.toDate, body.reason],
-  );
-  await logAudit({
-    organisationId: user.organisationId,
-    userId: user.id,
-    action: 'create',
-    entity: 'leave_requests',
-    entityId: result.insertId,
+    const [result] = await conn.query(
+      'INSERT INTO leave_requests (organisation_id, student_id, from_date, to_date, reason) VALUES (?, ?, ?, ?, ?)',
+      [user.organisationId, studentId, body.fromDate, body.toDate, body.reason],
+    );
+    await logAudit(
+      {
+        organisationId: user.organisationId,
+        userId: user.id,
+        action: 'create',
+        entity: 'leave_requests',
+        entityId: result.insertId,
+      },
+      conn,
+    );
+    return result.insertId;
   });
-  return getById(user, result.insertId);
+  return getById(user, id);
 }
 
 async function review(user, id, { status, note }) {

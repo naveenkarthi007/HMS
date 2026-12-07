@@ -80,9 +80,9 @@ async function removeLogo(user, id) {
 async function getLogo(user, id) {
   const allowed = user.role === 'super_admin' || Number(user.organisationId) === Number(id);
   if (!allowed) throw AppError.notFound('Logo not found');
-  const [rows] = await pool.query('SELECT logo, logo_mime FROM organisations WHERE id = ?', [id]);
+  const [rows] = await pool.query('SELECT logo, logo_mime, logo_updated_at FROM organisations WHERE id = ?', [id]);
   if (!rows[0]?.logo) throw AppError.notFound('Logo not found');
-  return { data: rows[0].logo, mime: rows[0].logo_mime };
+  return { data: rows[0].logo, mime: rows[0].logo_mime, version: logoVersion(rows[0].logo_updated_at) };
 }
 
 module.exports = { MAX_LOGO_BYTES, setLogo, removeLogo, getLogo, logoVersion, detectMime };

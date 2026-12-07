@@ -191,7 +191,7 @@ function ChartCard({ title, description, legend, empty, loading, children }) {
 }
 
 /** Everything for one gender: boys and girls are never mixed in the same card or graph. */
-function GenderSection({ gender, hideApplications, showBirthdays }) {
+function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath }) {
   const section = SECTIONS[gender];
   const { data, isLoading } = useDashboardSummary({ gender });
   const stats = data?.stats;
@@ -212,7 +212,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       value: stats?.hostels,
       icon: Building,
       tone: section.tone,
-      to: `/admin/dashboard/details?type=hostels&gender=${gender}`,
+      to: `${dashboardPath}/details?type=hostels&gender=${gender}`,
     },
     {
       label: 'Rooms',
@@ -220,14 +220,14 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       icon: DoorOpen,
       tone: 'gray',
       hint: `${stats?.maintenanceRooms ?? 0} under maintenance`,
-      to: `/admin/dashboard/details?type=rooms&gender=${gender}`,
+      to: `${dashboardPath}/details?type=rooms&gender=${gender}`,
     },
     {
       label: 'Beds',
       value: stats?.beds,
       icon: BedDouble,
       tone: section.tone,
-      to: `/admin/dashboard/details?type=beds&gender=${gender}`,
+      to: `${dashboardPath}/details?type=beds&gender=${gender}`,
     },
     {
       label: 'Occupied',
@@ -235,28 +235,28 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       icon: UserCheck,
       tone: 'green',
       hint: `${stats?.occupancyRate ?? 0}% occupancy`,
-      to: `/admin/dashboard/details?type=occupied&gender=${gender}`,
+      to: `${dashboardPath}/details?type=occupied&gender=${gender}`,
     },
     {
       label: 'Vacant beds',
       value: stats?.available,
       icon: BedSingle,
       tone: 'yellow',
-      to: `/admin/dashboard/details?type=vacant&gender=${gender}`,
+      to: `${dashboardPath}/details?type=vacant&gender=${gender}`,
     },
     {
       label: 'Open complaints',
       value: stats?.openComplaints,
       icon: MessageSquareWarning,
       tone: 'red',
-      to: `/admin/dashboard/details?type=complaints&gender=${gender}`,
+      to: `${dashboardPath}/details?type=complaints&gender=${gender}`,
     },
     {
       label: 'Pending leaves',
       value: stats?.pendingLeaves,
       icon: CalendarDays,
       tone: 'indigo',
-      to: `/admin/dashboard/details?type=leaves&gender=${gender}`,
+      to: `${dashboardPath}/details?type=leaves&gender=${gender}`,
     },
     {
       label: 'Students out',
@@ -264,7 +264,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       icon: Footprints,
       tone: 'gray',
       hint: `${stats?.pendingOutings ?? 0} outing requests pending`,
-      to: `/admin/dashboard/details?type=outings&gender=${gender}`,
+      to: `${dashboardPath}/details?type=outings&gender=${gender}`,
     },
     !hideApplications && {
       label: 'Booking requests',
@@ -272,7 +272,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       icon: ClipboardCheck,
       tone: 'indigo',
       hint: 'first-year applications pending',
-      to: `/admin/dashboard/details?type=applications&gender=${gender}`,
+      to: `${dashboardPath}/details?type=applications&gender=${gender}`,
     },
     {
       label: 'Students',
@@ -280,7 +280,7 @@ function GenderSection({ gender, hideApplications, showBirthdays }) {
       icon: Users,
       tone: 'gray',
       hint: `${stats?.allocatedStudents ?? 0} with a room`,
-      to: `/admin/dashboard/details?type=students&gender=${gender}`,
+      to: `${dashboardPath}/details?type=students&gender=${gender}`,
     },
   ].filter(Boolean);
 
@@ -398,6 +398,7 @@ export default function DashboardPage({
   description = 'Occupancy, beds, complaints and requests — boys and girls shown separately.',
   showOrganisations = false,
   hideApplications = false,
+  dashboardPath = '/admin/dashboard',
   children,
 }) {
   const { filters, setFilters } = useUrlFilters(DEFAULTS);
@@ -424,6 +425,7 @@ export default function DashboardPage({
             key={gender}
             gender={gender}
             hideApplications={hideApplications}
+            dashboardPath={dashboardPath}
             showBirthdays={true}
           />
         ))}

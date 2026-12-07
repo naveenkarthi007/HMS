@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -304,6 +305,8 @@ function getColumns(type) {
 
 export default function DashboardDetailPage() {
   const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+  const dashboardPath = user?.role === 'warden' ? '/warden/dashboard' : '/admin/dashboard';
   const type = searchParams.get('type') || 'occupied';
   const gender = searchParams.get('gender') || '';
   const [search, setSearch] = useState('');
@@ -341,7 +344,7 @@ export default function DashboardDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link to="/admin/dashboard">
+        <Link to={dashboardPath}>
           <Button variant="secondary" size="sm" icon={ArrowLeft}>
             Back
           </Button>

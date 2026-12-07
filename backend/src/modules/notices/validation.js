@@ -12,8 +12,8 @@ const noticeFields = {
   category: z.enum(CATEGORIES),
   targetType: z.enum(TARGET_TYPES),
   hostelId: nullable(id),
-  // Floors 0 (ground) … 5 for floor-wise, years 1 … 5 for year-wise.
-  targetValues: z.array(z.coerce.number().int().min(0).max(5)).max(6).default([]),
+  // Floors -2 … 100 (same range as rooms) for floor-wise, years 1 … 5 for year-wise.
+  targetValues: z.array(z.coerce.number().int().min(-2).max(100)).max(50).default([]),
   audienceGender: z.enum(['all', 'male', 'female']),
   isPinned: booleanish,
   startsAt: nullable(isoDateTime),
@@ -27,7 +27,7 @@ function checkTarget(v, ctx) {
   if (v.targetType === 'floor' && !v.targetValues.length) issue('targetValues', 'Select at least one floor');
   if (v.targetType === 'year') {
     if (!v.targetValues.length) issue('targetValues', 'Select at least one year');
-    if (v.targetValues.some((n) => n < 1)) issue('targetValues', 'Years are 1 to 5');
+    if (v.targetValues.some((n) => n < 1 || n > 5)) issue('targetValues', 'Years are 1 to 5');
   }
   if (v.startsAt && v.expiresAt && v.expiresAt <= v.startsAt) issue('expiresAt', 'Expiry must be after the start date');
 }

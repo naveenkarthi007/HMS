@@ -130,8 +130,11 @@ function normaliseAssignmentItems(input) {
     let roomEnd = scopeType === 'room_range' ? String(item.roomEnd).trim() : null;
     const roomNumber = scopeType === 'room' ? String(item.roomNumber).trim() : null;
 
-    if (scopeType === 'room_range' && /^\d+$/.test(roomStart) && /^\d+$/.test(roomEnd)) {
-      if (Number(roomStart) > Number(roomEnd)) [roomStart, roomEnd] = [roomEnd, roomStart];
+    if (scopeType === 'room_range') {
+      // Store every range low-to-high (numbers by value, other room numbers alphabetically).
+      const numeric = /^\d+$/.test(roomStart) && /^\d+$/.test(roomEnd);
+      const reversed = numeric ? Number(roomStart) > Number(roomEnd) : roomStart.toUpperCase() > roomEnd.toUpperCase();
+      if (reversed) [roomStart, roomEnd] = [roomEnd, roomStart];
     }
 
     const key = `${item.hostelId}|${scopeType}|${floor ?? ''}|${roomStart ?? ''}|${roomEnd ?? ''}|${roomNumber ?? ''}`;
@@ -143,20 +146,76 @@ function normaliseAssignmentItems(input) {
   return items;
 }
 
-async function replaceAssignments(conn, user, wardenId, input) {
+const isNumeric = (v) => /^\d+$/.test(v);
+
+/** Same rule as wardenRoomMatchSql: numeric ranges compare as numbers, others alphabetically. */
+function roomInRange(roomNumber, start, end) {
+  if (isNumeric(start) && isNumeric(end)) {
+    return isNumeric(roomNumber) && Number(roomNumber) >= Number(start) && Number(roomNumber) <= Number(end);
+  }
+  const value = roomNumber.toUpperCase();
+  return value >= start.toUpperCase() && value <= end.toUpperCase();
+}
+
+/**
+ * Every floor, room and room range must match at least one real room of its hostel, so a typo
+ * (room 500 in a hostel whose rooms stop at 324) is refused instead of silently giving no access.
+ */
+async function assertAssignmentsExist(conn, items, hostelNames) {
+  const scoped = items.filter((i) => i.scopeType !== 'hostel');
+  if (!scoped.length) return;
+  const [rooms] = await conn.query('SELECT hostel_id, room_number, floor FROM rooms WHERE hostel_id IN (?)', [
+    [...new Set(scoped.map((i) => i.hostelId))],
+  ]);
+  const byHostel = new Map();
+  for (const r of rooms) {
+    if (!byHostel.has(r.hostel_id)) byHostel.set(r.hostel_id, []);
+    byHostel.get(r.hostel_id).push(r);
+  }
+  const problems = [];
+  for (const item of scoped) {
+    const list = byHostel.get(item.hostelId) || [];
+    const where = hostelNames.get(item.hostelId);
+    if (item.scopeType === 'floor' && !list.some((r) => Number(r.floor) === item.floor)) {
+      problems.push(`${where} has no rooms on floor ${item.floor}`);
+    }
+    if (item.scopeType === 'room' && !list.some((r) => r.room_number.toUpperCase() === item.roomNumber.toUpperCase())) {
+      problems.push(`Room ${item.roomNumber} does not exist in ${where}`);
+    }
+    if (item.scopeType === 'room_range' && !list.some((r) => roomInRange(r.room_number, item.roomStart, item.roomEnd))) {
+      problems.push(`${where} has no rooms from ${item.roomStart} to ${item.roomEnd}`);
+    }
+  }
+  if (problems.length) {
+    throw AppError.badRequest(`${problems.slice(0, 5).join('. ')}${problems.length > 5 ? ` (and ${problems.length - 5} more)` : ''}.`, {
+      assignments: problems.join('; '),
+    });
+  }
+}
+
+/** Replaces a warden's hostels/floors/rooms. Only hostels of the warden's own gender may be assigned. */
+async function replaceAssignments(conn, user, wardenId, input, wardenGender) {
   const items = normaliseAssignmentItems(input);
   const uniqueHostelIds = [...new Set(items.map((i) => i.hostelId))];
   const hostelOrgMap = new Map();
   if (uniqueHostelIds.length) {
     const scope = hostelScope(user, 'h');
-    const [owned] = await conn.query(`SELECT h.id, h.organisation_id FROM hostels h WHERE ${scope.sql} AND h.id IN (?)`, [
+    const [owned] = await conn.query(`SELECT h.id, h.organisation_id, h.gender, h.name FROM hostels h WHERE ${scope.sql} AND h.id IN (?)`, [
       ...scope.params,
       uniqueHostelIds,
     ]);
     if (owned.length !== uniqueHostelIds.length) {
       throw AppError.badRequest('One or more hostels do not exist', { hostelIds: 'Unknown hostel selected' });
     }
+    const otherGender = owned.filter((h) => h.gender !== wardenGender);
+    if (otherGender.length) {
+      throw AppError.badRequest(
+        `A ${wardenGender} warden can only be assigned to ${wardenGender} hostels (${otherGender.map((h) => h.name).join(', ')})`,
+        { hostelIds: 'Hostel gender does not match the warden' },
+      );
+    }
     for (const h of owned) hostelOrgMap.set(h.id, h.organisation_id);
+    await assertAssignmentsExist(conn, items, new Map(owned.map((h) => [h.id, h.name])));
   }
   await conn.query('DELETE FROM warden_assignments WHERE user_id = ?', [wardenId]);
   await conn.query('DELETE FROM hostel_wardens WHERE user_id = ?', [wardenId]);
@@ -202,7 +261,7 @@ async function create(user, body) {
           throw AppError.conflict('A user with this email already exists', { email: 'Email already in use' });
         throw err;
       });
-    await replaceAssignments(conn, user, result.insertId, body);
+    await replaceAssignments(conn, user, result.insertId, body, body.gender);
     await logAudit(
       {
         organisationId: user.organisationId,
@@ -219,10 +278,15 @@ async function create(user, body) {
 }
 
 async function update(user, id, body) {
-  await getById(user, id);
+  const warden = await getById(user, id);
   const managedGender = getManagedGender(user);
   if (managedGender && body.gender && body.gender !== managedGender) {
     throw AppError.forbidden(`You can only manage ${managedGender} wardens`);
+  }
+  if (body.gender && body.gender !== warden.gender && warden.assignments?.length) {
+    throw AppError.conflict('Remove the hostel assignments before changing the gender of this warden', {
+      gender: 'Warden is assigned to hostels of the current gender',
+    });
   }
   const sets = [];
   const params = [];
@@ -262,9 +326,9 @@ async function update(user, id, body) {
 }
 
 async function assignHostels(user, id, input) {
-  await getById(user, id);
+  const warden = await getById(user, id);
   await withTransaction(async (conn) => {
-    await replaceAssignments(conn, user, id, input);
+    await replaceAssignments(conn, user, id, input, warden.gender);
     await logAudit(
       {
         organisationId: user.organisationId,
@@ -302,7 +366,7 @@ async function importCsv(user, { csv, defaultPassword }) {
   checkDuplicates(rows, errors, 'email', (r) => r.email);
 
   const scope = hostelScope(user, 'h');
-  const [hostels] = await pool.query(`SELECT h.id, h.code, h.organisation_id FROM hostels h WHERE ${scope.sql}`, scope.params);
+  const [hostels] = await pool.query(`SELECT h.id, h.code, h.gender, h.organisation_id FROM hostels h WHERE ${scope.sql}`, scope.params);
   const hostelByCode = new Map(hostels.map((h) => [h.code.toUpperCase(), h]));
   const managedGender = getManagedGender(user);
   if (managedGender) {
@@ -318,6 +382,10 @@ async function importCsv(user, { csv, defaultPassword }) {
       if (taken.has(r.email)) addRowError(errors, r.line, 'email', 'Email already in use');
       const unknown = r.hostel_codes.filter((c) => !hostelByCode.has(c));
       if (unknown.length) addRowError(errors, r.line, 'hostel_codes', `Unknown hostel code(s): ${unknown.join(', ')}`);
+      const mismatched = r.hostel_codes.filter((c) => hostelByCode.get(c) && hostelByCode.get(c).gender !== r.gender);
+      if (mismatched.length) {
+        addRowError(errors, r.line, 'hostel_codes', `Not ${r.gender} hostel(s): ${mismatched.join(', ')}`);
+      }
     }
   }
   failIfErrors(errors);

@@ -6,6 +6,11 @@ const { getManagedGender } = require('../../utils/roles');
 const { logAudit } = require('../audit/service');
 const { roomScope } = require('../hostels/service');
 const { allocationImportRow } = require('./validation');
+const { localToday, addDays } = require('../../utils/dates');
+
+/** How far a room's start date may be from today (records of past stays, or a booking ahead). */
+const START_DAYS_BACK = 365;
+const START_DAYS_AHEAD = 90;
 
 const SORTS = {
   student: 'u.name',
@@ -30,7 +35,7 @@ const SELECT = `
          ab.name AS allocatedByName
   ${FROM}`;
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localToday();
 
 async function list(user, query) {
   const pagination = getPagination(query);
@@ -69,6 +74,12 @@ async function getById(user, id, conn = pool) {
  */
 async function allocateInTransaction(conn, user, { studentId, roomId, startDate }) {
   const start = startDate || today();
+  if (start < addDays(today(), -START_DAYS_BACK) || start > addDays(today(), START_DAYS_AHEAD)) {
+    throw AppError.badRequest(
+      `The start date must be within ${START_DAYS_BACK} days before and ${START_DAYS_AHEAD} days after today`,
+      { startDate: 'Choose a date closer to today' },
+    );
+  }
   const [students] = await conn.query(
     `SELECT s.id, u.gender, u.is_active, u.name
          FROM students s JOIN users u ON u.id = s.user_id
@@ -144,6 +155,15 @@ async function allocateInTransaction(conn, user, { studentId, roomId, startDate 
       throw err;
     });
 
+  // A booking application still waiting for review is settled by this allocation.
+  await conn.query(
+    `UPDATE hostel_applications
+        SET status = 'approved', allocation_id = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP,
+            review_note = COALESCE(review_note, 'Room allocated by staff')
+      WHERE student_id = ? AND status = 'pending'`,
+    [result.insertId, user.id, studentId],
+  );
+
   await logAudit(
     {
       organisationId: user.organisationId,
@@ -165,7 +185,7 @@ async function create(user, body) {
 }
 
 async function vacate(user, id, { endDate }) {
-  const end = endDate || today();
+  let end = endDate;
   await withTransaction(async (conn) => {
     const scope = roomScope(user, 'r', 'h');
     const [rows] = await conn.query(
@@ -180,6 +200,8 @@ async function vacate(user, id, { endDate }) {
     const allocation = rows[0];
     if (!allocation) throw AppError.notFound('Allocation not found');
     if (allocation.status !== 'active') throw AppError.conflict('This allocation has already been vacated');
+    // Default: today, or the start date for a stay that has not started yet.
+    if (!end) end = today() < allocation.start_date ? allocation.start_date : today();
     if (end < allocation.start_date) {
       throw AppError.badRequest('End date cannot be before the start date', {
         endDate: 'Must be on or after the start date',

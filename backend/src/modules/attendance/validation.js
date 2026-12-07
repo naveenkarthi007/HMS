@@ -15,7 +15,8 @@ const markAttendanceSchema = z.object({
   records: z
     .array(z.object({ studentId: id, status: z.enum(STATUSES) }))
     .min(1, 'Mark at least one student')
-    .max(500),
+    // A whole hostel is saved at once (rooms x up to 6 beds), still well within the JSON body limit.
+    .max(2000),
 });
 
 const listAttendanceSchema = listQuery.extend({

@@ -6,5 +6,5 @@ export default function WardenDashboardPage() {
   const description = user?.assignmentSummary
     ? `Assigned scope: ${user.assignmentSummary}`
     : 'Your assigned hostels, floors, and rooms at a glance.';
-  return <DashboardPage title="Warden dashboard" description={description} hideApplications />;
+  return <DashboardPage title="Warden dashboard" description={description} hideApplications dashboardPath="/warden/dashboard" />;
 }

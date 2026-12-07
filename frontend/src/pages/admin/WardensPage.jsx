@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { hostelsApi } from '../../api/hostels';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,7 +14,6 @@ import {
   useWardens,
 } from '../../hooks/useWardens';
 import { useHostelOptions } from '../../hooks/useHostels';
-import { useHostelRooms } from '../../hooks/useRooms';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
@@ -49,7 +50,20 @@ const editSchema = z.object({
   }),
 });
 
-/** Parses room specs like "100 to 200", "100, 112", or "100 to 110 and 140 to 150". */
+const isNumericRoom = (v) => /^\d+$/.test(v);
+const ROOM_TEXT = /^[A-Za-z0-9-]+$/;
+
+/** Text form of a room rule: "100-110" for numeric ranges, "A1 to A9" otherwise (room numbers may contain dashes). */
+function roomRuleText(r) {
+  if (r.scopeType !== 'room_range') return r.roomNumber;
+  return isNumericRoom(r.roomStart) && isNumericRoom(r.roomEnd) ? `${r.roomStart}-${r.roomEnd}` : `${r.roomStart} to ${r.roomEnd}`;
+}
+
+/**
+ * Parses room specs like "100-110", "100 to 110", "100, 112", "A-101" or "100 to 110 and 140 to 150".
+ * A dash only makes a range between two plain numbers, so dashed room numbers ("A-101") stay rooms;
+ * other ranges use "to". Duplicate rules are dropped.
+ */
 function parseRoomSpec(text) {
   if (!text?.trim()) return [];
   const tokens = text
@@ -57,33 +71,84 @@ function parseRoomSpec(text) {
     .map((t) => t.trim())
     .filter(Boolean);
   const items = [];
+  const seen = new Set();
   for (const token of tokens) {
-    const rangeMatch = token.match(/^([^\s-]+)\s*(?:-|to)\s*([^\s-]+)$/i);
-    if (rangeMatch) {
-      items.push({ scopeType: 'room_range', roomStart: rangeMatch[1].trim(), roomEnd: rangeMatch[2].trim() });
-    } else {
-      items.push({ scopeType: 'room', roomNumber: token });
+    const toMatch = token.match(/^(\S+)\s+to\s+(\S+)$/i);
+    const dashMatch = token.match(/^(\d+)\s*-\s*(\d+)$/);
+    const match = toMatch || dashMatch;
+    const item = match
+      ? { scopeType: 'room_range', roomStart: match[1].trim(), roomEnd: match[2].trim() }
+      : { scopeType: 'room', roomNumber: token };
+    const key = `${item.scopeType}|${roomRuleText(item).toUpperCase()}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      items.push(item);
     }
   }
   return items;
 }
 
-/** Parses floor numbers like "1, 2" or "0, 1". */
-function parseFloorSpec(text) {
-  if (!text?.trim()) return [];
-  const seen = new Set();
-  const floors = [];
-  for (const part of text
+const floorTokens = (text) =>
+  (text || '')
     .split(/[,;\s]+|\band\b/i)
     .map((t) => t.trim())
-    .filter(Boolean)) {
+    .filter(Boolean);
+const isFloorToken = (t) => /^-?\d+$/.test(t) && Number(t) >= -2 && Number(t) <= 100;
+
+/** Parses floor numbers like "1, 2" or "0, 1" (0 = ground, negative = basement). */
+function parseFloorSpec(text) {
+  const floors = [];
+  for (const part of floorTokens(text)) {
     const n = Number(part);
-    if (Number.isInteger(n) && n >= -5 && n <= 100 && !seen.has(n)) {
-      seen.add(n);
-      floors.push(n);
-    }
+    if (isFloorToken(part) && !floors.includes(n)) floors.push(n);
   }
   return floors;
+}
+
+const floorName = (f) => (f === 0 ? 'Ground floor' : f < 0 ? `Basement ${-f}` : `Floor ${f}`);
+
+/**
+ * What is wrong with one hostel's floors/rooms against its real rooms: unreadable text,
+ * floors without rooms, rooms that do not exist, and ranges that contain no room.
+ */
+function assignmentProblems({ floorsText, roomsText }, rooms) {
+  const problems = [];
+  const badFloors = floorTokens(floorsText).filter((t) => !isFloorToken(t));
+  if (badFloors.length) problems.push(`"${badFloors.join('", "')}" ${badFloors.length > 1 ? 'are not floor numbers' : 'is not a floor number'}`);
+  const floorsWithRooms = new Set(rooms.map((r) => Number(r.floor)));
+  for (const f of parseFloorSpec(floorsText)) {
+    if (!floorsWithRooms.has(f)) problems.push(`${floorName(f)} has no rooms`);
+  }
+  for (const rule of parseRoomSpec(roomsText)) {
+    const parts = rule.scopeType === 'room_range' ? [rule.roomStart, rule.roomEnd] : [rule.roomNumber];
+    if (parts.some((p) => !ROOM_TEXT.test(p))) {
+      problems.push(`"${roomRuleText(rule)}" is not a valid room number`);
+    } else if (!rooms.some((r) => roomMatchesRules(r, [], [rule]))) {
+      problems.push(
+        rule.scopeType === 'room_range'
+          ? `No rooms from ${rule.roomStart} to ${rule.roomEnd}`
+          : `Room ${rule.roomNumber} does not exist`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** Every room of a hostel (all pages), for matching and checking a warden's floors/rooms. */
+function useAllHostelRooms(hostelId) {
+  return useQuery({
+    queryKey: ['rooms', 'hostel', hostelId, 'all'],
+    enabled: Boolean(hostelId),
+    queryFn: async () => {
+      const first = await hostelsApi.rooms(hostelId, { page: 1, limit: 200 });
+      const rows = [...(first?.data || [])];
+      for (let page = 2; page <= (first?.meta?.totalPages || 1); page += 1) {
+        const next = await hostelsApi.rooms(hostelId, { page, limit: 200 });
+        rows.push(...(next?.data || []));
+      }
+      return rows;
+    },
+  });
 }
 
 function assignmentsToEditorState(assignments = []) {
@@ -98,7 +163,7 @@ function assignmentsToEditorState(assignments = []) {
       entry.floors.push(a.floor);
     } else if (a.scopeType === 'room_range') {
       entry.mode = 'custom';
-      entry.rooms.push(`${a.roomStart}-${a.roomEnd}`);
+      entry.rooms.push(roomRuleText(a));
     } else if (a.scopeType === 'room') {
       entry.mode = 'custom';
       entry.rooms.push(a.roomNumber);
@@ -145,26 +210,40 @@ function roomMatchesRules(room, floors, roomRules) {
   if (floors.includes(Number(room.floor))) return true;
   const num = String(room.roomNumber ?? '').trim();
   for (const rule of roomRules) {
-    if (rule.scopeType === 'room' && num === rule.roomNumber) return true;
+    if (rule.scopeType === 'room' && num.toUpperCase() === rule.roomNumber.toUpperCase()) return true;
     if (rule.scopeType === 'room_range') {
       const bothNumeric = /^\d+$/.test(rule.roomStart) && /^\d+$/.test(rule.roomEnd) && /^\d+$/.test(num);
       if (bothNumeric) {
         const lo = Math.min(Number(rule.roomStart), Number(rule.roomEnd));
         const hi = Math.max(Number(rule.roomStart), Number(rule.roomEnd));
         if (Number(num) >= lo && Number(num) <= hi) return true;
-      } else if (num >= rule.roomStart && num <= rule.roomEnd) {
-        return true;
+      } else {
+        // Same as the server: room numbers compare alphabetically, ignoring case.
+        const lo = rule.roomStart.toUpperCase();
+        const hi = rule.roomEnd.toUpperCase();
+        const value = num.toUpperCase();
+        if (value >= (lo < hi ? lo : hi) && value <= (lo < hi ? hi : lo)) return true;
       }
     }
   }
   return false;
 }
 
-function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
+function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate, onProblems }) {
   const enabled = Boolean(cfg?.enabled);
   const isCustom = enabled && cfg.mode === 'custom';
-  const { data: roomsData, isLoading: roomsLoading } = useHostelRooms(isCustom ? hostel.id : null, { limit: 200 });
-  const rooms = roomsData?.data ?? [];
+  const { data: roomsData, isLoading: roomsLoading } = useAllHostelRooms(isCustom ? hostel.id : null);
+  const rooms = roomsData ?? [];
+  const roomsReady = isCustom && !roomsLoading && Boolean(roomsData);
+  const problems = roomsReady ? assignmentProblems(cfg, rooms) : [];
+  const problemKey = JSON.stringify(problems);
+
+  // Tell the editor whether this hostel's floors/rooms are valid, so Save can wait for a fix.
+  useEffect(() => {
+    onProblems(JSON.parse(problemKey));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onProblems is a new function every render
+  }, [problemKey]);
+  useEffect(() => () => onProblems([]), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [rangeStart, setRangeStart] = useState('');
   const [rangeEnd, setRangeEnd] = useState('');
   const [lastClickedRoom, setLastClickedRoom] = useState(null);
@@ -182,8 +261,9 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
   const matchedRooms = isCustom ? rooms.filter((r) => roomMatchesRules(r, parsedFloors, parsedRooms)) : [];
   const matchedSet = new Set(matchedRooms.map((r) => r.id));
 
-  const formatRoomRules = (rules) =>
-    rules.map((r) => (r.scopeType === 'room_range' ? `${r.roomStart}-${r.roomEnd}` : r.roomNumber)).join(', ');
+  const formatRoomRules = (rules) => rules.map(roomRuleText).join(', ');
+  const ruleIsValid = (rule) => !roomsReady || rooms.some((r) => roomMatchesRules(r, [], [rule]));
+  const floorHasRooms = (f) => !roomsReady || floorsMap.has(f);
 
   const toggleFloor = (floorNum) => {
     const next = parsedFloors.includes(floorNum)
@@ -194,7 +274,14 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
 
   const handleRoomChipClick = (roomNumber, e) => {
     if (e.shiftKey && lastClickedRoom && lastClickedRoom !== roomNumber) {
-      const nextRules = [...parsedRooms, { scopeType: 'room_range', roomStart: lastClickedRoom, roomEnd: roomNumber }];
+      // The first click added the anchor room on its own; the range now covers it.
+      const numeric = isNumericRoom(lastClickedRoom) && isNumericRoom(roomNumber);
+      const lowFirst = numeric ? Number(lastClickedRoom) < Number(roomNumber) : lastClickedRoom < roomNumber;
+      const [roomStart, roomEnd] = lowFirst ? [lastClickedRoom, roomNumber] : [roomNumber, lastClickedRoom];
+      const nextRules = [
+        ...parsedRooms.filter((r) => !(r.scopeType === 'room' && r.roomNumber === lastClickedRoom)),
+        { scopeType: 'room_range', roomStart, roomEnd },
+      ];
       onUpdate({ roomsText: formatRoomRules(nextRules) });
       setLastClickedRoom(null);
       return;
@@ -344,10 +431,14 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
                   key={`f-${f}`}
                   type="button"
                   onClick={() => toggleFloor(f)}
-                  className="inline-flex items-center gap-1 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-800 hover:bg-blue-200"
-                  title="Click to remove"
+                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium ${
+                    floorHasRooms(f)
+                      ? 'bg-blue-100 text-blue-800 hover:bg-blue-200'
+                      : 'bg-red-100 text-red-800 ring-1 ring-red-300 hover:bg-red-200'
+                  }`}
+                  title={floorHasRooms(f) ? 'Click to remove' : 'No rooms on this floor · click to remove'}
                 >
-                  {f === 0 ? 'Ground floor' : `Floor ${f}`}
+                  {floorName(f)}
                   <X className="h-3 w-3" />
                 </button>
               ))}
@@ -356,8 +447,12 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
                   key={`r-${idx}`}
                   type="button"
                   onClick={() => removeRoomRule(idx)}
-                  className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-200"
-                  title="Click to remove"
+                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium ${
+                    ruleIsValid(r)
+                      ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                      : 'bg-red-100 text-red-800 ring-1 ring-red-300 hover:bg-red-200'
+                  }`}
+                  title={ruleIsValid(r) ? 'Click to remove' : 'No such room in this hostel · click to remove'}
                 >
                   {r.scopeType === 'room_range' ? `Rooms ${r.roomStart}–${r.roomEnd}` : `Room ${r.roomNumber}`}
                   <X className="h-3 w-3" />
@@ -370,6 +465,17 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
               >
                 Clear all
               </button>
+            </div>
+          )}
+
+          {problems.length > 0 && (
+            <div role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700 ring-1 ring-red-200">
+              <p className="font-medium">Fix these before saving:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
             </div>
           )}
 
@@ -420,8 +526,23 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate }) {
   );
 }
 
-function WardenAssignmentsEditor({ value, onChange, preferredGender }) {
+function WardenAssignmentsEditor({ value, onChange, preferredGender, onValidityChange = () => {} }) {
   const { hostels, isLoading } = useHostelOptions(preferredGender);
+  const [problemsByHostel, setProblemsByHostel] = useState({});
+  const hasProblems = Object.values(problemsByHostel).some((list) => list.length > 0);
+
+  useEffect(() => {
+    onValidityChange(!hasProblems);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- report only when validity changes
+  }, [hasProblems]);
+
+  const reportProblems = (hostelId, list) =>
+    setProblemsByHostel((prev) => {
+      const before = prev[hostelId] || [];
+      if (before.length === list.length && before.every((p, i) => p === list[i])) return prev;
+      return { ...prev, [hostelId]: list };
+    });
+
   if (isLoading) return <p className="text-sm text-gray-500">Loading hostels...</p>;
   if (!hostels.length) {
     return (
@@ -465,6 +586,7 @@ function WardenAssignmentsEditor({ value, onChange, preferredGender }) {
           cfg={value[h.id]}
           onToggle={() => toggleHostel(h.id)}
           onUpdate={(patch) => updateHostel(h.id, patch)}
+          onProblems={(list) => reportProblems(h.id, list)}
         />
       ))}
     </div>
@@ -477,6 +599,7 @@ function WardenFormModal({ open, onClose, warden }) {
   const createMutation = useCreateWarden();
   const updateMutation = useUpdateWarden();
   const [assignmentState, setAssignmentState] = useState({});
+  const [assignmentsValid, setAssignmentsValid] = useState(true);
   const genderOptions = isEdit && warden?.gender
     ? GENDER_OPTIONS.filter((o) => o.value === warden.gender)
     : managedGender
@@ -509,6 +632,10 @@ function WardenFormModal({ open, onClose, warden }) {
   }, [open, warden, managedGender, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
+    if (!isEdit && !assignmentsValid) {
+      toast.error('Fix the highlighted floors or rooms first');
+      return;
+    }
     const body = emptyToNull(values);
     try {
       if (isEdit) {
@@ -579,6 +706,7 @@ function WardenFormModal({ open, onClose, warden }) {
               value={assignmentState}
               onChange={setAssignmentState}
               preferredGender={selectedGender}
+              onValidityChange={setAssignmentsValid}
             />
           </div>
         )}
@@ -590,6 +718,7 @@ function WardenFormModal({ open, onClose, warden }) {
 function AssignHostelsModal({ warden, onClose }) {
   const assignMutation = useAssignWardenHostels();
   const [assignmentState, setAssignmentState] = useState({});
+  const [assignmentsValid, setAssignmentsValid] = useState(true);
 
   useEffect(() => {
     if (warden) {
@@ -617,6 +746,8 @@ function AssignHostelsModal({ warden, onClose }) {
           </Button>
           <Button
             loading={assignMutation.isPending}
+            disabled={!assignmentsValid}
+            title={assignmentsValid ? undefined : 'Fix the highlighted floors or rooms first'}
             onClick={() =>
               assignMutation.mutate(
                 { id: warden.id, assignments: editorStateToAssignments(assignmentState) },
@@ -634,7 +765,12 @@ function AssignHostelsModal({ warden, onClose }) {
         </>
       }
     >
-      <WardenAssignmentsEditor value={assignmentState} onChange={setAssignmentState} preferredGender={warden?.gender} />
+      <WardenAssignmentsEditor
+        value={assignmentState}
+        onChange={setAssignmentState}
+        preferredGender={warden?.gender}
+        onValidityChange={setAssignmentsValid}
+      />
     </Modal>
   );
 }

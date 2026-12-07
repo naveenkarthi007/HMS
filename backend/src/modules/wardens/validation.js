@@ -5,14 +5,21 @@ const { enumColumn } = require('../../utils/importer');
 
 const hostelIds = z.array(id).max(50).default([]);
 
+/** Same characters as a room number (letters, digits and dashes). */
+const roomText = z
+  .string()
+  .trim()
+  .max(20)
+  .regex(/^[A-Za-z0-9-]*$/, 'Room numbers may contain letters, digits and dashes only');
+
 const assignmentItem = z
   .object({
     hostelId: id,
     scopeType: z.enum(['hostel', 'floor', 'room_range', 'room']).default('hostel'),
-    floor: z.coerce.number().int().min(-5).max(100).nullable().optional(),
-    roomStart: z.string().trim().max(20).nullable().optional(),
-    roomEnd: z.string().trim().max(20).nullable().optional(),
-    roomNumber: z.string().trim().max(20).nullable().optional(),
+    floor: z.coerce.number().int().min(-2, 'Floors go from -2 to 100').max(100, 'Floors go from -2 to 100').nullable().optional(),
+    roomStart: roomText.nullable().optional(),
+    roomEnd: roomText.nullable().optional(),
+    roomNumber: roomText.nullable().optional(),
   })
   .superRefine((val, ctx) => {
     if (val.scopeType === 'floor' && (val.floor === null || val.floor === undefined)) {

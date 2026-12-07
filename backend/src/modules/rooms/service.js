@@ -4,7 +4,7 @@ const { getPagination, getSort, likeParam, Where } = require('../../utils/pagina
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
 const { logAudit } = require('../audit/service');
 const { hostelScope, roomScope, assertAccessible } = require('../hostels/service');
-const { roomImportRow } = require('./validation');
+const { roomImportRow, capacityMatchesType, capacityMessage } = require('./validation');
 
 const SORTS = {
   roomNumber: 'v.room_number',
@@ -102,6 +102,11 @@ async function create(user, body) {
 
 async function update(user, id, body) {
   const room = await getById(user, id);
+  const nextType = body.roomType ?? room.roomType;
+  const nextCapacity = body.capacity ?? room.capacity;
+  if ((body.roomType !== undefined || body.capacity !== undefined) && !capacityMatchesType(nextType, nextCapacity)) {
+    throw AppError.badRequest(capacityMessage(nextType), { capacity: capacityMessage(nextType) });
+  }
   if (body.capacity !== undefined && body.capacity < room.occupied) {
     throw AppError.conflict(`Capacity cannot be lower than current occupancy (${room.occupied})`, {
       capacity: `At least ${room.occupied} beds are in use`,

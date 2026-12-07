@@ -4,6 +4,19 @@ const { enumColumn } = require('../../utils/importer');
 
 const ROOM_TYPES = ['single', 'double', 'quad'];
 
+/** Beds allowed for each room type: single = 1, double = 2, quad (shared) = 3 to 6. */
+const TYPE_CAPACITY = { single: [1, 1], double: [2, 2], quad: [3, 6] };
+
+function capacityMatchesType(roomType, capacity) {
+  const range = TYPE_CAPACITY[roomType];
+  return !range || (capacity >= range[0] && capacity <= range[1]);
+}
+
+const capacityMessage = (roomType) => {
+  const [min, max] = TYPE_CAPACITY[roomType];
+  return min === max ? `A ${roomType} room has ${min} bed${min > 1 ? 's' : ''}` : `A ${roomType} room has ${min} to ${max} beds`;
+};
+
 const roomBody = z.object({
   hostelId: id,
   roomNumber: z
@@ -22,7 +35,11 @@ const roomBody = z.object({
   status: z.enum(['active', 'maintenance']).default('active'),
 });
 
-const createRoomSchema = roomBody;
+const createRoomSchema = roomBody.superRefine((v, ctx) => {
+  if (!capacityMatchesType(v.roomType, v.capacity)) {
+    ctx.addIssue({ code: 'custom', path: ['capacity'], message: capacityMessage(v.roomType) });
+  }
+});
 const updateRoomSchema = roomBody
   .omit({ hostelId: true })
   .partial()
@@ -56,6 +73,18 @@ const roomImportRow = z.object({
     (v) => (v === '' || v === undefined ? 'active' : v),
     enumColumn(['active', 'maintenance'], 'status'),
   ),
+}).superRefine((v, ctx) => {
+  if (!capacityMatchesType(v.room_type, v.capacity)) {
+    ctx.addIssue({ code: 'custom', path: ['capacity'], message: capacityMessage(v.room_type).replace('room has', 'room must have') });
+  }
 });
 
-module.exports = { createRoomSchema, updateRoomSchema, listRoomsSchema, ROOM_TYPES, roomImportRow };
+module.exports = {
+  createRoomSchema,
+  updateRoomSchema,
+  listRoomsSchema,
+  ROOM_TYPES,
+  roomImportRow,
+  capacityMatchesType,
+  capacityMessage,
+};

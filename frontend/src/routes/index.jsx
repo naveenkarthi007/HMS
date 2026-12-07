@@ -94,6 +94,7 @@ export default function AppRoutes() {
 
           <Route element={<RoleRoute roles={['warden']} />}>
             <Route path="/warden/dashboard" element={<WardenDashboardPage />} />
+            <Route path="/warden/dashboard/details" element={<DashboardDetailPage />} />
             <Route path="/warden/students" element={<WardenStudentsPage />} />
             <Route path="/warden/attendance" element={<WardenAttendancePage />} />
             <Route path="/warden/leaves" element={<WardenLeavesPage />} />

@@ -28,7 +28,11 @@ const schema = z
     reason: z.string().trim().min(5, 'Please give a reason (at least 5 characters)').max(500),
   })
   .refine((v) => v.fromDate >= todayIso(), { message: 'Leave cannot start in the past', path: ['fromDate'] })
-  .refine((v) => v.toDate >= v.fromDate, { message: 'To date must be on or after the from date', path: ['toDate'] });
+  .refine((v) => v.toDate >= v.fromDate, { message: 'To date must be on or after the from date', path: ['toDate'] })
+  .refine((v) => v.toDate < v.fromDate || (Date.parse(v.toDate) - Date.parse(v.fromDate)) / 86400000 + 1 <= 60, {
+    message: 'A leave can last at most 60 days',
+    path: ['toDate'],
+  });
 
 function ApplyLeaveModal({ open, onClose }) {
   const createMutation = useCreateLeave();

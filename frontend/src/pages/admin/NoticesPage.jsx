@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { roomsApi } from '../../api/rooms';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -60,7 +62,43 @@ export function CategoryBadge({ category }) {
   return <Badge tone={CATEGORY_TONES[category] || 'gray'}>{labelize(category)}</Badge>;
 }
 
-const floorLabel = (n) => FLOORS.find((f) => f.value === n)?.label.replace(' Floor', '') ?? n;
+/** Display name of a floor number: Ground, First … Fifth, then "Floor 6", or "Basement 1" below ground. */
+const floorName = (n) =>
+  FLOORS.find((f) => f.value === n)?.label ?? (n < 0 ? `Basement ${-n}` : `Floor ${n}`);
+/** Ordinal for floors above the named ones: 6th, 11th, 21st, 22nd, 23rd. */
+const ordinal = (n) => {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th';
+  return `${n}${suffix}`;
+};
+
+/** Short form used in "Ground, First floors" / "6th, 7th floors" / "Basement 1 floor". */
+const floorLabel = (n) => {
+  if (FLOORS.some((f) => f.value === n)) return floorName(n).replace(' Floor', '');
+  return n < 0 ? floorName(n) : ordinal(n);
+};
+
+/** Floors that actually exist in a hostel (lowest to highest room floor); Ground to Fifth until one is chosen. */
+function useHostelFloors(hostelId) {
+  const enabled = Boolean(hostelId);
+  const edge = (sort) =>
+    roomsApi.list({ hostelId, sort, limit: 1 }).then((res) => res?.data?.[0]?.floor ?? null);
+  const { data } = useQuery({
+    queryKey: ['notice-floors', hostelId],
+    queryFn: async () => {
+      const [low, high] = await Promise.all([edge('floor'), edge('-floor')]);
+      return { low, high };
+    },
+    enabled,
+  });
+  return useMemo(() => {
+    if (!enabled || typeof data?.low !== 'number' || typeof data?.high !== 'number') return FLOORS;
+    return Array.from({ length: data.high - data.low + 1 }, (_, i) => data.low + i).map((value) => ({
+      value,
+      label: floorName(value),
+    }));
+  }, [enabled, data]);
+}
 
 /** Human summary of "Send To", e.g. "Aryabhata Hall · Ground, First floor". */
 export function targetSummary(n) {
@@ -112,6 +150,8 @@ function NoticeFormModal({ open, onClose, notice }) {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) });
   const targetType = useWatch({ control, name: 'targetType' });
+  const selectedHostelId = useWatch({ control, name: 'hostelId' });
+  const floorItems = useHostelFloors(selectedHostelId);
 
   // Wardens always address one of their own hostels.
   const targets = access.isWarden ? NOTICE_TARGETS.filter((t) => t.value !== 'all') : NOTICE_TARGETS;
@@ -233,7 +273,7 @@ function NoticeFormModal({ open, onClose, notice }) {
                 name="targetValues"
                 render={({ field }) => (
                   <CheckboxGrid
-                    items={targetType === 'floor' ? FLOORS : YEARS}
+                    items={targetType === 'floor' ? floorItems : YEARS}
                     value={field.value}
                     onChange={field.onChange}
                   />

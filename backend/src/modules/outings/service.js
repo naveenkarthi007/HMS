@@ -82,44 +82,53 @@ async function create(user, body) {
     throw AppError.badRequest('Outing cannot start in the past', { outAt: 'Choose a time from now on' });
   }
 
-  const [rows] = await pool.query(
-    `SELECT s.id AS student_id, r.hostel_id
-       FROM students s
-       LEFT JOIN allocations a ON a.student_id = s.id AND a.status = 'active'
-       LEFT JOIN rooms r ON r.id = a.room_id
-      WHERE s.user_id = ? AND s.organisation_id = ?`,
-    [user.id, user.organisationId],
-  );
-  const student = rows[0];
-  if (!student) throw AppError.notFound('Student profile not found');
-  if (!student.hostel_id) {
-    throw new AppError(409, 'NO_ACTIVE_ALLOCATION', 'You need a hostel room to request an outing');
-  }
+  // The student row is locked so two requests sent at once cannot both pass the overlap check.
+  const id = await withTransaction(async (conn) => {
+    const [locked] = await conn.query('SELECT id FROM students WHERE user_id = ? AND organisation_id = ? FOR UPDATE', [
+      user.id,
+      user.organisationId,
+    ]);
+    if (!locked[0]) throw AppError.notFound('Student profile not found');
+    const [rows] = await conn.query(
+      `SELECT a.student_id, r.hostel_id
+         FROM allocations a JOIN rooms r ON r.id = a.room_id
+        WHERE a.student_id = ? AND a.status = 'active'`,
+      [locked[0].id],
+    );
+    const student = rows[0];
+    if (!student) {
+      throw new AppError(409, 'NO_ACTIVE_ALLOCATION', 'You need a hostel room to request an outing');
+    }
 
-  const [overlaps] = await pool.query(
+    const [overlaps] = await conn.query(
     `SELECT id FROM outing_requests
       WHERE student_id = ? AND status IN ('pending', 'approved', 'out')
         AND out_at < ? AND expected_return_at > ?
       LIMIT 1`,
     [student.student_id, body.expectedReturnAt, body.outAt],
   );
-  if (overlaps.length) {
-    throw AppError.conflict('You already have an outing request for this time', { outAt: 'Overlaps another outing' });
-  }
+    if (overlaps.length) {
+      throw AppError.conflict('You already have an outing request for this time', { outAt: 'Overlaps another outing' });
+    }
 
-  const [result] = await pool.query(
-    `INSERT INTO outing_requests (organisation_id, student_id, hostel_id, destination, reason, out_at, expected_return_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [user.organisationId, student.student_id, student.hostel_id, body.destination, body.reason, body.outAt, body.expectedReturnAt],
-  );
-  await logAudit({
-    organisationId: user.organisationId,
-    userId: user.id,
-    action: 'create',
-    entity: 'outing_requests',
-    entityId: result.insertId,
+    const [result] = await conn.query(
+      `INSERT INTO outing_requests (organisation_id, student_id, hostel_id, destination, reason, out_at, expected_return_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [user.organisationId, student.student_id, student.hostel_id, body.destination, body.reason, body.outAt, body.expectedReturnAt],
+    );
+    await logAudit(
+      {
+        organisationId: user.organisationId,
+        userId: user.id,
+        action: 'create',
+        entity: 'outing_requests',
+        entityId: result.insertId,
+      },
+      conn,
+    );
+    return result.insertId;
   });
-  return getById(user, result.insertId);
+  return getById(user, id);
 }
 
 /**

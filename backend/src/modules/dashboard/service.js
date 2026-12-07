@@ -3,6 +3,7 @@ const { Where } = require('../../utils/pagination');
 const { getManagedGender, isAdminRole } = require('../../utils/roles');
 const { decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { hostelScope, studentActiveRoomScope, wardenRoomMatchSql } = require('../hostels/service');
+const { localToday } = require('../../utils/dates');
 
 const COMPLAINT_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const ROOM_TYPES = ['single', 'double', 'quad'];
@@ -184,12 +185,14 @@ async function summary(user, query) {
   bdayWhere.clauses.push(...studentWhere.clauses);
   bdayWhere.params.push(...studentWhere.params);
   bdayWhere.add('u.is_active = 1').add('s.date_of_birth IS NOT NULL');
+  // "Today" in the institutes' time zone (the database session runs in UTC).
+  const today = localToday();
   const [rows] = await pool.query(
     `SELECT * FROM (
        SELECT s.id, u.name, s.register_no AS registerNo, u.gender, s.department, s.year,
               s.date_of_birth AS dateOfBirth, h.name AS hostelName, r.room_number AS roomNumber,
-              DATE_ADD(s.date_of_birth, INTERVAL (YEAR(CURDATE()) - YEAR(s.date_of_birth)
-                + IF(DATE_FORMAT(s.date_of_birth, '%m%d') < DATE_FORMAT(CURDATE(), '%m%d'), 1, 0)) YEAR) AS nextBirthday
+              DATE_ADD(s.date_of_birth, INTERVAL (YEAR(CAST(? AS DATE)) - YEAR(s.date_of_birth)
+                + IF(DATE_FORMAT(s.date_of_birth, '%m%d') < DATE_FORMAT(CAST(? AS DATE), '%m%d'), 1, 0)) YEAR) AS nextBirthday
          FROM students s
          JOIN users u ON u.id = s.user_id
          LEFT JOIN allocations ba ON ba.student_id = s.id AND ba.status = 'active'
@@ -197,12 +200,11 @@ async function summary(user, query) {
          LEFT JOIN hostels h ON h.id = r.hostel_id
          ${bdayWhere.toSql()}
      ) b
-     WHERE DATEDIFF(b.nextBirthday, CURDATE()) BETWEEN 0 AND ?
+     WHERE DATEDIFF(b.nextBirthday, CAST(? AS DATE)) BETWEEN 0 AND ?
      ORDER BY b.nextBirthday, b.name
      LIMIT 5`,
-    [...bdayWhere.params, BIRTHDAY_WINDOW_DAYS],
+    [today, today, ...bdayWhere.params, today, BIRTHDAY_WINDOW_DAYS],
   );
-  const today = new Date().toISOString().slice(0, 10);
   upcomingBirthdays = rows.slice(0, 5).map((b) => {
     const next = b.nextBirthday instanceof Date ? b.nextBirthday.toISOString().slice(0, 10) : String(b.nextBirthday);
     return {

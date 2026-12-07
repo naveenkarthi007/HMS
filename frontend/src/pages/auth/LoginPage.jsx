@@ -16,7 +16,8 @@ const schema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-const SHOW_DEMO_ACCOUNTS = true;
+/** Demo sign-ins are listed only in development builds, never on a production login page. */
+const SHOW_DEMO_ACCOUNTS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true';
 const DEMO_PASSWORD = 'Password@123';
 const DEMO_ACCOUNTS = [
   { label: 'Super admin', email: 'super@hms.dev' },
