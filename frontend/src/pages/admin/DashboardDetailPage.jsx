@@ -48,46 +48,47 @@ const GENDER_LABEL = {
   female: 'Girls',
 };
 
+async function fetchAllPages(fetcher, params) {
+  const first = await fetcher({ ...params, page: 1, limit: 100 });
+  const rows = [...(first?.data || [])];
+  const totalPages = first?.meta?.totalPages || 1;
+  if (totalPages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, i) => fetcher({ ...params, page: i + 2, limit: 100 })),
+    );
+    for (const res of rest) {
+      if (res?.data?.length) rows.push(...res.data);
+    }
+  }
+  return rows;
+}
+
 async function fetchDetailRows(type, gender) {
-  const base = { ...(gender ? { gender } : {}), limit: 100 };
+  const base = gender ? { gender } : {};
   switch (type) {
-    case 'hostels': {
-      const res = await hostelsApi.list(base);
-      return res?.data || [];
-    }
+    case 'hostels':
+      return fetchAllPages(hostelsApi.list, base);
     case 'rooms':
-    case 'beds': {
-      const res = await roomsApi.list(base);
-      return res?.data || [];
-    }
+    case 'beds':
+      return fetchAllPages(roomsApi.list, base);
     case 'vacant': {
-      const res = await roomsApi.list(base);
-      return (res?.data || []).filter((r) => r.status === 'active' && Number(r.capacity) - Number(r.occupied) > 0);
+      const rows = await fetchAllPages(roomsApi.list, base);
+      return rows.filter((r) => r.status === 'active' && Number(r.capacity) - Number(r.occupied) > 0);
     }
-    case 'occupied': {
-      const res = await allocationsApi.list({ ...base, status: 'active' });
-      return res?.data || [];
-    }
+    case 'occupied':
+      return fetchAllPages(allocationsApi.list, { ...base, status: 'active' });
     case 'complaints': {
-      const res = await complaintsApi.list(base);
-      return (res?.data || []).filter((c) => c.status === 'open' || c.status === 'in_progress');
+      const rows = await fetchAllPages(complaintsApi.list, base);
+      return rows.filter((c) => c.status === 'open' || c.status === 'in_progress');
     }
-    case 'leaves': {
-      const res = await leavesApi.list({ ...base, status: 'pending' });
-      return res?.data || [];
-    }
-    case 'outings': {
-      const res = await outingsApi.list({ ...base, status: 'out' });
-      return res?.data || [];
-    }
-    case 'applications': {
-      const res = await applicationsApi.list({ ...base, status: 'pending' });
-      return res?.data || [];
-    }
-    case 'students': {
-      const res = await studentsApi.list(base);
-      return res?.data || [];
-    }
+    case 'leaves':
+      return fetchAllPages(leavesApi.list, { ...base, status: 'pending' });
+    case 'outings':
+      return fetchAllPages(outingsApi.list, { ...base, status: 'out' });
+    case 'applications':
+      return fetchAllPages(applicationsApi.list, { ...base, status: 'pending' });
+    case 'students':
+      return fetchAllPages(studentsApi.list, base);
     default:
       return [];
   }
