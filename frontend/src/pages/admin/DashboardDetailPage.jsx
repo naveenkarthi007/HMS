@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -25,6 +25,7 @@ import { applicationsApi } from '../../api/applications';
 import { studentsApi } from '../../api/students';
 import Card, { PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
+import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Badge, { StatusBadge } from '../../components/ui/Badge';
 import OccupancyBar from '../../components/ui/OccupancyBar';
@@ -306,6 +307,8 @@ export default function DashboardDetailPage() {
   const type = searchParams.get('type') || 'occupied';
   const gender = searchParams.get('gender') || '';
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   const meta = DETAIL_META[type] || DETAIL_META.occupied;
   const Icon = meta.icon;
@@ -316,11 +319,22 @@ export default function DashboardDetailPage() {
     queryFn: () => fetchDetailRows(type, gender),
   });
 
+  useEffect(() => {
+    setPage(1);
+  }, [type, gender, search]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((item) => JSON.stringify(item).toLowerCase().includes(q));
   }, [rows, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const pagedRows = useMemo(() => {
+    const start = (safePage - 1) * limit;
+    return filtered.slice(start, start + limit);
+  }, [filtered, safePage, limit]);
 
   const columns = useMemo(() => getColumns(type), [type]);
 
@@ -336,7 +350,7 @@ export default function DashboardDetailPage() {
 
       <PageHeader
         title={`${genderTitle}${meta.title}`}
-        description={`Showing ${filtered.length} ${filtered.length === 1 ? 'record' : 'records'}`}
+        description={`${filtered.length} ${filtered.length === 1 ? 'record' : 'records'} total`}
         actions={
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -354,10 +368,18 @@ export default function DashboardDetailPage() {
       <Card padded={false}>
         <Table
           columns={columns}
-          rows={filtered}
+          rows={pagedRows}
           loading={isLoading}
           emptyIcon={Icon}
           emptyTitle={meta.empty}
+        />
+        <Pagination
+          meta={{ page: safePage, limit, total: filtered.length, totalPages }}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
         />
       </Card>
     </div>

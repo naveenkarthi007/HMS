@@ -8,6 +8,7 @@ import { usePlatformOverview } from '../../hooks/useDashboard';
 import { useCreateOrgAdmin, useOrganisations, useUpdateOrgAdmin } from '../../hooks/useOrganisations';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
+import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Badge, { StatusBadge } from '../../components/ui/Badge';
 import Toggle from '../../components/ui/Toggle';
@@ -179,11 +180,19 @@ export default function OrgAdminsPage() {
   const { data: orgsData } = useOrganisations({ limit: 100 });
   const updateMutation = useUpdateOrgAdmin();
   const [filters, setFiltersState] = useState(DEFAULT_FILTERS);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
 
-  const setFilters = (patch) => setFiltersState((prev) => ({ ...prev, ...patch }));
-  const resetFilters = () => setFiltersState(DEFAULT_FILTERS);
+  const setFilters = (patch) => {
+    setFiltersState((prev) => ({ ...prev, ...patch }));
+    setPage(1);
+  };
+  const resetFilters = () => {
+    setFiltersState(DEFAULT_FILTERS);
+    setPage(1);
+  };
 
   const orgOptions = (orgsData?.data || []).map((o) => ({ value: String(o.id), label: `${o.name} (${o.code})` }));
 
@@ -201,6 +210,13 @@ export default function OrgAdminsPage() {
       return true;
     });
   }, [data?.orgAdmins, filters]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / limit));
+  const safePage = Math.min(page, totalPages);
+  const pagedRows = useMemo(() => {
+    const start = (safePage - 1) * limit;
+    return rows.slice(start, start + limit);
+  }, [rows, safePage, limit]);
 
   const toggleActive = (admin) => {
     if (!admin.organisationId) return;
@@ -275,7 +291,7 @@ export default function OrgAdminsPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((a) => (
+          {pagedRows.map((a) => (
             <Card key={a.id} className="flex flex-col justify-between">
               <div>
                 <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
@@ -341,6 +357,17 @@ export default function OrgAdminsPage() {
           ))}
         </div>
       )}
+
+      <Card padded={false}>
+        <Pagination
+          meta={{ page: safePage, limit, total: rows.length, totalPages }}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onLimitChange={(nextLimit) => {
+            setLimit(nextLimit);
+            setPage(1);
+          }}
+        />
+      </Card>
 
       <NewOrgAdminModal open={modalOpen} onClose={() => setModalOpen(false)} orgOptions={orgOptions} />
       <EditOrgAdminModal admin={editing} onClose={() => setEditing(null)} />
