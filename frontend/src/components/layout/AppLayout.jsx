@@ -52,7 +52,7 @@ export default function AppLayout() {
           onOpenMobile={() => setMobileOpen(true)}
         />
         <PlatformViewBanner />
-        <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 flex flex-col min-h-0 overflow-y-auto no-scrollbar px-3 py-3 sm:px-6 sm:py-4 lg:px-8">
+        <main className="w-full min-w-0 flex-1 flex flex-col min-h-0 overflow-y-auto no-scrollbar px-3 py-3 sm:px-6 sm:py-4">
           <Outlet />
         </main>
       </div>
@@ -82,7 +82,7 @@ export function AppLayoutSkeleton() {
           <div className="h-5 w-36 rounded bg-gray-200 skeleton" />
           <div className="h-8 w-8 rounded-full bg-gray-200 skeleton" />
         </header>
-        <main className="mx-auto w-full max-w-7xl min-w-0 flex-1 flex flex-col min-h-0 overflow-hidden px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+        <main className="w-full min-w-0 flex-1 flex flex-col min-h-0 overflow-hidden px-3 py-4 sm:px-6 sm:py-6">
           <div className="mb-6 space-y-2">
             <div className="h-7 w-48 rounded bg-gray-200 skeleton" />
             <div className="h-4 w-72 rounded bg-gray-100 skeleton" />
