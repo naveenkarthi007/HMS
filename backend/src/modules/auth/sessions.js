@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const env = require('../../config/env');
 const { pool } = require('../../config/db');
+const { ROLE_TOGGLE_COLUMN } = require('../../utils/roles');
 
 /** Active sessions kept per user; older ones are signed out when a new sign-in happens. */
 const MAX_SESSIONS_PER_USER = 10;
@@ -19,7 +20,8 @@ async function loadSessionUser(sessionId, userId) {
     `SELECT s.id AS sessionId, s.expires_at AS sessionExpiresAt, s.revoked_at AS revokedAt,
             s.view_organisation_id AS viewOrganisationId,
             u.id, u.name, u.role, u.gender, u.organisation_id AS organisationId, u.is_active AS isActive,
-            u.must_change_password AS mustChangePassword, o.is_active AS organisationActive
+            u.must_change_password AS mustChangePassword, o.is_active AS organisationActive,
+            o.mess_manager_enabled, o.caretaker_enabled
        FROM user_sessions s
        JOIN users u ON u.id = s.user_id
        LEFT JOIN organisations o ON o.id = u.organisation_id
@@ -33,6 +35,7 @@ async function loadSessionUser(sessionId, userId) {
   if (new Date(row.sessionExpiresAt).getTime() <= Date.now()) return { reason: 'SESSION_EXPIRED' };
   if (!row.isActive) return { reason: 'ACCOUNT_DISABLED' };
   if (row.role !== 'super_admin' && !row.organisationActive) return { reason: 'ORGANISATION_DISABLED' };
+  if (ROLE_TOGGLE_COLUMN[row.role] && !row[ROLE_TOGGLE_COLUMN[row.role]]) return { reason: 'ROLE_DISABLED' };
   return {
     user: {
       id: row.id,

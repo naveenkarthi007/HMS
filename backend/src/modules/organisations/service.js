@@ -9,21 +9,31 @@ const { revokeUserSessions } = require('../auth/sessions');
 const { phoneColumns, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { organisationImportRow } = require('./validation');
 const { logoVersion } = require('./logo');
+const { ROLE_TOGGLE_COLUMN } = require('../../utils/roles');
 
 const SORTS = { name: 'o.name', code: 'o.code', createdAt: 'o.created_at' };
 
 const SELECT = `
   SELECT o.id, o.name, o.code, o.address, o.contact_email AS contactEmail, o.contact_phone AS contactPhone,
-         o.is_active AS isActive, o.logo_updated_at AS logoUpdatedAt, o.created_at AS createdAt, o.updated_at AS updatedAt,
+         o.is_active AS isActive, o.mess_manager_enabled AS messManagerEnabled, o.caretaker_enabled AS caretakerEnabled,
+         o.logo_updated_at AS logoUpdatedAt, o.created_at AS createdAt, o.updated_at AS updatedAt,
          (SELECT COUNT(*) FROM hostels h WHERE h.organisation_id = o.id) AS hostelCount,
          (SELECT COUNT(*) FROM students s WHERE s.organisation_id = o.id) AS studentCount,
-         (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'org_admin') AS adminCount
+         (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'org_admin') AS adminCount,
+         (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'mess_manager') AS messManagerCount,
+         (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'caretaker') AS caretakerCount
     FROM organisations o`;
 
 function normalise(row) {
   if (!row) return row;
   const { logoUpdatedAt, ...rest } = row;
-  return { ...rest, isActive: Boolean(row.isActive), logoVersion: logoVersion(logoUpdatedAt) };
+  return {
+    ...rest,
+    isActive: Boolean(row.isActive),
+    messManagerEnabled: Boolean(row.messManagerEnabled),
+    caretakerEnabled: Boolean(row.caretakerEnabled),
+    logoVersion: logoVersion(logoUpdatedAt),
+  };
 }
 
 async function list(query) {
@@ -54,8 +64,9 @@ async function getById(id) {
 
 async function create(user, body) {
   const [result] = await pool.query(
-    `INSERT INTO organisations (name, code, address, contact_email, contact_phone, is_active)
-     VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO organisations
+       (name, code, address, contact_email, contact_phone, is_active, mess_manager_enabled, caretaker_enabled)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       body.name,
       body.code,
@@ -63,6 +74,8 @@ async function create(user, body) {
       body.contactEmail ?? null,
       body.contactPhone ?? null,
       body.isActive ?? true,
+      body.messManagerEnabled ?? false,
+      body.caretakerEnabled ?? false,
     ],
   );
   await logAudit({
@@ -76,7 +89,7 @@ async function create(user, body) {
 }
 
 async function update(user, id, body) {
-  await getById(id);
+  const before = await getById(id);
   const map = {
     name: 'name',
     code: 'code',
@@ -84,6 +97,8 @@ async function update(user, id, body) {
     contactEmail: 'contact_email',
     contactPhone: 'contact_phone',
     isActive: 'is_active',
+    messManagerEnabled: 'mess_manager_enabled',
+    caretakerEnabled: 'caretaker_enabled',
   };
   const sets = [];
   const params = [];
@@ -95,6 +110,7 @@ async function update(user, id, body) {
   }
   if (sets.length) {
     await pool.query(`UPDATE organisations SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
+    await signOutDisabledRoles(id, before, body);
     await logAudit({
       organisationId: id,
       userId: user.id,
@@ -107,10 +123,27 @@ async function update(user, id, body) {
   return getById(id);
 }
 
+const ROLE_TOGGLE_KEYS = { mess_manager: 'messManagerEnabled', caretaker: 'caretakerEnabled' };
+
+/** A role switched off for the organisation: its users are signed out at once (sign-in is refused from now on). */
+async function signOutDisabledRoles(organisationId, before, body) {
+  for (const role of Object.keys(ROLE_TOGGLE_COLUMN)) {
+    const key = ROLE_TOGGLE_KEYS[role];
+    if (before[key] && body[key] === false) {
+      const [users] = await pool.query('SELECT id FROM users WHERE organisation_id = ? AND role = ?', [
+        organisationId,
+        role,
+      ]);
+      for (const u of users) await revokeUserSessions(u.id, 'role_disabled');
+    }
+  }
+}
+
 async function remove(user, id) {
   const org = await getById(id);
-  if (org.hostelCount > 0 || org.studentCount > 0 || org.adminCount > 0) {
-    throw AppError.conflict('Organisation still has hostels, students or admins. Deactivate it instead.');
+  const staffCount = org.adminCount + org.messManagerCount + org.caretakerCount;
+  if (org.hostelCount > 0 || org.studentCount > 0 || staffCount > 0) {
+    throw AppError.conflict('Organisation still has hostels, students or staff. Deactivate it instead.');
   }
   await pool.query('DELETE FROM organisations WHERE id = ?', [id]);
   await logAudit({

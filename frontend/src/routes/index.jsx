@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './ProtectedRoute';
 import RoleRoute from './RoleRoute';
+import RoleEnabledRoute from './RoleEnabledRoute';
 import AppLayout from '../components/layout/AppLayout';
 import { ROLE_HOME, useAuth } from '../context/AuthContext';
 
@@ -27,6 +28,10 @@ import NoticesPage from '../pages/admin/NoticesPage';
 import MessPage from '../pages/admin/MessPage';
 import ApplicationsPage from '../pages/admin/ApplicationsPage';
 import OutingsPage from '../pages/admin/OutingsPage';
+import SupportStaffPage from '../pages/admin/SupportStaffPage';
+
+import MessManagerDashboardPage from '../pages/mess-manager/MessManagerDashboardPage';
+import CaretakerDashboardPage from '../pages/caretaker/CaretakerDashboardPage';
 
 import WardenDashboardPage from '../pages/warden/WardenDashboardPage';
 import WardenStudentsPage from '../pages/warden/WardenStudentsPage';
@@ -71,6 +76,12 @@ export default function AppRoutes() {
 
           <Route element={<RoleRoute roles={['org_admin']} />}>
             <Route path="/admin/hostel-managers" element={<HostelManagersPage />} />
+            <Route element={<RoleEnabledRoute role="mess_manager" />}>
+              <Route path="/admin/mess-managers" element={<SupportStaffPage key="mess_manager" role="mess_manager" />} />
+            </Route>
+            <Route element={<RoleEnabledRoute role="caretaker" />}>
+              <Route path="/admin/caretakers" element={<SupportStaffPage key="caretaker" role="caretaker" />} />
+            </Route>
           </Route>
 
           <Route
@@ -102,6 +113,20 @@ export default function AppRoutes() {
             <Route path="/warden/notices" element={<WardenNoticesPage />} />
             <Route path="/warden/mess" element={<WardenMessPage />} />
             <Route path="/warden/outings" element={<WardenOutingsPage />} />
+          </Route>
+
+          {/* Mess manager: the mess menu of every hostel in the organisation. */}
+          <Route element={<RoleRoute roles={['mess_manager']} />}>
+            <Route path="/mess-manager/dashboard" element={<MessManagerDashboardPage />} />
+            <Route path="/mess-manager/mess" element={<MessPage />} />
+          </Route>
+
+          {/* Caretaker: read-only rooms and students, complaints handling. */}
+          <Route element={<RoleRoute roles={['caretaker']} />}>
+            <Route path="/caretaker/dashboard" element={<CaretakerDashboardPage />} />
+            <Route path="/caretaker/rooms" element={<RoomsPage />} />
+            <Route path="/caretaker/students" element={<StudentsPage />} />
+            <Route path="/caretaker/complaints" element={<ComplaintsPage />} />
           </Route>
 
           <Route element={<RoleRoute roles={['student']} />}>

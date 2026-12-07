@@ -26,6 +26,8 @@ const DEMO_ACCOUNTS = [
   { label: 'Girls hostel manager', email: 'girls.manager@git.edu' },
   { label: 'Warden (male)', email: 'warden.male@git.edu' },
   { label: 'Warden (female)', email: 'warden.female@git.edu' },
+  { label: 'Mess manager', email: 'mess.manager@git.edu' },
+  { label: 'Caretaker', email: 'caretaker@git.edu' },
   { label: 'Student (male)', email: 'student01@git.edu' },
   { label: 'Student (female)', email: 'student1501@git.edu' },
 ];

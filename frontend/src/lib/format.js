@@ -48,6 +48,8 @@ export const ROLE_LABELS = {
   boys_hostel_manager: 'Boys Hostel Manager',
   girls_hostel_manager: 'Girls Hostel Manager',
   warden: 'Warden',
+  mess_manager: 'Mess Manager',
+  caretaker: 'Caretaker',
   student: 'Student',
 };
 

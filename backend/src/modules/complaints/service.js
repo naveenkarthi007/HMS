@@ -105,6 +105,8 @@ async function update(user, id, body) {
       `SELECT u.id FROM users u
         WHERE u.id = ? AND u.organisation_id = ? AND u.is_active = 1
           AND (u.role = 'org_admin'
+               OR (u.role = 'caretaker'
+                   AND EXISTS (SELECT 1 FROM organisations _o WHERE _o.id = u.organisation_id AND _o.caretaker_enabled = 1))
                OR (u.role IN ('boys_hostel_manager', 'girls_hostel_manager') AND u.gender = ?)
                OR (u.role = 'warden' AND (
                  EXISTS (
@@ -127,7 +129,7 @@ async function update(user, id, body) {
     );
     if (!staff[0]) {
       throw AppError.badRequest(
-        'Complaints can only be assigned to an admin, hostel manager or a warden of this hostel',
+        'Complaints can only be assigned to an admin, hostel manager, caretaker or a warden of this hostel',
         {
           assignedTo: 'Invalid assignee',
         },

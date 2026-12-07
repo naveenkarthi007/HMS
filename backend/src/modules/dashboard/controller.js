@@ -9,4 +9,8 @@ async function platform(req, res) {
   sendData(res, await service.platform());
 }
 
-module.exports = { summary, platform };
+async function support(req, res) {
+  sendData(res, await service.support(req.user));
+}
+
+module.exports = { summary, platform, support };

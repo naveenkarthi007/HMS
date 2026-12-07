@@ -285,7 +285,7 @@ function StudentExportMenu({ filters }) {
 }
 
 export default function StudentsPage() {
-  const { adminView, canManage: isAdmin, isSuperAdmin, managedGender } = useAccess();
+  const { adminView, canManage: isAdmin, isSuperAdmin, isCaretaker, managedGender } = useAccess();
   const navigate = useNavigate();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   const effectiveGender = managedGender || filters.gender;
@@ -405,6 +405,8 @@ export default function StudentsPage() {
             ? 'All students across all organisations. Filter and export details.'
             : adminView
               ? 'All students of the organisation.'
+              : isCaretaker
+                ? 'All students of the organisation (view only).'
               : 'Residents of your assigned hostels.'
         }
         actions={

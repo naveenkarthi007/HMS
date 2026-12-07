@@ -3,7 +3,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const authenticate = require('../../middleware/authenticate');
 const authorize = require('../../middleware/authorize');
 const { validate } = require('../../middleware/validate');
-const { ADMIN_ROLES, STAFF_ROLES } = require('../../utils/roles');
+const { ADMIN_ROLES, STAFF_ROLES, CARETAKER } = require('../../utils/roles');
 const { idParam } = require('../../utils/schemas');
 const controller = require('./controller');
 const v = require('./validation');
@@ -15,12 +15,12 @@ router.use(authenticate);
 // Declared before /:id. CSV of every row matching the same filters as the list.
 router.get(
   '/export',
-  authorize('super_admin', ...STAFF_ROLES),
+  authorize('super_admin', ...STAFF_ROLES, CARETAKER),
   validate({ query: v.listStudentsSchema }),
   asyncHandler(controller.exportCsv),
 );
 
-router.get('/departments', authorize('super_admin', ...STAFF_ROLES), asyncHandler(controller.departments));
+router.get('/departments', authorize('super_admin', ...STAFF_ROLES, CARETAKER), asyncHandler(controller.departments));
 
 // Student self-service (declared before /:id)
 router.get('/me', authorize('student'), asyncHandler(controller.me));
@@ -38,9 +38,9 @@ router.post(
   asyncHandler(controller.importCsv),
 );
 
-router.get('/', authorize('super_admin', ...STAFF_ROLES), validate({ query: v.listStudentsSchema }), asyncHandler(controller.list));
+router.get('/', authorize('super_admin', ...STAFF_ROLES, CARETAKER), validate({ query: v.listStudentsSchema }), asyncHandler(controller.list));
 router.post('/', authorize(...ADMIN_ROLES), validate({ body: v.createStudentSchema }), asyncHandler(controller.create));
-router.get('/:id', authorize('super_admin', ...STAFF_ROLES), validate({ params: idParam }), asyncHandler(controller.getById));
+router.get('/:id', authorize('super_admin', ...STAFF_ROLES, CARETAKER), validate({ params: idParam }), asyncHandler(controller.getById));
 router.patch(
   '/:id',
   authorize(...ADMIN_ROLES),

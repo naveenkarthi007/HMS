@@ -19,6 +19,8 @@ const organisationBody = z.object({
   ),
   contactPhone: phone,
   isActive: booleanish.optional(),
+  messManagerEnabled: booleanish.optional(),
+  caretakerEnabled: booleanish.optional(),
 });
 
 const createOrganisationSchema = organisationBody;

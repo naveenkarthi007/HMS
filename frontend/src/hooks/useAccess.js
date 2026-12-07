@@ -20,6 +20,10 @@ export function useAccess() {
   const isSuper = role === 'super_admin';
   const platformView = isSuper && Boolean(org);
   const orgAdminRights = role === 'org_admin' || isSuper;
+  const isMessManager = role === 'mess_manager';
+  const isCaretaker = role === 'caretaker';
+  // Optional staff roles the super admin has enabled for this organisation.
+  const enabledRoles = (platformView ? org?.enabledRoles : user?.organisation?.enabledRoles) ?? [];
   return {
     role,
     user,
@@ -30,11 +34,15 @@ export function useAccess() {
     isOrgAdmin: role === 'org_admin',
     isSuperAdmin: isSuper && !platformView,
     isWarden: role === 'warden',
+    isMessManager,
+    isCaretaker,
+    enabledRoles,
     /** org admin, hostel manager, or super admin (full platform access) */
     adminView: orgAdminRights || isManager,
     readOnly: false,
     canManage: orgAdminRights || isManager,
     canManageManagers: orgAdminRights,
-    canHandle: orgAdminRights || isManager || role === 'warden',
+    /** Works the day-to-day queues; the routes decide which pages each role reaches (mess / complaints). */
+    canHandle: orgAdminRights || isManager || role === 'warden' || isMessManager || isCaretaker,
   };
 }

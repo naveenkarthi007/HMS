@@ -3,7 +3,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const authenticate = require('../../middleware/authenticate');
 const authorize = require('../../middleware/authorize');
 const { validate } = require('../../middleware/validate');
-const { ADMIN_ROLES, STAFF_ROLES } = require('../../utils/roles');
+const { ADMIN_ROLES, STAFF_ROLES, CARETAKER } = require('../../utils/roles');
 const { importBodySchema } = require('../../utils/importer');
 const { idParam } = require('../../utils/schemas');
 const controller = require('./controller');
@@ -16,7 +16,7 @@ router.use(authenticate);
 // Declared before /:id. CSV of every row matching the same filters as the list.
 router.get(
   '/export',
-  authorize(...STAFF_ROLES),
+  authorize(...STAFF_ROLES, CARETAKER),
   validate({ query: v.listRoomsSchema }),
   asyncHandler(controller.exportCsv),
 );
@@ -27,9 +27,9 @@ router.post(
   asyncHandler(controller.importCsv),
 );
 
-router.get('/', authorize(...STAFF_ROLES), validate({ query: v.listRoomsSchema }), asyncHandler(controller.list));
+router.get('/', authorize(...STAFF_ROLES, CARETAKER), validate({ query: v.listRoomsSchema }), asyncHandler(controller.list));
 router.post('/', authorize(...ADMIN_ROLES), validate({ body: v.createRoomSchema }), asyncHandler(controller.create));
-router.get('/:id', authorize(...STAFF_ROLES), validate({ params: idParam }), asyncHandler(controller.getById));
+router.get('/:id', authorize(...STAFF_ROLES, CARETAKER), validate({ params: idParam }), asyncHandler(controller.getById));
 router.patch(
   '/:id',
   authorize(...ADMIN_ROLES),

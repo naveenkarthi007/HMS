@@ -10,3 +10,6 @@ export const useDashboardSummary = (params) =>
 
 export const usePlatformOverview = () =>
   useQuery({ queryKey: ['dashboard', 'platform'], queryFn: dashboardApi.platform });
+
+export const useSupportDashboard = () =>
+  useQuery({ queryKey: ['dashboard', 'support'], queryFn: dashboardApi.support });

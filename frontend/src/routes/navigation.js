@@ -2,6 +2,7 @@ import {
   BedDouble,
   Building,
   Building2,
+  ChefHat,
   CalendarCheck,
   CalendarDays,
   ClipboardCheck,
@@ -18,6 +19,7 @@ import {
   UserCog,
   Users,
   UtensilsCrossed,
+  Wrench,
 } from 'lucide-react';
 
 const ORG_ADMIN_NAV = [
@@ -29,6 +31,8 @@ const ORG_ADMIN_NAV = [
   { to: '/admin/allocations', label: 'Allocations', icon: BedDouble },
   { to: '/admin/wardens', label: 'Wardens', icon: ShieldCheck },
   { to: '/admin/hostel-managers', label: 'Hostel managers', icon: UserCog },
+  { to: '/admin/mess-managers', label: 'Mess managers', icon: ChefHat, role: 'mess_manager' },
+  { to: '/admin/caretakers', label: 'Caretakers', icon: Wrench, role: 'caretaker' },
   { to: '/admin/mess', label: 'Mess menu', icon: UtensilsCrossed },
   { to: '/admin/outings', label: 'Outings', icon: Footprints },
   { to: '/admin/leaves', label: 'Leaves', icon: CalendarDays },
@@ -37,7 +41,9 @@ const ORG_ADMIN_NAV = [
   { to: '/admin/notices', label: 'Notices', icon: Megaphone },
 ];
 
-const MANAGER_NAV = ORG_ADMIN_NAV.filter((item) => item.to !== '/admin/hostel-managers');
+/** Staff-management pages only the org admin opens. */
+const ORG_ADMIN_ONLY = ['/admin/hostel-managers', '/admin/mess-managers', '/admin/caretakers'];
+const MANAGER_NAV = ORG_ADMIN_NAV.filter((item) => !ORG_ADMIN_ONLY.includes(item.to));
 
 /** Sidebar menu per role. */
 export const NAVIGATION = {
@@ -61,6 +67,16 @@ export const NAVIGATION = {
     { to: '/warden/mess', label: 'Mess menu', icon: UtensilsCrossed },
     { to: '/warden/notices', label: 'Notices', icon: Megaphone },
   ],
+  mess_manager: [
+    { to: '/mess-manager/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/mess-manager/mess', label: 'Mess menu', icon: UtensilsCrossed },
+  ],
+  caretaker: [
+    { to: '/caretaker/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/caretaker/rooms', label: 'Rooms', icon: DoorOpen },
+    { to: '/caretaker/students', label: 'Students', icon: Users },
+    { to: '/caretaker/complaints', label: 'Complaints', icon: MessageSquareWarning },
+  ],
   student: [
     { to: '/student/home', label: 'My Room', icon: Home },
     { to: '/student/booking', label: 'Hostel booking', icon: ClipboardCheck },
@@ -74,13 +90,20 @@ export const NAVIGATION = {
   ],
 };
 
-/** Menu sections for the signed-in user; org management links appear when viewing a specific organisation. */
-export function getNavigation(role, viewingOrg) {
-  const sections = [{ items: NAVIGATION[role] || [] }];
+/** Drops links to optional roles the organisation has not enabled. */
+const forEnabledRoles = (items, enabledRoles = []) =>
+  items.filter((item) => !item.role || enabledRoles.includes(item.role));
+
+/**
+ * Menu sections for the signed-in user; org management links appear when viewing a specific organisation.
+ * `enabledRoles`: the optional staff roles enabled for the user's organisation.
+ */
+export function getNavigation(role, viewingOrg, enabledRoles = []) {
+  const sections = [{ items: forEnabledRoles(NAVIGATION[role] || [], enabledRoles) }];
   if (role === 'super_admin' && viewingOrg) {
     sections.push({
       title: `Viewing ${viewingOrg.code}`,
-      items: NAVIGATION.org_admin,
+      items: forEnabledRoles(NAVIGATION.org_admin, viewingOrg.enabledRoles),
     });
   }
   return sections;

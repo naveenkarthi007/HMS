@@ -106,6 +106,8 @@ Every demo account uses the password **`Password@123`**. In development builds t
 | Girls hostel manager | `girls.manager@git.edu` / `girls.manager@rce.edu` | Administers all female hostels & female students |
 | Warden (male) | `warden.male@git.edu` / `warden.male@rce.edu` | Assigned to both male hostels (BH1, BH2) |
 | Warden (female) | `warden.female@git.edu` / `warden.female@rce.edu` | Assigned to both female hostels (GH1, GH2) |
+| Mess manager | `mess.manager@git.edu` / `mess.manager@rce.edu` | Sets the mess menu of every hostel in the organisation. The role is enabled per organisation by the super admin (off for HUE in the seed) |
+| Caretaker | `caretaker@git.edu` / `caretaker@rce.edu` | Views rooms and students, handles complaints. Enabled per organisation like the mess manager |
 | Student (male) | `student01@git.edu` … `student20@git.edu` | 01–14 have a room, 15–20 are unallocated; `student16` has a pending hostel application, `student20` is a first-year who can apply |
 | Student (female) | `student21@git.edu` … `student40@git.edu` | 21–34 have a room, 35–40 are unallocated; `student36` has a pending application, `student40` can apply |
 

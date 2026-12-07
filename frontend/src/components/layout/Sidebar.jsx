@@ -83,7 +83,7 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
   const { data: bookingStatus } = useBookingStatus({ enabled: isStudent });
   const bookingClosed = isStudent && bookingStatus && bookingStatus.open === false;
 
-  let sections = getNavigation(user?.role, org);
+  let sections = getNavigation(user?.role, org, user?.organisation?.enabledRoles);
   if (bookingClosed) {
     sections = sections.map((sec) => ({
       ...sec,

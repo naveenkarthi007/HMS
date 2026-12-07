@@ -1,6 +1,8 @@
 /**
  * Demo data: 1 super admin, 5 organisations, and per organisation:
  * - 1 org admin, 2 hostel managers (boys/girls), 2 wardens (boys/girls)
+ * - 1 mess manager and 1 caretaker (both roles enabled for every organisation except the last one,
+ *   which shows the "role disabled" state)
  * - 6 hostels (3 boys + 3 girls), 120 rooms per hostel (720 rooms per org = 3,600 total)
  * - 3,000 students per org (1,500 male + 1,500 female = 15,000 students total)
  * - 2,000 active allocations per org (10,000 total active allocations) + vacated history
@@ -219,6 +221,7 @@ exports.seed = async function seed(knex) {
 
   for (const [orgIndex, org] of ORGANISATIONS.entries()) {
     // 2. Insert Organisation
+    const supportRolesEnabled = orgIndex < ORGANISATIONS.length - 1;
     const [organisationId] = await knex('organisations').insert({
       name: org.name,
       code: org.code,
@@ -228,6 +231,8 @@ exports.seed = async function seed(knex) {
       is_active: true,
       applications_open_male: true,
       applications_open_female: true,
+      mess_manager_enabled: supportRolesEnabled,
+      caretaker_enabled: supportRolesEnabled,
     });
 
     // 3. Staff Users
@@ -269,6 +274,33 @@ exports.seed = async function seed(knex) {
         is_active: 1,
       }),
     );
+
+    if (supportRolesEnabled) {
+      await knex('users').insert(
+        protectUser({
+          organisation_id: organisationId,
+          name: `${org.code} Mess Manager`,
+          email: `mess.manager@${org.domain}`,
+          password_hash: passwordHash,
+          role: 'mess_manager',
+          gender: 'male',
+          phone: `+91 9170${orgIndex}0 00001`,
+          is_active: 1,
+        }),
+      );
+      await knex('users').insert(
+        protectUser({
+          organisation_id: organisationId,
+          name: `${org.code} Caretaker`,
+          email: `caretaker@${org.domain}`,
+          password_hash: passwordHash,
+          role: 'caretaker',
+          gender: 'female',
+          phone: `+91 9170${orgIndex}0 00002`,
+          is_active: 1,
+        }),
+      );
+    }
 
     const [maleWardenId] = await knex('users').insert(
       protectUser({

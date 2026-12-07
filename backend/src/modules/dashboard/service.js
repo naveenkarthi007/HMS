@@ -3,7 +3,7 @@ const { Where } = require('../../utils/pagination');
 const { getManagedGender, isAdminRole } = require('../../utils/roles');
 const { decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { hostelScope, studentActiveRoomScope, wardenRoomMatchSql } = require('../hostels/service');
-const { localToday } = require('../../utils/dates');
+const { localToday, addDays } = require('../../utils/dates');
 
 const COMPLAINT_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 const ROOM_TYPES = ['single', 'double', 'quad'];
@@ -327,4 +327,97 @@ async function platform() {
   };
 }
 
-module.exports = { summary, platform };
+/** Mess manager: menu coverage for every hostel of the organisation. */
+async function messManagerSummary(user) {
+  const today = localToday();
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const weekEnd = addDays(today, 6);
+  const [hostels] = await pool.query(
+    `SELECT h.id, h.name, h.code, h.gender,
+            (SELECT COUNT(*) FROM mess_menus m
+              WHERE m.hostel_id = h.id AND m.date BETWEEN ? AND LAST_DAY(?)) AS daysThisMonth,
+            (SELECT COUNT(*) FROM mess_menus m WHERE m.hostel_id = h.id AND m.date BETWEEN ? AND ?) AS daysNextWeek,
+            EXISTS (SELECT 1 FROM mess_menus m WHERE m.hostel_id = h.id AND m.date = ?) AS hasToday
+       FROM hostels h
+      WHERE h.organisation_id = ? AND h.is_active = 1
+      ORDER BY h.name`,
+    [monthStart, monthStart, today, weekEnd, today, user.organisationId],
+  );
+  const rows = hostels.map((h) => ({
+    ...h,
+    daysThisMonth: Number(h.daysThisMonth),
+    daysNextWeek: Number(h.daysNextWeek),
+    missingNextWeek: 7 - Number(h.daysNextWeek),
+    hasToday: Boolean(h.hasToday),
+  }));
+  return {
+    role: user.role,
+    today,
+    hostels: rows,
+    totals: {
+      hostels: rows.length,
+      withTodayMenu: rows.filter((h) => h.hasToday).length,
+      missingNextWeek: rows.reduce((sum, h) => sum + h.missingNextWeek, 0),
+    },
+  };
+}
+
+/** Caretaker: rooms, residents and complaints of the organisation. */
+async function caretakerSummary(user) {
+  const [[rooms]] = await pool.query(
+    `SELECT COUNT(*) AS rooms, COALESCE(SUM(v.capacity), 0) AS beds, COALESCE(SUM(v.occupied), 0) AS occupied,
+            COALESCE(SUM(v.room_status = 'maintenance'), 0) AS maintenance
+       FROM v_room_occupancy v
+       JOIN hostels h ON h.id = v.hostel_id
+      WHERE v.organisation_id = ? AND h.is_active = 1`,
+    [user.organisationId],
+  );
+  const [[students]] = await pool.query(
+    `SELECT COUNT(*) AS residents FROM allocations a
+       JOIN students s ON s.id = a.student_id
+      WHERE a.status = 'active' AND s.organisation_id = ?`,
+    [user.organisationId],
+  );
+  const [complaintRows] = await pool.query(
+    'SELECT status, COUNT(*) AS count FROM complaints WHERE organisation_id = ? GROUP BY status',
+    [user.organisationId],
+  );
+  const complaints = Object.fromEntries(COMPLAINT_STATUSES.map((s) => [s, 0]));
+  for (const r of complaintRows) complaints[r.status] = Number(r.count);
+  const [recentComplaints] = await pool.query(
+    `SELECT c.id, c.title, c.category, c.priority, c.status, c.created_at AS createdAt, h.name AS hostelName
+       FROM complaints c JOIN hostels h ON h.id = c.hostel_id
+      WHERE c.organisation_id = ? AND c.status IN ('open', 'in_progress')
+      ORDER BY FIELD(c.priority, 'high', 'medium', 'low'), c.created_at DESC
+      LIMIT 5`,
+    [user.organisationId],
+  );
+  const beds = Number(rooms.beds);
+  const occupied = Number(rooms.occupied);
+  return {
+    role: user.role,
+    rooms: {
+      total: Number(rooms.rooms),
+      beds,
+      occupied,
+      available: beds - occupied,
+      maintenance: Number(rooms.maintenance),
+    },
+    residents: Number(students.residents),
+    complaints,
+    assignedToMe: (
+      await pool.query(
+        "SELECT COUNT(*) AS n FROM complaints WHERE organisation_id = ? AND assigned_to = ? AND status IN ('open', 'in_progress')",
+        [user.organisationId, user.id],
+      )
+    )[0][0].n,
+    recentComplaints,
+  };
+}
+
+/** Dashboard for the optional staff roles (mess manager, caretaker). */
+async function support(user) {
+  return user.role === 'mess_manager' ? messManagerSummary(user) : caretakerSummary(user);
+}
+
+module.exports = { summary, platform, support };

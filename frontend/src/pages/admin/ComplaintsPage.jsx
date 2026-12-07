@@ -6,6 +6,7 @@ import { useHostelOptions } from '../../hooks/useHostels';
 import { useWardens } from '../../hooks/useWardens';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
+import { useSupportStaff } from '../../hooks/useSupportStaff';
 import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
@@ -23,11 +24,17 @@ const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', hostelId: '', sta
 
 function UpdateComplaintModal({ complaint, onClose }) {
   const { user } = useAuth();
-  const { canManage: isAdmin, platformView } = useAccess();
+  const { canManage: isAdmin, canManageManagers, enabledRoles, platformView } = useAccess();
   const updateMutation = useUpdateComplaint();
   const { data: wardens } = useWardens(
     { hostelId: complaint?.hostelId, limit: 100, status: 'active' },
     { enabled: Boolean(isAdmin && complaint) },
+  );
+  // Caretakers can be given complaints too; only the org admin may list them.
+  const { data: caretakers } = useSupportStaff(
+    'caretaker',
+    { limit: 100, status: 'active' },
+    { enabled: Boolean(canManageManagers && enabledRoles.includes('caretaker') && complaint) },
   );
   const [form, setForm] = useState({ status: '', assignedTo: '' });
 
@@ -43,6 +50,9 @@ function UpdateComplaintModal({ complaint, onClose }) {
   const assigneeOptions = platformView ? [] : [{ value: String(user.id), label: `Me (${user.name})` }];
   for (const w of wardens?.data ?? []) {
     if (w.id !== user.id) assigneeOptions.push({ value: String(w.id), label: `${w.name} (warden)` });
+  }
+  for (const c of caretakers?.data ?? []) {
+    if (c.id !== user.id) assigneeOptions.push({ value: String(c.id), label: `${c.name} (caretaker)` });
   }
   if (complaint?.assignedTo && !assigneeOptions.some((o) => o.value === String(complaint.assignedTo))) {
     assigneeOptions.push({

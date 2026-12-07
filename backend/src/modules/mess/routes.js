@@ -3,7 +3,7 @@ const asyncHandler = require('../../utils/asyncHandler');
 const authenticate = require('../../middleware/authenticate');
 const authorize = require('../../middleware/authorize');
 const { validate } = require('../../middleware/validate');
-const { STAFF_ROLES } = require('../../utils/roles');
+const { STAFF_ROLES, MESS_MANAGER } = require('../../utils/roles');
 const { importBodySchema } = require('../../utils/importer');
 const controller = require('./controller');
 const v = require('./validation');
@@ -15,13 +15,13 @@ router.use(authenticate);
 // Declared before /:id. CSV of every row matching the same filters as the list.
 router.get(
   '/export',
-  authorize(...STAFF_ROLES, 'student'),
+  authorize(...STAFF_ROLES, MESS_MANAGER, 'student'),
   validate({ query: v.exportMonthSchema }),
   asyncHandler(controller.exportCsv),
 );
 router.post(
   '/import',
-  authorize(...STAFF_ROLES),
+  authorize(...STAFF_ROLES, MESS_MANAGER),
   validate({ body: importBodySchema }),
   asyncHandler(controller.importCsv),
 );
@@ -29,19 +29,19 @@ router.post(
 // Students always see their own hostel's menu; staff pass ?hostelId=.
 router.get(
   '/',
-  authorize(...STAFF_ROLES, 'student'),
+  authorize(...STAFF_ROLES, MESS_MANAGER, 'student'),
   validate({ query: v.monthQuerySchema }),
   asyncHandler(controller.month),
 );
 router.put(
   '/:hostelId/:date',
-  authorize(...STAFF_ROLES),
+  authorize(...STAFF_ROLES, MESS_MANAGER),
   validate({ params: v.dayParams, body: v.upsertMenuSchema }),
   asyncHandler(controller.upsert),
 );
 router.delete(
   '/:hostelId/:date',
-  authorize(...STAFF_ROLES),
+  authorize(...STAFF_ROLES, MESS_MANAGER),
   validate({ params: v.dayParams }),
   asyncHandler(controller.remove),
 );

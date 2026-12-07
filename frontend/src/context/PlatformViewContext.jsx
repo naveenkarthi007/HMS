@@ -7,8 +7,21 @@ import { getErrorMessage, setPlatformOrganisation } from '../api/client';
 
 const PlatformViewContext = createContext(null);
 
+/** Optional staff roles the organisation has enabled (from /auth or from an organisations list row). */
+const enabledRolesOf = (org) =>
+  org.enabledRoles ??
+  [org.messManagerEnabled && 'mess_manager', org.caretakerEnabled && 'caretaker'].filter(Boolean);
+
 const pick = (org) =>
-  org ? { id: org.id, name: org.name, code: org.code, logoVersion: org.logoVersion ?? null } : null;
+  org
+    ? {
+        id: org.id,
+        name: org.name,
+        code: org.code,
+        logoVersion: org.logoVersion ?? null,
+        enabledRoles: enabledRolesOf(org),
+      }
+    : null;
 
 /**
  * Which organisation a super admin is working in. Held in memory only; the API remembers it on
@@ -28,13 +41,15 @@ export function PlatformViewProvider({ children }) {
 
   const enter = useCallback(
     async (next, to = '/admin/dashboard') => {
+      let opened;
       try {
-        await authApi.setViewOrganisation(next.id);
+        opened = await authApi.setViewOrganisation(next.id);
       } catch (err) {
         toast.error(getErrorMessage(err, 'Could not open this organisation'));
         return;
       }
-      apply(next);
+      // The API's copy carries the organisation's current role switches.
+      apply(opened?.viewOrganisation || next);
       queryClient.removeQueries();
       navigate(to);
     },
@@ -55,7 +70,18 @@ export function PlatformViewProvider({ children }) {
   const restore = useCallback((next) => apply(next || null), [apply]);
   const reset = useCallback(() => apply(null), [apply]);
 
-  const value = useMemo(() => ({ org, enter, exit, restore, reset }), [org, enter, exit, restore, reset]);
+  /** After the super admin edits an organisation: refresh the open one (name, logo, role switches). */
+  const syncOrganisation = useCallback(
+    (updated) => {
+      if (updated && org?.id === updated.id) apply(updated);
+    },
+    [org, apply],
+  );
+
+  const value = useMemo(
+    () => ({ org, enter, exit, restore, reset, syncOrganisation }),
+    [org, enter, exit, restore, reset, syncOrganisation],
+  );
   return <PlatformViewContext.Provider value={value}>{children}</PlatformViewContext.Provider>;
 }
 

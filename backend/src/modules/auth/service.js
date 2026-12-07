@@ -16,6 +16,7 @@ const {
 } = require('./tokens');
 const sessions = require('./sessions');
 const { logoVersion } = require('../organisations/logo');
+const { ROLE_TOGGLE_COLUMN, enabledSupportRoles } = require('../../utils/roles');
 
 /**
  * Compared against when the email does not exist, with the same cost as real hashes,
@@ -33,6 +34,7 @@ async function findUserForAuth(where, param, conn = pool) {
     `SELECT u.id, u.organisation_id, u.name, u.email, u.password_hash, u.must_change_password, u.role, u.gender,
             u.phone, u.is_active, u.last_login_at, o.name AS organisation_name, o.code AS organisation_code,
             o.is_active AS organisation_active, o.logo_updated_at AS organisation_logo_updated_at,
+            o.mess_manager_enabled, o.caretaker_enabled,
             s.id AS student_id
        FROM users u
        LEFT JOIN organisations o ON o.id = u.organisation_id
@@ -62,6 +64,7 @@ function publicUser(row, assignmentSummary = null) {
           name: row.organisation_name,
           code: row.organisation_code,
           logoVersion: logoVersion(row.organisation_logo_updated_at),
+          enabledRoles: enabledSupportRoles(row),
         }
       : null,
   };
@@ -76,18 +79,22 @@ async function buildPublicUser(row) {
 
 async function viewOrganisationOf(role, viewOrganisationId) {
   if (role !== 'super_admin' || !viewOrganisationId) return null;
-  const [rows] = await pool.query('SELECT id, name, code, logo_updated_at FROM organisations WHERE id = ?', [
-    viewOrganisationId,
-  ]);
+  const [rows] = await pool.query(
+    'SELECT id, name, code, logo_updated_at, mess_manager_enabled, caretaker_enabled FROM organisations WHERE id = ?',
+    [viewOrganisationId],
+  );
   if (!rows[0]) return null;
-  const { logo_updated_at: updatedAt, ...org } = rows[0];
-  return { ...org, logoVersion: logoVersion(updatedAt) };
+  const { logo_updated_at: updatedAt, id, name, code } = rows[0];
+  return { id, name, code, logoVersion: logoVersion(updatedAt), enabledRoles: enabledSupportRoles(rows[0]) };
 }
 
 function assertCanSignIn(row) {
   if (!row.is_active) throw new AppError(403, 'ACCOUNT_DISABLED', 'Your account has been deactivated');
   if (row.role !== 'super_admin' && !row.organisation_active) {
     throw new AppError(403, 'ORGANISATION_DISABLED', 'Your organisation is currently inactive');
+  }
+  if (ROLE_TOGGLE_COLUMN[row.role] && !row[ROLE_TOGGLE_COLUMN[row.role]]) {
+    throw new AppError(403, 'ROLE_DISABLED', 'This role is not enabled for your organisation');
   }
 }
 

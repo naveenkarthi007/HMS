@@ -12,6 +12,8 @@ export const ROLE_HOME = {
   boys_hostel_manager: '/admin/dashboard',
   girls_hostel_manager: '/admin/dashboard',
   warden: '/warden/dashboard',
+  mess_manager: '/mess-manager/dashboard',
+  caretaker: '/caretaker/dashboard',
   student: '/student/home',
 };
 

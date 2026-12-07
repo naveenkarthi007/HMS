@@ -51,7 +51,23 @@ const orgSchema = z.object({
     .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Enter a valid email'),
   contactPhone: optionalPhone,
   isActive: z.boolean(),
+  messManagerEnabled: z.boolean(),
+  caretakerEnabled: z.boolean(),
 });
+
+/** Optional staff roles the super admin switches on or off per organisation. */
+const OPTIONAL_ROLES = [
+  {
+    key: 'messManagerEnabled',
+    label: 'Mess manager',
+    description: 'Plans the mess menu of every hostel',
+  },
+  {
+    key: 'caretakerEnabled',
+    label: 'Caretaker',
+    description: 'Views rooms and students, handles complaints',
+  },
+];
 
 const adminSchema = z.object({
   name: requiredText('Name'),
@@ -65,6 +81,7 @@ function OrganisationFormModal({ open, onClose, organisation }) {
   const isEdit = Boolean(organisation);
   const createMutation = useCreateOrganisation();
   const updateMutation = useUpdateOrganisation();
+  const { syncOrganisation } = usePlatformView();
   const {
     register,
     handleSubmit,
@@ -82,6 +99,8 @@ function OrganisationFormModal({ open, onClose, organisation }) {
       contactEmail: organisation?.contactEmail ?? '',
       contactPhone: organisation?.contactPhone ?? '',
       isActive: organisation?.isActive ?? true,
+      messManagerEnabled: organisation?.messManagerEnabled ?? false,
+      caretakerEnabled: organisation?.caretakerEnabled ?? false,
     });
   }, [open, organisation, reset]);
 
@@ -89,7 +108,7 @@ function OrganisationFormModal({ open, onClose, organisation }) {
     const body = emptyToNull({ ...values, code: values.code.toUpperCase() });
     try {
       if (isEdit) {
-        await updateMutation.mutateAsync({ id: organisation.id, ...body });
+        syncOrganisation(await updateMutation.mutateAsync({ id: organisation.id, ...body }));
         toast.success('Organisation updated');
       } else {
         await createMutation.mutateAsync(body);
@@ -140,6 +159,15 @@ function OrganisationFormModal({ open, onClose, organisation }) {
           className="sm:col-span-2"
           {...register('isActive')}
         />
+        <fieldset className="space-y-3 rounded-xl border border-gray-200 p-3 sm:col-span-2">
+          <legend className="px-1 text-sm font-medium text-gray-700">Optional staff roles</legend>
+          <p className="text-xs text-gray-500">
+            When a role is off, its users cannot sign in and the organisation admin cannot add new ones.
+          </p>
+          {OPTIONAL_ROLES.map((role) => (
+            <Checkbox key={role.key} label={role.label} description={role.description} {...register(role.key)} />
+          ))}
+        </fieldset>
       </form>
     </Modal>
   );
@@ -345,9 +373,21 @@ export default function OrganisationsPage() {
   const { data, isLoading, isFetching } = useOrganisations(filters);
   const deleteMutation = useDeleteOrganisation();
   const statusMutation = useUpdateOrganisation();
-  const { enter } = usePlatformView();
+  const { enter, syncOrganisation } = usePlatformView();
   // Set by RoleRoute when an organisation page was opened without choosing an organisation first.
   const needOrganisation = Boolean(useLocation().state?.needOrganisation);
+
+  const roleMutation = useUpdateOrganisation();
+  const setRoleEnabled = (o, role, enabled) =>
+    roleMutation.mutate(
+      { id: o.id, [role.key]: enabled },
+      {
+        onSuccess: (updated) => {
+          syncOrganisation(updated);
+          toast.success(`${role.label} role ${enabled ? 'enabled' : 'disabled'} for ${o.name}`);
+        },
+      },
+    );
 
   const setActive = (o, isActive) =>
     statusMutation.mutate(
@@ -495,6 +535,28 @@ export default function OrganisationsPage() {
                     <p className="text-[11px] text-gray-500">Admins</p>
                     <p className="mt-0.5 text-base font-semibold tabular-nums text-gray-900">{o.adminCount ?? 0}</p>
                   </div>
+                </div>
+
+                <div className="mt-3 space-y-2 rounded-xl border border-gray-100 p-2.5">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">Optional roles</p>
+                  {OPTIONAL_ROLES.map((role) => (
+                    <div key={role.key} className="flex items-center justify-between gap-2 text-xs text-gray-700">
+                      <span>{role.label}</span>
+                      <Toggle
+                        size="sm"
+                        checked={o[role.key]}
+                        onChange={(next) => setRoleEnabled(o, role, next)}
+                        onLabel="Enabled"
+                        offLabel="Disabled"
+                        loading={
+                          roleMutation.isPending &&
+                          roleMutation.variables?.id === o.id &&
+                          role.key in (roleMutation.variables ?? {})
+                        }
+                        ariaLabel={`${o[role.key] ? 'Disable' : 'Enable'} the ${role.label.toLowerCase()} role for ${o.name}`}
+                      />
+                    </div>
+                  ))}
                 </div>
               </div>
 
