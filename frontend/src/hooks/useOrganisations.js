@@ -22,6 +22,10 @@ export const useCreateOrganisation = () => useResourceMutation(organisationsApi.
 export const useUpdateOrganisation = () =>
   useResourceMutation(({ id, ...body }) => organisationsApi.update(id, body), KEYS);
 export const useDeleteOrganisation = () => useResourceMutation((id) => organisationsApi.remove(id), KEYS);
+export const useSetOrganisationLogo = () =>
+  useResourceMutation(({ id, image }) => organisationsApi.setLogo(id, image), KEYS, { silent: true });
+export const useRemoveOrganisationLogo = () =>
+  useResourceMutation((id) => organisationsApi.removeLogo(id), KEYS, { silent: true });
 export const useCreateOrgAdmin = () =>
   useResourceMutation(({ organisationId, ...body }) => organisationsApi.createAdmin(organisationId, body), KEYS);
 export const useUpdateOrgAdmin = () =>

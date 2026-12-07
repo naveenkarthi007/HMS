@@ -1,6 +1,7 @@
 const { pool } = require('../../config/db');
 const { Where } = require('../../utils/pagination');
 const { getManagedGender, isAdminRole } = require('../../utils/roles');
+const { decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { hostelScope, studentActiveRoomScope, wardenRoomMatchSql } = require('../hostels/service');
 
 const COMPLAINT_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
@@ -319,7 +320,7 @@ async function platform() {
       occupancyRate: o.beds ? Math.round((o.occupied / o.beds) * 100) : 0,
     })),
     usersByRole,
-    orgAdmins: orgAdmins.map((a) => ({ ...a, isActive: Boolean(a.isActive) })),
+    orgAdmins: orgAdmins.map((a) => ({ ...decryptFields(a, USER_CONTACT_FIELDS), isActive: Boolean(a.isActive) })),
     recentActivity,
   };
 }

@@ -31,6 +31,8 @@ import { GENDER_OPTIONS, formatDateTime } from '../../lib/format';
 import { email, emptyToNull, optionalPhone, passwordSchema, requiredText } from '../../lib/validation';
 import { applyServerErrors } from '../../lib/forms';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import OrgLogo from '../../components/ui/OrgLogo';
+import OrganisationLogoField from './OrganisationLogoField';
 
 const DEFAULTS = { page: 1, limit: 10, search: '', status: '' };
 
@@ -116,6 +118,11 @@ function OrganisationFormModal({ open, onClose, organisation }) {
       }
     >
       <form id="org-form" onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
+        {isEdit ? (
+          <OrganisationLogoField organisation={organisation} />
+        ) : (
+          <p className="text-xs text-gray-500 sm:col-span-2">You can add a logo after creating the organisation.</p>
+        )}
         <Input label="Name" required className="sm:col-span-2" error={errors.name?.message} {...register('name')} />
         <Input label="Code" required placeholder="GIT" error={errors.code?.message} {...register('code')} />
         <Input label="Contact phone" error={errors.contactPhone?.message} {...register('contactPhone')} />
@@ -142,6 +149,9 @@ function AdminsModal({ organisation, onClose }) {
   const { data: admins, isLoading } = useOrganisationAdmins(organisation?.id);
   const createMutation = useCreateOrgAdmin();
   const updateMutation = useUpdateOrgAdmin();
+  const [tab, setTab] = useState('list');
+  const [editingAdmin, setEditingAdmin] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', phone: '' });
   const {
     register,
     handleSubmit,
@@ -154,7 +164,11 @@ function AdminsModal({ organisation, onClose }) {
   });
 
   useEffect(() => {
-    if (organisation) reset({ name: '', email: '', password: '', gender: '', phone: '' });
+    if (organisation) {
+      setTab('list');
+      setEditingAdmin(null);
+      reset({ name: '', email: '', password: '', gender: '', phone: '' });
+    }
   }, [organisation, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
@@ -162,6 +176,7 @@ function AdminsModal({ organisation, onClose }) {
       await createMutation.mutateAsync({ organisationId: organisation.id, ...emptyToNull(values) });
       toast.success('Organisation admin created');
       reset({ name: '', email: '', password: '', gender: '', phone: '' });
+      setTab('list');
     } catch (err) {
       applyServerErrors(err, setError);
     }
@@ -173,58 +188,153 @@ function AdminsModal({ organisation, onClose }) {
       { onSuccess: () => toast.success(admin.isActive ? 'Admin deactivated' : 'Admin activated') },
     );
 
+  const startEdit = (admin) => {
+    setEditingAdmin(admin);
+    setEditForm({ name: admin.name ?? '', phone: admin.phone ?? '' });
+  };
+
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    if (!editForm.name.trim()) {
+      toast.error('Name is required');
+      return;
+    }
+    try {
+      await updateMutation.mutateAsync({
+        organisationId: organisation.id,
+        adminId: editingAdmin.id,
+        name: editForm.name.trim(),
+        phone: editForm.phone.trim() === '' ? null : editForm.phone.trim(),
+      });
+      toast.success('Admin updated');
+      setEditingAdmin(null);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Could not update admin');
+    }
+  };
+
   return (
     <Modal open={Boolean(organisation)} onClose={onClose} size="lg" title={`Admins · ${organisation?.name ?? ''}`}>
-      <div className="space-y-6">
-        {isLoading ? (
-          <div className="flex justify-center py-6">
-            <Spinner />
-          </div>
-        ) : admins?.length ? (
-          <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100">
-            {admins.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
-                <div>
-                  <p className="font-medium text-gray-900">{a.name}</p>
-                  <p className="text-xs text-gray-500">
-                    {a.email} · last sign-in {formatDateTime(a.lastLoginAt)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Toggle
-                    checked={a.isActive}
-                    onChange={() => toggleActive(a)}
-                    loading={updateMutation.isPending && updateMutation.variables?.adminId === a.id}
-                    ariaLabel={`${a.isActive ? 'Deactivate' : 'Activate'} ${a.name}`}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">No admins yet. Create the first one below.</p>
-        )}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
+          <button
+            type="button"
+            onClick={() => setTab('list')}
+            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+              tab === 'list' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            Admins ({admins?.length ?? 0})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingAdmin(null);
+              setTab('add');
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+              tab === 'add' ? 'bg-primary-50 text-primary-700' : 'text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            <Plus className="h-4 w-4" />
+            Add admin
+          </button>
+        </div>
 
-        <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-gray-100 p-4" noValidate>
-          <p className="text-sm font-semibold text-gray-900">Add an organisation admin</p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input label="Full name" required error={errors.name?.message} {...register('name')} />
-            <Input label="Email" type="email" required error={errors.email?.message} {...register('email')} />
-            <Input
-              label="Password"
-              type="password"
-              autoComplete="new-password"
-              required
-              error={errors.password?.message}
-              {...register('password')}
-            />
-            <Input label="Phone" error={errors.phone?.message} {...register('phone')} />
-            <Select label="Gender" placeholder="Prefer not to say" options={GENDER_OPTIONS} {...register('gender')} />
-          </div>
-          <Button type="submit" icon={Plus} loading={isSubmitting}>
-            Create admin
-          </Button>
-        </form>
+        {tab === 'list' ? (
+          isLoading ? (
+            <div className="flex justify-center py-6">
+              <Spinner />
+            </div>
+          ) : admins?.length ? (
+            <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100">
+              {admins.map((a) => (
+                <li key={a.id} className="px-4 py-3 text-sm">
+                  {editingAdmin?.id === a.id ? (
+                    <form onSubmit={saveEdit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <Input
+                        label="Full name"
+                        required
+                        value={editForm.name}
+                        onChange={(e) => setEditForm((f) => ({ ...f, name: e.target.value }))}
+                      />
+                      <Input
+                        label="Phone number"
+                        value={editForm.phone}
+                        onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                      />
+                      <div className="flex justify-end gap-2 sm:col-span-2">
+                        <Button type="button" variant="secondary" size="sm" onClick={() => setEditingAdmin(null)}>
+                          Cancel
+                        </Button>
+                        <Button type="submit" size="sm" loading={updateMutation.isPending}>
+                          Save
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-gray-900">{a.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {a.email}
+                          {a.phone ? ` · ${a.phone}` : ''} · last sign-in {formatDateTime(a.lastLoginAt)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title="Edit admin"
+                          aria-label={`Edit ${a.name}`}
+                          onClick={() => startEdit(a)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Toggle
+                          checked={a.isActive}
+                          onChange={() => toggleActive(a)}
+                          loading={updateMutation.isPending && updateMutation.variables?.adminId === a.id}
+                          ariaLabel={`${a.isActive ? 'Deactivate' : 'Activate'} ${a.name}`}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+              No admins yet. Switch to &ldquo;Add admin&rdquo; to create the first one.
+            </p>
+          )
+        ) : (
+          <form onSubmit={onSubmit} className="space-y-4 rounded-xl border border-gray-100 p-4" noValidate>
+            <p className="text-sm font-semibold text-gray-900">Add an organisation admin</p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Input label="Full name" required error={errors.name?.message} {...register('name')} />
+              <Input label="Email" type="email" required error={errors.email?.message} {...register('email')} />
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="new-password"
+                required
+                error={errors.password?.message}
+                {...register('password')}
+              />
+              <Input label="Phone" error={errors.phone?.message} {...register('phone')} />
+              <Select label="Gender" placeholder="Prefer not to say" options={GENDER_OPTIONS} {...register('gender')} />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setTab('list')}>
+                Cancel
+              </Button>
+              <Button type="submit" icon={Plus} loading={isSubmitting}>
+                Create admin
+              </Button>
+            </div>
+          </form>
+        )}
       </div>
     </Modal>
   );
@@ -339,9 +449,7 @@ export default function OrganisationsPage() {
               <div>
                 <div className="flex items-start justify-between gap-3 border-b border-gray-100 pb-3.5">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
-                      <Building2 className="h-5 w-5" />
-                    </div>
+                    <OrgLogo org={o} size="md" />
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-semibold text-gray-900">{o.name}</h3>
                       <div className="mt-1 flex items-center gap-1.5">

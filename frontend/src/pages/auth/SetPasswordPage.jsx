@@ -10,6 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { passwordSchema } from '../../lib/validation';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
+import OrgLogo from '../../components/ui/OrgLogo';
 
 const schema = z
   .object({
@@ -57,9 +58,16 @@ export default function SetPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-soft-lg">
-            <KeyRound className="h-6 w-6" />
-          </div>
+          {user?.organisation ? (
+            <div className="mb-4 flex flex-col items-center gap-2">
+              <OrgLogo org={user.organisation} size="lg" />
+              <p className="text-sm font-medium text-gray-700">{user.organisation.name}</p>
+            </div>
+          ) : (
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-soft-lg">
+              <KeyRound className="h-6 w-6" />
+            </div>
+          )}
           <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Choose your own password</h1>
           <p className="mt-1 text-sm text-gray-500">
             Hi {user?.name?.split(' ')[0]}, your password was set by the hostel office. Choose a new one that only you

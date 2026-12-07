@@ -7,6 +7,7 @@ import { usePlatformView } from '../../context/PlatformViewContext';
 import { ROLE_LABELS, initials } from '../../lib/format';
 import ChangePasswordModal from './ChangePasswordModal';
 import OrgSwitcher from './OrgSwitcher';
+import OrgLogo from '../ui/OrgLogo';
 
 export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
   const { user, logout } = useAuth();
@@ -40,8 +41,6 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
   };
 
   const isSuper = user?.role === 'super_admin';
-  const orgName = user?.organisation?.name || (org ? org.name : 'Platform administration');
-  const orgCode = user?.organisation?.code || org?.code;
 
   return (
     <header className="sticky top-0 z-20 flex h-16 w-full items-center gap-3 border-b border-gray-200 bg-white/90 px-3 backdrop-blur sm:px-6">
@@ -62,17 +61,10 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
         {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
       </button>
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-gray-900">{orgName}</p>
-        {orgCode ? (
-          <p className="truncate text-xs text-gray-500">
-            Code: {orgCode}
-            {isSuper && ' · platform admin access'}
-          </p>
-        ) : (
-          isSuper && <p className="truncate text-xs text-gray-500">All organisations</p>
-        )}
-      </div>
+      {(user?.organisation || org) && (
+        <OrgLogo org={user?.organisation || org} size="sm" className="lg:hidden" />
+      )}
+      <div className="min-w-0 flex-1" />
 
       {isSuper && <OrgSwitcher />}
 

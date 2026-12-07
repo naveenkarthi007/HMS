@@ -7,7 +7,8 @@ import { getErrorMessage, setPlatformOrganisation } from '../api/client';
 
 const PlatformViewContext = createContext(null);
 
-const pick = (org) => (org ? { id: org.id, name: org.name, code: org.code } : null);
+const pick = (org) =>
+  org ? { id: org.id, name: org.name, code: org.code, logoVersion: org.logoVersion ?? null } : null;
 
 /**
  * Which organisation a super admin is working in. Held in memory only; the API remembers it on

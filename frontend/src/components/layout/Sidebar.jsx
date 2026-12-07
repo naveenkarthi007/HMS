@@ -6,6 +6,7 @@ import { useBookingStatus } from '../../hooks/useApplications';
 import { getNavigation } from '../../routes/navigation';
 import { ROLE_LABELS } from '../../lib/format';
 import OrgSwitcher from './OrgSwitcher';
+import OrgLogo from '../ui/OrgLogo';
 
 function NavItems({ sections, collapsed, onNavigate }) {
   return (
@@ -43,6 +44,23 @@ function NavItems({ sections, collapsed, onNavigate }) {
 }
 
 function Brand({ collapsed }) {
+  const { user } = useAuth();
+  const { org: viewing } = usePlatformView();
+  const organisation = user?.organisation || viewing;
+  if (organisation) {
+    return (
+      <div className={`flex h-16 items-center gap-2.5 px-5 ${collapsed ? 'justify-center px-0' : ''}`}>
+        <OrgLogo org={organisation} size="md" className={collapsed ? 'max-w-[3.25rem]' : ''} />
+        {!collapsed && (
+          <div className="min-w-0 leading-tight">
+            <p className="line-clamp-2 text-sm font-semibold text-gray-900" title={organisation.name}>
+              {organisation.name}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className={`flex h-16 items-center gap-2.5 px-5 ${collapsed ? 'justify-center px-0' : ''}`}>
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-600 text-white shadow-sm">
@@ -50,7 +68,7 @@ function Brand({ collapsed }) {
       </div>
       {!collapsed && (
         <div className="leading-tight">
-          <p className="text-sm font-semibold text-gray-900">HostelHub</p>
+          <p className="text-sm font-semibold text-gray-900">Hostel</p>
           <p className="text-xs text-gray-500">Management System</p>
         </div>
       )}

@@ -15,6 +15,7 @@ const {
   readSessionId,
 } = require('./tokens');
 const sessions = require('./sessions');
+const { logoVersion } = require('../organisations/logo');
 
 /**
  * Compared against when the email does not exist, with the same cost as real hashes,
@@ -31,7 +32,8 @@ async function findUserForAuth(where, param, conn = pool) {
   const [rows] = await conn.query(
     `SELECT u.id, u.organisation_id, u.name, u.email, u.password_hash, u.must_change_password, u.role, u.gender,
             u.phone, u.is_active, u.last_login_at, o.name AS organisation_name, o.code AS organisation_code,
-            o.is_active AS organisation_active, s.id AS student_id
+            o.is_active AS organisation_active, o.logo_updated_at AS organisation_logo_updated_at,
+            s.id AS student_id
        FROM users u
        LEFT JOIN organisations o ON o.id = u.organisation_id
        LEFT JOIN students s ON s.user_id = u.id
@@ -55,7 +57,12 @@ function publicUser(row, assignmentSummary = null) {
     lastLoginAt: row.last_login_at,
     mustChangePassword: Boolean(row.must_change_password),
     organisation: row.organisation_id
-      ? { id: row.organisation_id, name: row.organisation_name, code: row.organisation_code }
+      ? {
+          id: row.organisation_id,
+          name: row.organisation_name,
+          code: row.organisation_code,
+          logoVersion: logoVersion(row.organisation_logo_updated_at),
+        }
       : null,
   };
 }
@@ -69,8 +76,12 @@ async function buildPublicUser(row) {
 
 async function viewOrganisationOf(role, viewOrganisationId) {
   if (role !== 'super_admin' || !viewOrganisationId) return null;
-  const [rows] = await pool.query('SELECT id, name, code FROM organisations WHERE id = ?', [viewOrganisationId]);
-  return rows[0] || null;
+  const [rows] = await pool.query('SELECT id, name, code, logo_updated_at FROM organisations WHERE id = ?', [
+    viewOrganisationId,
+  ]);
+  if (!rows[0]) return null;
+  const { logo_updated_at: updatedAt, ...org } = rows[0];
+  return { ...org, logoVersion: logoVersion(updatedAt) };
 }
 
 function assertCanSignIn(row) {

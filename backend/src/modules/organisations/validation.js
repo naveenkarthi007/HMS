@@ -30,6 +30,11 @@ const listOrganisationsSchema = listQuery.extend({
 
 const adminParams = z.object({ id, adminId: id });
 
+/** Logo upload as a data URL (the service checks type, signature and the 10 MB limit). */
+const logoSchema = z.object({
+  image: z.string().min(1, 'Choose an image').max(15_000_000, 'The logo must be 10 MB or smaller'),
+});
+
 const createAdminSchema = z.object({
   name: z.string().trim().min(2, 'Name is required').max(120),
   email: z.string().trim().toLowerCase().email('Enter a valid email').max(150),
@@ -69,6 +74,7 @@ module.exports = {
   updateOrganisationSchema,
   listOrganisationsSchema,
   adminParams,
+  logoSchema,
   createAdminSchema,
   updateAdminSchema,
   organisationImportRow,

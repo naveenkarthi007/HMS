@@ -8,19 +8,22 @@ const { logAudit } = require('../audit/service');
 const { revokeUserSessions } = require('../auth/sessions');
 const { phoneColumns, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { organisationImportRow } = require('./validation');
+const { logoVersion } = require('./logo');
 
 const SORTS = { name: 'o.name', code: 'o.code', createdAt: 'o.created_at' };
 
 const SELECT = `
   SELECT o.id, o.name, o.code, o.address, o.contact_email AS contactEmail, o.contact_phone AS contactPhone,
-         o.is_active AS isActive, o.created_at AS createdAt, o.updated_at AS updatedAt,
+         o.is_active AS isActive, o.logo_updated_at AS logoUpdatedAt, o.created_at AS createdAt, o.updated_at AS updatedAt,
          (SELECT COUNT(*) FROM hostels h WHERE h.organisation_id = o.id) AS hostelCount,
          (SELECT COUNT(*) FROM students s WHERE s.organisation_id = o.id) AS studentCount,
          (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'org_admin') AS adminCount
     FROM organisations o`;
 
 function normalise(row) {
-  return row && { ...row, isActive: Boolean(row.isActive) };
+  if (!row) return row;
+  const { logoUpdatedAt, ...rest } = row;
+  return { ...rest, isActive: Boolean(row.isActive), logoVersion: logoVersion(logoUpdatedAt) };
 }
 
 async function list(query) {

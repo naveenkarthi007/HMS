@@ -21,6 +21,8 @@ router.post('/', validate({ body: v.createOrganisationSchema }), asyncHandler(co
 router.get('/:id', validate({ params: idParam }), asyncHandler(controller.getById));
 router.patch('/:id', validate({ params: idParam, body: v.updateOrganisationSchema }), asyncHandler(controller.update));
 router.delete('/:id', validate({ params: idParam }), asyncHandler(controller.remove));
+router.put('/:id/logo', validate({ params: idParam, body: v.logoSchema }), asyncHandler(controller.setLogo));
+router.delete('/:id/logo', validate({ params: idParam }), asyncHandler(controller.removeLogo));
 router.get('/:id/admins', validate({ params: idParam }), asyncHandler(controller.listAdmins));
 router.post(
   '/:id/admins',

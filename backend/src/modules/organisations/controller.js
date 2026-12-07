@@ -1,4 +1,5 @@
 const service = require('./service');
+const logo = require('./logo');
 const { sendList, sendData } = require('../../utils/pagination');
 const { sendCsv, fmt } = require('../../utils/exporter');
 
@@ -22,6 +23,14 @@ async function update(req, res) {
 async function remove(req, res) {
   await service.remove(req.user, req.params.id);
   sendData(res, { deleted: true });
+}
+
+async function setLogo(req, res) {
+  sendData(res, await logo.setLogo(req.user, req.params.id, req.body));
+}
+
+async function removeLogo(req, res) {
+  sendData(res, await logo.removeLogo(req.user, req.params.id));
 }
 
 async function listAdmins(req, res) {
@@ -56,4 +65,6 @@ async function importCsv(req, res) {
   sendData(res, await service.importCsv(req.user, req.body), 201);
 }
 
-module.exports = { list, getById, create, update, remove, listAdmins, createAdmin, updateAdmin, exportCsv, importCsv };
+module.exports = {
+  setLogo,
+  removeLogo, list, getById, create, update, remove, listAdmins, createAdmin, updateAdmin, exportCsv, importCsv };

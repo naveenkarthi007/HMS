@@ -31,6 +31,7 @@ const messRoutes = require('./modules/mess/routes');
 const applicationRoutes = require('./modules/applications/routes');
 const outingRoutes = require('./modules/outings/routes');
 const auditRoutes = require('./modules/audit/routes');
+const brandingRoutes = require('./modules/branding/routes');
 
 /** The API is served at /api/v1 and, behind the production reverse proxy, at /hostel/api/v1. */
 const API_PREFIXES = ['/api/v1', '/hostel/api/v1'];
@@ -99,10 +100,15 @@ app.use((req, res, next) => {
   next();
 });
 
-// JSON bodies only. CSV imports get a larger limit; everything else stays small.
+// JSON bodies only. CSV imports and logo uploads get larger limits; everything else stays small.
 const smallJson = express.json({ limit: '256kb' });
 const largeJson = express.json({ limit: '2mb' });
-app.use((req, res, next) => (/\/import\/?$/.test(req.path) ? largeJson : smallJson)(req, res, next));
+const logoJson = express.json({ limit: '15mb' });
+app.use((req, res, next) => {
+  if (/\/logo\/?$/.test(req.path)) return logoJson(req, res, next);
+  if (/\/import\/?$/.test(req.path)) return largeJson(req, res, next);
+  return smallJson(req, res, next);
+});
 app.use(cookieParser());
 app.use((req, res, next) => {
   if (req.cookies) {
@@ -158,6 +164,7 @@ api.use('/mess', messRoutes);
 api.use('/applications', applicationRoutes);
 api.use('/outings', outingRoutes);
 api.use('/audit-logs', auditRoutes);
+api.use('/branding', brandingRoutes);
 
 app.use(API_PREFIXES, api);
 

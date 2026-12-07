@@ -79,7 +79,7 @@ export default function LoginPage() {
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-soft-lg">
             <Building2 className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Sign in to HostelHub</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Sign in</h1>
           <p className="mt-1 text-sm text-gray-500">Hostel management for colleges and institutes</p>
         </div>
 

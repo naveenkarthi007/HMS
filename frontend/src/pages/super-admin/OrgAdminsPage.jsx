@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Building2, Mail, Phone, Plus, UserCog } from 'lucide-react';
+import { Building2, Mail, Pencil, Phone, Plus, UserCog } from 'lucide-react';
 import { usePlatformOverview } from '../../hooks/useDashboard';
 import { useCreateOrgAdmin, useOrganisations, useUpdateOrgAdmin } from '../../hooks/useOrganisations';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
@@ -13,7 +13,7 @@ import Badge, { StatusBadge } from '../../components/ui/Badge';
 import Toggle from '../../components/ui/Toggle';
 import EmptyState from '../../components/ui/EmptyState';
 import Modal from '../../components/ui/Modal';
-import Input from '../../components/ui/Input';
+import Input, { Checkbox } from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import { GENDER_OPTIONS, formatDateTime } from '../../lib/format';
 import { email, emptyToNull, optionalPhone, passwordSchema, requiredText } from '../../lib/validation';
@@ -26,6 +26,12 @@ const adminSchema = z.object({
   password: passwordSchema,
   gender: z.string(),
   phone: optionalPhone,
+});
+
+const editAdminSchema = z.object({
+  name: requiredText('Name'),
+  phone: optionalPhone,
+  isActive: z.boolean(),
 });
 
 function NewOrgAdminModal({ open, onClose, orgOptions }) {
@@ -101,6 +107,71 @@ function NewOrgAdminModal({ open, onClose, orgOptions }) {
   );
 }
 
+function EditOrgAdminModal({ admin, onClose }) {
+  const updateMutation = useUpdateOrgAdmin();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(editAdminSchema),
+    defaultValues: { name: '', phone: '', isActive: true },
+  });
+
+  useEffect(() => {
+    if (admin) {
+      reset({
+        name: admin.name ?? '',
+        phone: admin.phone ?? '',
+        isActive: admin.isActive ?? true,
+      });
+    }
+  }, [admin, reset]);
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!admin?.organisationId) return;
+    try {
+      await updateMutation.mutateAsync({
+        organisationId: admin.organisationId,
+        adminId: admin.id,
+        name: values.name,
+        phone: values.phone.trim() === '' ? null : values.phone.trim(),
+        isActive: values.isActive,
+      });
+      toast.success('Organisation admin updated');
+      onClose();
+    } catch (err) {
+      applyServerErrors(err, setError);
+    }
+  });
+
+  return (
+    <Modal
+      open={Boolean(admin)}
+      onClose={onClose}
+      title={`Edit admin · ${admin?.name ?? ''}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="edit-org-admin-form" loading={isSubmitting}>
+            Save changes
+          </Button>
+        </>
+      }
+    >
+      <form id="edit-org-admin-form" onSubmit={onSubmit} className="grid grid-cols-1 gap-4" noValidate>
+        <Input label="Full name" required error={errors.name?.message} {...register('name')} />
+        <Input label="Phone number" error={errors.phone?.message} {...register('phone')} />
+        <Checkbox label="Active" description="Inactive admins cannot sign in" {...register('isActive')} />
+      </form>
+    </Modal>
+  );
+}
+
 const DEFAULT_FILTERS = { search: '', organisationId: '', status: '' };
 
 export default function OrgAdminsPage() {
@@ -109,6 +180,7 @@ export default function OrgAdminsPage() {
   const updateMutation = useUpdateOrgAdmin();
   const [filters, setFiltersState] = useState(DEFAULT_FILTERS);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
 
   const setFilters = (patch) => setFiltersState((prev) => ({ ...prev, ...patch }));
   const resetFilters = () => setFiltersState(DEFAULT_FILTERS);
@@ -251,8 +323,19 @@ export default function OrgAdminsPage() {
                 </div>
               </div>
 
-              <div className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-400">
-                Last sign-in: {formatDateTime(a.lastLoginAt)}
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-400">
+                <span>Last sign-in: {formatDateTime(a.lastLoginAt)}</span>
+                {a.organisationId && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Edit admin"
+                    aria-label={`Edit ${a.name}`}
+                    onClick={() => setEditing(a)}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </Card>
           ))}
@@ -260,6 +343,7 @@ export default function OrgAdminsPage() {
       )}
 
       <NewOrgAdminModal open={modalOpen} onClose={() => setModalOpen(false)} orgOptions={orgOptions} />
+      <EditOrgAdminModal admin={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }
