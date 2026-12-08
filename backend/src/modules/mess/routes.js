@@ -26,7 +26,7 @@ router.post(
   asyncHandler(controller.importCsv),
 );
 
-// Students always see their own hostel's menu; staff pass ?hostelId=.
+// Students always see their own hostel side's menu; staff pass ?gender=male|female.
 router.get(
   '/',
   authorize(...STAFF_ROLES, MESS_MANAGER, 'student'),
@@ -34,13 +34,13 @@ router.get(
   asyncHandler(controller.month),
 );
 router.put(
-  '/:hostelId/:date',
+  '/:gender/:date',
   authorize(...STAFF_ROLES, MESS_MANAGER),
   validate({ params: v.dayParams, body: v.upsertMenuSchema }),
   asyncHandler(controller.upsert),
 );
 router.delete(
-  '/:hostelId/:date',
+  '/:gender/:date',
   authorize(...STAFF_ROLES, MESS_MANAGER),
   validate({ params: v.dayParams }),
   asyncHandler(controller.remove),

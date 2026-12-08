@@ -2,7 +2,7 @@ const { pool } = require('../../config/db');
 const { Where } = require('../../utils/pagination');
 const { getManagedGender, isAdminRole } = require('../../utils/roles');
 const { decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
-const { hostelScope, studentActiveRoomScope, wardenRoomMatchSql } = require('../hostels/service');
+const { hostelScope, roomScope, studentActiveRoomScope, wardenRoomMatchSql } = require('../hostels/service');
 const { localToday, addDays } = require('../../utils/dates');
 
 const COMPLAINT_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
@@ -327,70 +327,90 @@ async function platform() {
   };
 }
 
-/** Mess manager: menu coverage for every hostel of the organisation. */
+/** Mess manager: menu coverage for the mess manager's hostel side (boys or girls). */
 async function messManagerSummary(user) {
   const today = localToday();
   const monthStart = `${today.slice(0, 7)}-01`;
   const weekEnd = addDays(today, 6);
+  const side = user.hostelGender;
+  const scope = hostelScope(user, 'h');
   const [hostels] = await pool.query(
-    `SELECT h.id, h.name, h.code, h.gender,
-            (SELECT COUNT(*) FROM mess_menus m
-              WHERE m.hostel_id = h.id AND m.date BETWEEN ? AND LAST_DAY(?)) AS daysThisMonth,
-            (SELECT COUNT(*) FROM mess_menus m WHERE m.hostel_id = h.id AND m.date BETWEEN ? AND ?) AS daysNextWeek,
-            EXISTS (SELECT 1 FROM mess_menus m WHERE m.hostel_id = h.id AND m.date = ?) AS hasToday
+    `SELECT h.id, h.name, h.code, h.gender
        FROM hostels h
-      WHERE h.organisation_id = ? AND h.is_active = 1
+      WHERE ${scope.sql} AND h.is_active = 1
       ORDER BY h.name`,
-    [monthStart, monthStart, today, weekEnd, today, user.organisationId],
+    scope.params,
   );
-  const rows = hostels.map((h) => ({
-    ...h,
-    daysThisMonth: Number(h.daysThisMonth),
-    daysNextWeek: Number(h.daysNextWeek),
-    missingNextWeek: 7 - Number(h.daysNextWeek),
-    hasToday: Boolean(h.hasToday),
-  }));
+  const [[coverage]] = await pool.query(
+    `SELECT (SELECT COUNT(*) FROM mess_menus m
+              WHERE m.organisation_id = ? AND m.gender = ? AND m.date BETWEEN ? AND LAST_DAY(?)) AS daysThisMonth,
+            (SELECT COUNT(*) FROM mess_menus m
+              WHERE m.organisation_id = ? AND m.gender = ? AND m.date BETWEEN ? AND ?) AS daysNextWeek,
+            EXISTS (SELECT 1 FROM mess_menus m
+              WHERE m.organisation_id = ? AND m.gender = ? AND m.date = ?) AS hasToday`,
+    [
+      user.organisationId, side, monthStart, monthStart,
+      user.organisationId, side, today, weekEnd,
+      user.organisationId, side, today,
+    ],
+  );
+  const daysThisMonth = Number(coverage.daysThisMonth);
+  const daysNextWeek = Number(coverage.daysNextWeek);
+  const missingNextWeek = Math.max(0, 7 - daysNextWeek);
+  const hasToday = Boolean(coverage.hasToday);
   return {
     role: user.role,
+    side,
     today,
-    hostels: rows,
+    hostels,
+    menu: { daysThisMonth, daysNextWeek, missingNextWeek, hasToday },
     totals: {
-      hostels: rows.length,
-      withTodayMenu: rows.filter((h) => h.hasToday).length,
-      missingNextWeek: rows.reduce((sum, h) => sum + h.missingNextWeek, 0),
+      hostels: hostels.length,
+      hasToday,
+      daysThisMonth,
+      daysNextWeek,
+      missingNextWeek,
     },
   };
 }
 
 /** Caretaker: rooms, residents and complaints of the organisation. */
 async function caretakerSummary(user) {
+  const rScope = roomScope(user, 'v', 'h');
   const [[rooms]] = await pool.query(
     `SELECT COUNT(*) AS rooms, COALESCE(SUM(v.capacity), 0) AS beds, COALESCE(SUM(v.occupied), 0) AS occupied,
             COALESCE(SUM(v.room_status = 'maintenance'), 0) AS maintenance
        FROM v_room_occupancy v
        JOIN hostels h ON h.id = v.hostel_id
-      WHERE v.organisation_id = ? AND h.is_active = 1`,
-    [user.organisationId],
+      WHERE ${rScope.sql} AND h.is_active = 1`,
+    rScope.params,
   );
   const [[students]] = await pool.query(
     `SELECT COUNT(*) AS residents FROM allocations a
-       JOIN students s ON s.id = a.student_id
-      WHERE a.status = 'active' AND s.organisation_id = ?`,
-    [user.organisationId],
+       JOIN rooms r ON r.id = a.room_id
+       JOIN hostels h ON h.id = r.hostel_id
+      WHERE a.status = 'active' AND ${roomScope(user, 'r', 'h').sql}`,
+    roomScope(user, 'r', 'h').params,
   );
+  // Complaints of students living in the caretaker's rooms, plus any handed to them.
+  const cScope = studentActiveRoomScope(user, 's', 'h');
+  const complaintWhere = `((${cScope.sql}) OR (c.organisation_id = ? AND c.assigned_to = ?))`;
+  const complaintParams = [...cScope.params, user.organisationId, user.id];
   const [complaintRows] = await pool.query(
-    'SELECT status, COUNT(*) AS count FROM complaints WHERE organisation_id = ? GROUP BY status',
-    [user.organisationId],
+    `SELECT c.status, COUNT(*) AS count
+       FROM complaints c JOIN students s ON s.id = c.student_id JOIN hostels h ON h.id = c.hostel_id
+      WHERE ${complaintWhere} GROUP BY c.status`,
+    complaintParams,
   );
   const complaints = Object.fromEntries(COMPLAINT_STATUSES.map((s) => [s, 0]));
   for (const r of complaintRows) complaints[r.status] = Number(r.count);
   const [recentComplaints] = await pool.query(
     `SELECT c.id, c.title, c.category, c.priority, c.status, c.created_at AS createdAt, h.name AS hostelName
-       FROM complaints c JOIN hostels h ON h.id = c.hostel_id
-      WHERE c.organisation_id = ? AND c.status IN ('open', 'in_progress')
+       FROM complaints c JOIN students s ON s.id = c.student_id JOIN hostels h ON h.id = c.hostel_id
+      WHERE ${complaintWhere} AND c.status IN ('open', 'in_progress')
       ORDER BY FIELD(c.priority, 'high', 'medium', 'low'), c.created_at DESC
       LIMIT 5`,
-    [user.organisationId],
+    complaintParams,
   );
   const beds = Number(rooms.beds);
   const occupied = Number(rooms.occupied);

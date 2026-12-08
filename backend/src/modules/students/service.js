@@ -7,7 +7,7 @@ const { parseCsv } = require('../../utils/csv');
 const { unguard } = require('../../utils/importer');
 const { formatZodError } = require('../../middleware/validate');
 const { getManagedGender } = require('../../utils/roles');
-const { wardenRoomMatchSql } = require('../hostels/service');
+const { wardenRoomMatchSql, assignedRoomMatchSql } = require('../hostels/service');
 const { logAudit } = require('../audit/service');
 const { revokeUserSessions } = require('../auth/sessions');
 const {
@@ -59,8 +59,9 @@ function studentScope(user, where) {
   if (user.role !== 'super_admin') {
     where.add('s.organisation_id = ?', user.organisationId);
   }
-  if (user.role === 'warden') {
-    where.add(wardenRoomMatchSql('r'), user.id);
+  const match = assignedRoomMatchSql(user, 'r');
+  if (match) {
+    where.add(match, user.id);
   } else {
     const managedGender = getManagedGender(user);
     where.addIf(managedGender, 'u.gender = ?', managedGender);
@@ -156,7 +157,11 @@ async function updateOwnProfile(user, body) {
   await withTransaction(async (conn) => {
     if (body.phone !== undefined) {
       const phone = phoneColumns(body.phone);
-      await conn.query('UPDATE users SET phone = ?, phone_hash = ? WHERE id = ?', [phone.phone, phone.phone_hash, user.id]);
+      await conn.query('UPDATE users SET phone = ?, phone_hash = ? WHERE id = ?', [
+        phone.phone,
+        phone.phone_hash,
+        user.id,
+      ]);
     }
     const sets = [];
     const params = [];

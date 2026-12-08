@@ -1,15 +1,19 @@
 import { Link } from 'react-router-dom';
 import { Building, CalendarCheck, CalendarX, UtensilsCrossed } from 'lucide-react';
 import { useSupportDashboard } from '../../hooks/useDashboard';
+import { useAuth } from '../../context/AuthContext';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
 import StatCard from '../../components/ui/StatCard';
 import Table from '../../components/ui/Table';
 import Badge, { GenderBadge } from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
 
-/** Mess manager home: how much of the menu is planned for each hostel. */
+/** Mess manager home: menu coverage for the mess manager's hostel side (boys or girls). */
 export default function MessManagerDashboardPage() {
+  const { user } = useAuth();
   const { data, isLoading } = useSupportDashboard();
   const totals = data?.totals;
+  const sideLabel = user?.hostelGender === 'female' ? 'girls’' : 'boys’';
 
   const columns = [
     {
@@ -24,49 +28,49 @@ export default function MessManagerDashboardPage() {
     },
     { key: 'gender', header: 'Type', render: (h) => <GenderBadge gender={h.gender} /> },
     {
-      key: 'hasToday',
-      header: "Today's menu",
-      render: (h) => (h.hasToday ? <Badge tone="green">Set</Badge> : <Badge tone="red">Missing</Badge>),
-    },
-    { key: 'daysNextWeek', header: 'Next 7 days', render: (h) => `${h.daysNextWeek} / 7 days` },
-    { key: 'daysThisMonth', header: 'This month', render: (h) => `${h.daysThisMonth} days` },
-    {
-      key: 'actions',
-      header: <span className="sr-only">Actions</span>,
-      className: 'text-right',
-      render: (h) => (
-        <Link className="text-sm font-medium text-primary-600 hover:underline" to={`/mess-manager/mess?hostelId=${h.id}`}>
-          Edit menu
-        </Link>
-      ),
+      key: 'status',
+      header: 'Menu',
+      render: () => <Badge tone="gray">Shared {sideLabel} menu</Badge>,
     },
   ];
 
   return (
     <div>
-      <PageHeader title="Mess manager dashboard" description="Menu planning across all hostels of your organisation." />
+      <PageHeader
+        title="Mess manager dashboard"
+        description={`One shared menu for every ${sideLabel} hostel of your organisation.`}
+        actions={
+          <Link to="/mess-manager/mess">
+            <Button icon={UtensilsCrossed}>Edit mess menu</Button>
+          </Link>
+        }
+      />
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Hostels" value={totals?.hostels ?? 0} icon={Building} loading={isLoading} />
+        <StatCard label="Hostels covered" value={totals?.hostels ?? 0} icon={Building} loading={isLoading} />
         <StatCard
           label="Menu set for today"
-          value={totals ? `${totals.withTodayMenu} / ${totals.hostels}` : 0}
+          value={totals ? (totals.hasToday ? 'Set' : 'Missing') : '—'}
           icon={CalendarCheck}
-          tone="green"
+          tone={totals?.hasToday ? 'green' : 'red'}
           loading={isLoading}
+          to="/mess-manager/mess"
         />
         <StatCard
           label="Missing days, next week"
           value={totals?.missingNextWeek ?? 0}
           icon={CalendarX}
           tone={totals?.missingNextWeek ? 'red' : 'gray'}
-          hint="Across all hostels"
+          hint={`${totals?.daysThisMonth ?? 0} days planned this month`}
           loading={isLoading}
           to="/mess-manager/mess"
         />
       </div>
       <Card padded={false}>
         <div className="p-4 sm:p-6 sm:pb-0">
-          <CardHeader title="Hostels" description="Plan the daily breakfast, lunch, snacks and dinner." />
+          <CardHeader
+            title="Hostels served"
+            description={`All ${sideLabel} hostels share the same daily breakfast, lunch, snacks and dinner menu.`}
+          />
         </div>
         <Table
           columns={columns}

@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Building2, Eye, Mail, MapPin, Pencil, Phone, Plus, Trash2, UserCog } from 'lucide-react';
+import { Building2, Eye, Mail, MapPin, Pencil, Phone, Plus, ShieldCheck, Trash2, UserCog } from 'lucide-react';
 import {
   useCreateOrgAdmin,
   useCreateOrganisation,
@@ -51,23 +51,36 @@ const orgSchema = z.object({
     .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Enter a valid email'),
   contactPhone: optionalPhone,
   isActive: z.boolean(),
-  messManagerEnabled: z.boolean(),
-  caretakerEnabled: z.boolean(),
 });
 
-/** Optional staff roles the super admin switches on or off per organisation. */
-const OPTIONAL_ROLES = [
-  {
-    key: 'messManagerEnabled',
-    label: 'Mess manager',
-    description: 'Plans the mess menu of every hostel',
-  },
-  {
-    key: 'caretakerEnabled',
-    label: 'Caretaker',
-    description: 'Views rooms and students, handles complaints',
-  },
+const rolesSchema = z.object({
+  roleToggles: z.record(z.string(), z.record(z.string(), z.boolean())),
+});
+
+/**
+ * Roles the super admin switches on or off per organisation, separately for boys' (male) and girls' (female)
+ * hostels. Hostel managers only exist for their own side. `on` is the default for a new organisation.
+ */
+const ROLE_SWITCHES = [
+  { role: 'boys_hostel_manager', label: 'Boys hostel manager', sides: ['male'], on: true },
+  { role: 'girls_hostel_manager', label: 'Girls hostel manager', sides: ['female'], on: true },
+  { role: 'warden', label: 'Warden', sides: ['male', 'female'], on: true },
+  { role: 'mess_manager', label: 'Mess manager', sides: ['male', 'female'], on: false },
+  { role: 'caretaker', label: 'Caretaker', sides: ['male', 'female'], on: false },
 ];
+const SIDE_COLUMNS = [
+  { side: 'male', label: 'Boys' },
+  { side: 'female', label: 'Girls' },
+];
+
+/** Form values for the switches: the organisation's, or the defaults for a new one. */
+const roleTogglesOf = (organisation) =>
+  Object.fromEntries(
+    ROLE_SWITCHES.map(({ role, sides, on }) => [
+      role,
+      Object.fromEntries(sides.map((side) => [side, organisation?.roleToggles?.[role]?.[side] ?? on])),
+    ]),
+  );
 
 const adminSchema = z.object({
   name: requiredText('Name'),
@@ -99,8 +112,6 @@ function OrganisationFormModal({ open, onClose, organisation }) {
       contactEmail: organisation?.contactEmail ?? '',
       contactPhone: organisation?.contactPhone ?? '',
       isActive: organisation?.isActive ?? true,
-      messManagerEnabled: organisation?.messManagerEnabled ?? false,
-      caretakerEnabled: organisation?.caretakerEnabled ?? false,
     });
   }, [open, organisation, reset]);
 
@@ -159,15 +170,91 @@ function OrganisationFormModal({ open, onClose, organisation }) {
           className="sm:col-span-2"
           {...register('isActive')}
         />
-        <fieldset className="space-y-3 rounded-xl border border-gray-200 p-3 sm:col-span-2">
-          <legend className="px-1 text-sm font-medium text-gray-700">Optional staff roles</legend>
-          <p className="text-xs text-gray-500">
-            When a role is off, its users cannot sign in and the organisation admin cannot add new ones.
-          </p>
-          {OPTIONAL_ROLES.map((role) => (
-            <Checkbox key={role.key} label={role.label} description={role.description} {...register(role.key)} />
-          ))}
-        </fieldset>
+      </form>
+    </Modal>
+  );
+}
+
+function RolesModal({ organisation, onClose }) {
+  const updateMutation = useUpdateOrganisation();
+  const { syncOrganisation } = usePlatformView();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { isSubmitting },
+  } = useForm({ resolver: zodResolver(rolesSchema) });
+
+  useEffect(() => {
+    if (!organisation) return;
+    reset({ roleToggles: roleTogglesOf(organisation) });
+  }, [organisation, reset]);
+
+  const onSubmit = handleSubmit(async ({ roleToggles }) => {
+    try {
+      syncOrganisation(await updateMutation.mutateAsync({ id: organisation.id, roleToggles }));
+      toast.success('Roles updated');
+      onClose();
+    } catch (err) {
+      applyServerErrors(err, setError);
+    }
+  });
+
+  return (
+    <Modal
+      open={Boolean(organisation)}
+      onClose={onClose}
+      title={`Roles · ${organisation?.name ?? ''}`}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="org-roles-form" loading={isSubmitting}>
+            Save changes
+          </Button>
+        </>
+      }
+    >
+      <form id="org-roles-form" onSubmit={onSubmit} noValidate>
+        <p className="mb-3 text-xs text-gray-500">
+          Switch each role on for boys’ and girls’ hostels separately. When a role is off for a side, its users of that
+          side cannot sign in and the organisation admin cannot add new ones.
+        </p>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-gray-500">
+              <th className="py-1.5 font-medium">Role</th>
+              {SIDE_COLUMNS.map((c) => (
+                <th key={c.side} className="w-20 py-1.5 text-center font-medium">
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {ROLE_SWITCHES.map((r) => (
+              <tr key={r.role}>
+                <td className="py-2 text-gray-700">{r.label}</td>
+                {SIDE_COLUMNS.map((c) => (
+                  <td key={c.side} className="py-2 text-center">
+                    {r.sides.includes(c.side) ? (
+                      <input
+                        type="checkbox"
+                        aria-label={`${r.label}: ${c.label.toLowerCase()} hostels`}
+                        className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                        {...register(`roleToggles.${r.role}.${c.side}`)}
+                      />
+                    ) : (
+                      <span className="text-gray-300">—</span>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </form>
     </Modal>
   );
@@ -373,21 +460,9 @@ export default function OrganisationsPage() {
   const { data, isLoading, isFetching } = useOrganisations(filters);
   const deleteMutation = useDeleteOrganisation();
   const statusMutation = useUpdateOrganisation();
-  const { enter, syncOrganisation } = usePlatformView();
+  const { enter } = usePlatformView();
   // Set by RoleRoute when an organisation page was opened without choosing an organisation first.
   const needOrganisation = Boolean(useLocation().state?.needOrganisation);
-
-  const roleMutation = useUpdateOrganisation();
-  const setRoleEnabled = (o, role, enabled) =>
-    roleMutation.mutate(
-      { id: o.id, [role.key]: enabled },
-      {
-        onSuccess: (updated) => {
-          syncOrganisation(updated);
-          toast.success(`${role.label} role ${enabled ? 'enabled' : 'disabled'} for ${o.name}`);
-        },
-      },
-    );
 
   const setActive = (o, isActive) =>
     statusMutation.mutate(
@@ -397,6 +472,7 @@ export default function OrganisationsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [managingAdmins, setManagingAdmins] = useState(null);
+  const [managingRoles, setManagingRoles] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
   const rows = data?.data || [];
@@ -405,12 +481,9 @@ export default function OrganisationsPage() {
   return (
     <div className="space-y-4">
       {needOrganisation && (
-        <div
-          role="status"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
-        >
-          Choose an organisation and click <span className="font-semibold">Open</span> to manage its hostels,
-          students and staff.
+        <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Choose an organisation and click <span className="font-semibold">Open</span> to manage its hostels, students
+          and staff.
         </div>
       )}
       <PageHeader
@@ -536,41 +609,22 @@ export default function OrganisationsPage() {
                     <p className="mt-0.5 text-base font-semibold tabular-nums text-gray-900">{o.adminCount ?? 0}</p>
                   </div>
                 </div>
-
-                <div className="mt-3 space-y-2 rounded-xl border border-gray-100 p-2.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">Optional roles</p>
-                  {OPTIONAL_ROLES.map((role) => (
-                    <div key={role.key} className="flex items-center justify-between gap-2 text-xs text-gray-700">
-                      <span>{role.label}</span>
-                      <Toggle
-                        size="sm"
-                        checked={o[role.key]}
-                        onChange={(next) => setRoleEnabled(o, role, next)}
-                        onLabel="Enabled"
-                        offLabel="Disabled"
-                        loading={
-                          roleMutation.isPending &&
-                          roleMutation.variables?.id === o.id &&
-                          role.key in (roleMutation.variables ?? {})
-                        }
-                        ariaLabel={`${o[role.key] ? 'Disable' : 'Enable'} the ${role.label.toLowerCase()} role for ${o.name}`}
-                      />
-                    </div>
-                  ))}
-                </div>
               </div>
 
               <div className="mt-4 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={Eye}
-                  aria-label={`Open ${o.name}`}
-                  onClick={() => enter(o)}
-                >
+                <Button variant="secondary" size="sm" icon={Eye} aria-label={`Open ${o.name}`} onClick={() => enter(o)}>
                   Open
                 </Button>
                 <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Roles"
+                    aria-label={`Roles of ${o.name}`}
+                    onClick={() => setManagingRoles(o)}
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -619,6 +673,7 @@ export default function OrganisationsPage() {
       )}
 
       <OrganisationFormModal open={formOpen} onClose={() => setFormOpen(false)} organisation={editing} />
+      <RolesModal organisation={managingRoles} onClose={() => setManagingRoles(null)} />
       <AdminsModal organisation={managingAdmins} onClose={() => setManagingAdmins(null)} />
       <ConfirmDialog
         open={Boolean(deleting)}

@@ -4,6 +4,7 @@ const { pool } = require('../../config/db');
 const AppError = require('../../utils/AppError');
 const { getPagination, getSort, Where } = require('../../utils/pagination');
 const { MANAGER_GENDER, MANAGER_ROLES } = require('../../utils/roles');
+const { assertRoleSideEnabled } = require('../../utils/roleSwitches');
 const { phoneColumns, searchClause, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { logAudit } = require('../audit/service');
 const { revokeUserSessions } = require('../auth/sessions');
@@ -48,6 +49,7 @@ async function getById(user, id) {
 }
 
 async function create(user, body) {
+  await assertRoleSideEnabled(user.organisationId, body.role);
   const hash = await bcrypt.hash(body.password, env.BCRYPT_ROUNDS);
   const gender = MANAGER_GENDER[body.role];
   const phone = phoneColumns(body.phone ?? null);
@@ -77,7 +79,13 @@ async function create(user, body) {
 }
 
 async function update(user, id, body) {
-  await getById(user, id);
+  const before = await getById(user, id);
+  // Re-activating a manager, or moving them to the other role, needs that role switched on.
+  const roleAfter = body.role ?? before.role;
+  const activeAfter = body.isActive ?? before.isActive;
+  if (activeAfter && (body.isActive === true || roleAfter !== before.role)) {
+    await assertRoleSideEnabled(before.organisationId ?? user.organisationId, roleAfter);
+  }
   const sets = [];
   const params = [];
   for (const [key, column] of [

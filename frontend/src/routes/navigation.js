@@ -29,8 +29,13 @@ const ORG_ADMIN_NAV = [
   { to: '/admin/students', label: 'Students', icon: Users },
   { to: '/admin/applications', label: 'Hostel applications', icon: ClipboardCheck },
   { to: '/admin/allocations', label: 'Allocations', icon: BedDouble },
-  { to: '/admin/wardens', label: 'Wardens', icon: ShieldCheck },
-  { to: '/admin/hostel-managers', label: 'Hostel managers', icon: UserCog },
+  { to: '/admin/wardens', label: 'Wardens', icon: ShieldCheck, role: 'warden' },
+  {
+    to: '/admin/hostel-managers',
+    label: 'Hostel managers',
+    icon: UserCog,
+    role: ['boys_hostel_manager', 'girls_hostel_manager'],
+  },
   { to: '/admin/mess-managers', label: 'Mess managers', icon: ChefHat, role: 'mess_manager' },
   { to: '/admin/caretakers', label: 'Caretakers', icon: Wrench, role: 'caretaker' },
   { to: '/admin/mess', label: 'Mess menu', icon: UtensilsCrossed },
@@ -90,13 +95,13 @@ export const NAVIGATION = {
   ],
 };
 
-/** Drops links to optional roles the organisation has not enabled. */
+/** Drops links to role pages whose role the super admin has switched off (on every side) for the organisation. */
 const forEnabledRoles = (items, enabledRoles = []) =>
-  items.filter((item) => !item.role || enabledRoles.includes(item.role));
+  items.filter((item) => !item.role || [].concat(item.role).some((r) => enabledRoles.includes(r)));
 
 /**
  * Menu sections for the signed-in user; org management links appear when viewing a specific organisation.
- * `enabledRoles`: the optional staff roles enabled for the user's organisation.
+ * `enabledRoles`: the roles switched on (for at least one hostel side) in the user's organisation.
  */
 export function getNavigation(role, viewingOrg, enabledRoles = []) {
   const sections = [{ items: forEnabledRoles(NAVIGATION[role] || [], enabledRoles) }];

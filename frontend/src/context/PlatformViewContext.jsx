@@ -7,10 +7,6 @@ import { getErrorMessage, setPlatformOrganisation } from '../api/client';
 
 const PlatformViewContext = createContext(null);
 
-/** Optional staff roles the organisation has enabled (from /auth or from an organisations list row). */
-const enabledRolesOf = (org) =>
-  org.enabledRoles ??
-  [org.messManagerEnabled && 'mess_manager', org.caretakerEnabled && 'caretaker'].filter(Boolean);
 
 const pick = (org) =>
   org
@@ -19,7 +15,9 @@ const pick = (org) =>
         name: org.name,
         code: org.code,
         logoVersion: org.logoVersion ?? null,
-        enabledRoles: enabledRolesOf(org),
+        // The roles the super admin has switched on, and for which hostel sides (from /auth or an organisations row).
+        enabledRoles: org.enabledRoles ?? [],
+        roleSides: org.roleSides ?? {},
       }
     : null;
 

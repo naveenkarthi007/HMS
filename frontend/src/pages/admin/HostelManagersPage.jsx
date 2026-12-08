@@ -52,7 +52,10 @@ const editSchema = z.object({
 });
 
 function ManagerFormModal({ open, onClose, manager }) {
+  const { enabledRoles } = useAccess();
   const isEdit = Boolean(manager);
+  // Only the manager roles the super admin has switched on (an existing manager keeps showing their own).
+  const roleOptions = MANAGER_ROLE_OPTIONS.filter((o) => enabledRoles.includes(o.value) || o.value === manager?.role);
   const createMutation = useCreateHostelManager();
   const updateMutation = useUpdateHostelManager();
   const {
@@ -120,7 +123,7 @@ function ManagerFormModal({ open, onClose, manager }) {
           label="Role"
           required
           placeholder="Select role"
-          options={MANAGER_ROLE_OPTIONS}
+          options={roleOptions}
           error={errors.role?.message}
           {...register('role')}
         />

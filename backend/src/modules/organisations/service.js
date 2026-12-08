@@ -9,13 +9,20 @@ const { revokeUserSessions } = require('../auth/sessions');
 const { phoneColumns, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { organisationImportRow } = require('./validation');
 const { logoVersion } = require('./logo');
-const { ROLE_TOGGLE_COLUMN } = require('../../utils/roles');
+const {
+  ROLE_SIDE_COLUMNS,
+  ROLE_TOGGLE_COLUMNS,
+  MANAGER_GENDER,
+  toggleSelect,
+  enabledRoles,
+  enabledRoleSides,
+} = require('../../utils/roles');
 
 const SORTS = { name: 'o.name', code: 'o.code', createdAt: 'o.created_at' };
 
 const SELECT = `
   SELECT o.id, o.name, o.code, o.address, o.contact_email AS contactEmail, o.contact_phone AS contactPhone,
-         o.is_active AS isActive, o.mess_manager_enabled AS messManagerEnabled, o.caretaker_enabled AS caretakerEnabled,
+         o.is_active AS isActive, ${toggleSelect('o')},
          o.logo_updated_at AS logoUpdatedAt, o.created_at AS createdAt, o.updated_at AS updatedAt,
          (SELECT COUNT(*) FROM hostels h WHERE h.organisation_id = o.id) AS hostelCount,
          (SELECT COUNT(*) FROM students s WHERE s.organisation_id = o.id) AS studentCount,
@@ -24,14 +31,38 @@ const SELECT = `
          (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'caretaker') AS caretakerCount
     FROM organisations o`;
 
+/** `{ warden: { male: true, female: false }, ... }` from the switch columns of an organisation row. */
+function roleTogglesOf(row) {
+  return Object.fromEntries(
+    Object.entries(ROLE_SIDE_COLUMNS).map(([role, sides]) => [
+      role,
+      Object.fromEntries(Object.entries(sides).map(([side, column]) => [side, Boolean(row[column])])),
+    ]),
+  );
+}
+
+/** `[column, value]` pairs for the switches present in a (partial) `roleToggles` body. */
+function toggleAssignments(roleToggles = {}) {
+  const pairs = [];
+  for (const [role, sides] of Object.entries(roleToggles || {})) {
+    for (const [side, value] of Object.entries(sides || {})) {
+      const column = ROLE_SIDE_COLUMNS[role]?.[side];
+      if (column && value !== undefined) pairs.push([column, Boolean(value)]);
+    }
+  }
+  return pairs;
+}
+
 function normalise(row) {
   if (!row) return row;
   const { logoUpdatedAt, ...rest } = row;
+  for (const column of ROLE_TOGGLE_COLUMNS) delete rest[column];
   return {
     ...rest,
     isActive: Boolean(row.isActive),
-    messManagerEnabled: Boolean(row.messManagerEnabled),
-    caretakerEnabled: Boolean(row.caretakerEnabled),
+    roleToggles: roleTogglesOf(row),
+    roleSides: enabledRoleSides(row),
+    enabledRoles: enabledRoles(row),
     logoVersion: logoVersion(logoUpdatedAt),
   };
 }
@@ -63,10 +94,19 @@ async function getById(id) {
 }
 
 async function create(user, body) {
+  // Switches not given keep their column defaults (hostel managers and wardens on, the others off).
+  const toggles = toggleAssignments(body.roleToggles);
+  const columns = [
+    'name',
+    'code',
+    'address',
+    'contact_email',
+    'contact_phone',
+    'is_active',
+    ...toggles.map(([c]) => c),
+  ];
   const [result] = await pool.query(
-    `INSERT INTO organisations
-       (name, code, address, contact_email, contact_phone, is_active, mess_manager_enabled, caretaker_enabled)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO organisations (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
     [
       body.name,
       body.code,
@@ -74,8 +114,7 @@ async function create(user, body) {
       body.contactEmail ?? null,
       body.contactPhone ?? null,
       body.isActive ?? true,
-      body.messManagerEnabled ?? false,
-      body.caretakerEnabled ?? false,
+      ...toggles.map(([, v]) => v),
     ],
   );
   await logAudit({
@@ -97,8 +136,6 @@ async function update(user, id, body) {
     contactEmail: 'contact_email',
     contactPhone: 'contact_phone',
     isActive: 'is_active',
-    messManagerEnabled: 'mess_manager_enabled',
-    caretakerEnabled: 'caretaker_enabled',
   };
   const sets = [];
   const params = [];
@@ -108,9 +145,13 @@ async function update(user, id, body) {
       params.push(body[key]);
     }
   }
+  for (const [column, value] of toggleAssignments(body.roleToggles)) {
+    sets.push(`${column} = ?`);
+    params.push(value);
+  }
   if (sets.length) {
     await pool.query(`UPDATE organisations SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
-    await signOutDisabledRoles(id, before, body);
+    await signOutDisabledRoles(id, before.roleToggles, body.roleToggles);
     await logAudit({
       organisationId: id,
       userId: user.id,
@@ -123,16 +164,22 @@ async function update(user, id, body) {
   return getById(id);
 }
 
-const ROLE_TOGGLE_KEYS = { mess_manager: 'messManagerEnabled', caretaker: 'caretakerEnabled' };
+/** Which users of a role work on one side: hostel managers by role, wardens by gender, the others by hostel side. */
+function sideCondition(role, side) {
+  if (MANAGER_GENDER[role]) return { sql: 'role = ?', params: [role] };
+  if (role === 'warden') return { sql: "role = 'warden' AND gender = ?", params: [side] };
+  return { sql: 'role = ? AND hostel_gender = ?', params: [role, side] };
+}
 
-/** A role switched off for the organisation: its users are signed out at once (sign-in is refused from now on). */
-async function signOutDisabledRoles(organisationId, before, body) {
-  for (const role of Object.keys(ROLE_TOGGLE_COLUMN)) {
-    const key = ROLE_TOGGLE_KEYS[role];
-    if (before[key] && body[key] === false) {
-      const [users] = await pool.query('SELECT id FROM users WHERE organisation_id = ? AND role = ?', [
+/** A role switched off for a side: those users are signed out at once (sign-in is refused from now on). */
+async function signOutDisabledRoles(organisationId, before, changes = {}) {
+  for (const [role, sides] of Object.entries(changes || {})) {
+    for (const [side, value] of Object.entries(sides || {})) {
+      if (value !== false || !before[role]?.[side]) continue;
+      const cond = sideCondition(role, side);
+      const [users] = await pool.query(`SELECT id FROM users WHERE organisation_id = ? AND ${cond.sql}`, [
         organisationId,
-        role,
+        ...cond.params,
       ]);
       for (const u of users) await revokeUserSessions(u.id, 'role_disabled');
     }

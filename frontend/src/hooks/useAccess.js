@@ -15,15 +15,20 @@ export function useAccess() {
   const { user } = useAuth();
   const { org } = usePlatformView();
   const role = user?.role;
-  const managedGender = MANAGER_GENDER[role] || (role === 'warden' ? user?.gender : null);
+  const isMessManager = role === 'mess_manager';
+  const isCaretaker = role === 'caretaker';
+  // The hostel side a user is limited to: hostel managers by role, wardens by gender, mess managers and
+  // caretakers by the side the org admin gave them.
+  const managedGender =
+    MANAGER_GENDER[role] || (role === 'warden' ? user?.gender : null) || ((isMessManager || isCaretaker) && user?.hostelGender) || null;
   const isManager = Boolean(MANAGER_GENDER[role]);
   const isSuper = role === 'super_admin';
   const platformView = isSuper && Boolean(org);
   const orgAdminRights = role === 'org_admin' || isSuper;
-  const isMessManager = role === 'mess_manager';
-  const isCaretaker = role === 'caretaker';
-  // Optional staff roles the super admin has enabled for this organisation.
-  const enabledRoles = (platformView ? org?.enabledRoles : user?.organisation?.enabledRoles) ?? [];
+  // Roles the super admin has switched on for this organisation (any side), and the sides of each.
+  const orgInfo = platformView ? org : user?.organisation;
+  const enabledRoles = orgInfo?.enabledRoles ?? [];
+  const roleSides = orgInfo?.roleSides ?? {};
   return {
     role,
     user,
@@ -37,6 +42,7 @@ export function useAccess() {
     isMessManager,
     isCaretaker,
     enabledRoles,
+    roleSides,
     /** org admin, hostel manager, or super admin (full platform access) */
     adminView: orgAdminRights || isManager,
     readOnly: false,

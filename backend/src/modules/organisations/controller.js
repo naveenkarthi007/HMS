@@ -2,6 +2,7 @@ const service = require('./service');
 const logo = require('./logo');
 const { sendList, sendData } = require('../../utils/pagination');
 const { sendCsv, fmt } = require('../../utils/exporter');
+const { ROLE_SIDE_COLUMNS } = require('../../utils/roles');
 
 async function list(req, res) {
   const { rows, total, pagination } = await service.list(req.query);
@@ -52,8 +53,12 @@ const ORGANISATION_COLUMNS = [
   { header: 'contact_email', value: (o) => o.contactEmail },
   { header: 'contact_phone', value: (o) => o.contactPhone },
   { header: 'is_active', value: (o) => fmt.yesNo(o.isActive) },
-  { header: 'mess_manager_enabled', value: (o) => fmt.yesNo(o.messManagerEnabled) },
-  { header: 'caretaker_enabled', value: (o) => fmt.yesNo(o.caretakerEnabled) },
+  ...Object.entries(ROLE_SIDE_COLUMNS).flatMap(([role, sides]) =>
+    Object.entries(sides).map(([side, column]) => ({
+      header: column,
+      value: (o) => fmt.yesNo(o.roleToggles[role][side]),
+    })),
+  ),
   { header: 'hostels', value: (o) => o.hostelCount },
   { header: 'students', value: (o) => o.studentCount },
   { header: 'admins', value: (o) => o.adminCount },
@@ -69,4 +74,15 @@ async function importCsv(req, res) {
 
 module.exports = {
   setLogo,
-  removeLogo, list, getById, create, update, remove, listAdmins, createAdmin, updateAdmin, exportCsv, importCsv };
+  removeLogo,
+  list,
+  getById,
+  create,
+  update,
+  remove,
+  listAdmins,
+  createAdmin,
+  updateAdmin,
+  exportCsv,
+  importCsv,
+};

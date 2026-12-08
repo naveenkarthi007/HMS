@@ -140,9 +140,9 @@ export const IMPORT_SPECS = {
     path: '/mess/import',
     invalidate: ['mess'],
     description:
-      'Existing menus for the same hostel and date are replaced. Tip: export a month, edit it in Excel and import it back.',
+      'Existing menus for the same side (boys/girls) and date are replaced. Tip: export a month, edit it in Excel and import it back.',
     columns: [
-      { name: 'hostel_code', required: true },
+      { name: 'gender', required: true, hint: 'boys or girls' },
       { name: 'date', required: true, hint: 'YYYY-MM-DD' },
       { name: 'breakfast' },
       { name: 'lunch' },
@@ -151,8 +151,8 @@ export const IMPORT_SPECS = {
       { name: 'notes' },
     ],
     sample: [
-      ['BH1', '2026-12-01', 'Idli, sambar', 'Rice, dal, curd', 'Tea, biscuits', 'Chapati, paneer'],
-      ['BH1', '2026-12-02', 'Poha', 'Veg pulao, raita', 'Coffee', 'Rice, rasam'],
+      ['boys', '2026-12-01', 'Idli, sambar', 'Rice, dal, curd', 'Tea, biscuits', 'Chapati, paneer'],
+      ['girls', '2026-12-01', 'Poha', 'Veg pulao, raita', 'Coffee', 'Rice, rasam'],
     ],
   },
   attendance: {

@@ -20,11 +20,15 @@ import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
 import Input, { Checkbox } from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
-import { GenderBadge, StatusBadge } from '../../components/ui/Badge';
+import Badge, { GenderBadge, StatusBadge } from '../../components/ui/Badge';
 import { GENDER_OPTIONS, formatDateTime } from '../../lib/format';
 import { email, emptyToNull, optionalPhone, passwordSchema, requiredText } from '../../lib/validation';
 import { applyServerErrors } from '../../lib/forms';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import HostelAssignmentsEditor, {
+  assignmentsToEditorState,
+  editorStateToAssignments,
+} from '../../components/assignments/HostelAssignmentsEditor';
 
 /** Per-role wording; both roles share one page and one API shape. */
 const ROLE_PAGES = {
@@ -33,18 +37,27 @@ const ROLE_PAGES = {
     singular: 'mess manager',
     path: '/mess-managers',
     icon: ChefHat,
-    description: 'Mess managers plan the daily mess menu of every hostel in the organisation.',
+    description: 'Mess managers plan the daily mess menu of every boys’ or girls’ hostel, depending on their side.',
   },
   caretaker: {
     title: 'Caretakers',
     singular: 'caretaker',
     path: '/caretakers',
     icon: Wrench,
-    description: 'Caretakers look after rooms and handle complaints; they can view rooms and students.',
+    description:
+      'Caretakers look after the hostels, floors or rooms assigned to them: they view those rooms and students and handle their complaints.',
   },
 };
 
-const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', status: '' };
+const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', hostelGender: '', status: '' };
+
+/** The hostel side a mess manager or caretaker works on (stored as the hostels' gender). */
+const SIDE_OPTIONS = [
+  { value: 'male', label: 'Boys’ hostels' },
+  { value: 'female', label: 'Girls’ hostels' },
+];
+const SIDE_LABEL = { male: 'Boys’ hostels', female: 'Girls’ hostels' };
+const hostelGender = z.enum(['male', 'female'], { error: 'Choose boys’ or girls’ hostels' });
 
 const gender = z.union([z.literal(''), z.enum(['male', 'female'])]);
 
@@ -53,12 +66,14 @@ const createSchema = z.object({
   email,
   password: passwordSchema,
   gender,
+  hostelGender,
   phone: optionalPhone,
 });
 
 const editSchema = z.object({
   name: requiredText('Name'),
   gender,
+  hostelGender,
   phone: optionalPhone,
   isActive: z.boolean(),
   password: z.string().refine((v) => v === '' || passwordSchema.safeParse(v).success, {
@@ -68,36 +83,53 @@ const editSchema = z.object({
 
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
-function StaffFormModal({ role, open, onClose, staff }) {
+function StaffFormModal({ role, open, onClose, staff, enabledSides }) {
   const page = ROLE_PAGES[role];
   const isEdit = Boolean(staff);
+  const isCaretaker = role === 'caretaker';
   const createMutation = useCreateSupportStaff(role);
   const updateMutation = useUpdateSupportStaff(role);
+  const [assignmentState, setAssignmentState] = useState({});
+  const [assignmentsValid, setAssignmentsValid] = useState(true);
   const {
     register,
     handleSubmit,
     reset,
     setError,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(isEdit ? editSchema : createSchema) });
+  const selectedSide = watch('hostelGender');
+  // Sides switched on by the super admin; an existing user keeps showing their own side.
+  const sideOptions = SIDE_OPTIONS.filter((o) => enabledSides.includes(o.value) || o.value === staff?.hostelGender);
 
   useEffect(() => {
     if (!open) return;
+    const side = staff?.hostelGender ?? (enabledSides.length === 1 ? enabledSides[0] : '');
+    setAssignmentState(isCaretaker && staff ? assignmentsToEditorState(staff.assignments) : {});
     reset(
       staff
         ? {
             name: staff.name,
             gender: staff.gender ?? '',
+            hostelGender: side,
             phone: staff.phone ?? '',
             isActive: staff.isActive,
             password: '',
           }
-        : { name: '', email: '', password: '', gender: '', phone: '' },
+        : { name: '', email: '', password: '', gender: '', hostelGender: side, phone: '' },
     );
-  }, [open, staff, reset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the dialog opens
+  }, [open, staff, isCaretaker, reset]);
+
 
   const onSubmit = handleSubmit(async (values) => {
+    if (isCaretaker && !assignmentsValid) {
+      toast.error('Fix the highlighted floors or rooms first');
+      return;
+    }
     const body = emptyToNull(values);
+    if (isCaretaker) body.assignments = editorStateToAssignments(assignmentState);
     try {
       if (isEdit) {
         if (!values.password) delete body.password;
@@ -135,6 +167,20 @@ function StaffFormModal({ role, open, onClose, staff }) {
         <Input label="Full name" required error={errors.name?.message} {...register('name')} />
         {!isEdit && <Input label="Email" type="email" required error={errors.email?.message} {...register('email')} />}
         <Select
+          label="Hostel side"
+          required
+          placeholder="Select side"
+          options={sideOptions}
+          hint={
+            isCaretaker
+              ? 'Only hostels of this side can be assigned'
+              : 'Edits the mess menu of every hostel on this side'
+          }
+          error={errors.hostelGender?.message}
+          // Hostels of the other side cannot stay assigned: moving a caretaker clears the picks.
+          {...register('hostelGender', { onChange: () => setAssignmentState({}) })}
+        />
+        <Select
           label="Gender"
           placeholder="Not specified"
           options={GENDER_OPTIONS}
@@ -159,15 +205,31 @@ function StaffFormModal({ role, open, onClose, staff }) {
             {...register('isActive')}
           />
         )}
+        {isCaretaker && (
+          <div className="sm:col-span-2">
+            <p className="form-label">Assign hostels, floors or rooms</p>
+            {selectedSide ? (
+              <HostelAssignmentsEditor
+                value={assignmentState}
+                onChange={setAssignmentState}
+                preferredGender={selectedSide}
+                onValidityChange={setAssignmentsValid}
+              />
+            ) : (
+              <p className="text-sm text-gray-500">Choose the hostel side first.</p>
+            )}
+            {errors.assignments?.message && <p className="mt-1 text-xs text-red-600">{errors.assignments.message}</p>}
+          </div>
+        )}
       </form>
     </Modal>
   );
 }
 
-/** Org admin page listing the users of one optional staff role (`mess_manager` or `caretaker`). */
+/** Org admin page listing the users of one side-bound staff role (`mess_manager` or `caretaker`). */
 export default function SupportStaffPage({ role }) {
   const page = ROLE_PAGES[role];
-  const { canManageManagers, enabledRoles } = useAccess();
+  const { canManageManagers, enabledRoles, roleSides } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   const { data, isLoading, isFetching } = useSupportStaff(role, filters);
   const deleteMutation = useDeleteSupportStaff(role);
@@ -176,6 +238,8 @@ export default function SupportStaffPage({ role }) {
   const [deleting, setDeleting] = useState(null);
   // The list response is the freshest source; the session copy is the fallback while it loads.
   const roleEnabled = data?.meta?.roleEnabled ?? enabledRoles.includes(role);
+  const enabledSides = data?.meta?.enabledSides ?? roleSides[role] ?? [];
+  const isCaretaker = role === 'caretaker';
 
   const columns = [
     {
@@ -188,6 +252,27 @@ export default function SupportStaffPage({ role }) {
         </div>
       ),
     },
+    {
+      key: 'hostelGender',
+      header: 'Hostel side',
+      render: (m) => (
+        <Badge tone={m.hostelGender === 'female' ? 'pink' : 'blue'}>{SIDE_LABEL[m.hostelGender] ?? '—'}</Badge>
+      ),
+    },
+    ...(isCaretaker
+      ? [
+          {
+            key: 'assignmentSummary',
+            header: 'Looks after',
+            render: (m) =>
+              m.assignmentSummary ? (
+                <span className="text-sm text-gray-700">{m.assignmentSummary}</span>
+              ) : (
+                <span className="text-sm text-amber-700">Not assigned</span>
+              ),
+          },
+        ]
+      : []),
     { key: 'gender', header: 'Gender', render: (m) => (m.gender ? <GenderBadge gender={m.gender} /> : '—') },
     { key: 'phone', header: 'Phone', render: (m) => m.phone || '—' },
     { key: 'isActive', header: 'Status', render: (m) => <StatusBadge status={m.isActive ? 'active' : 'inactive'} /> },
@@ -247,9 +332,22 @@ export default function SupportStaffPage({ role }) {
         }
       />
       {!roleEnabled && (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+        <div
+          className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          role="status"
+        >
           The {page.singular} role is disabled for this organisation by the platform administrator. Existing{' '}
           {page.title.toLowerCase()} cannot sign in and new ones cannot be added.
+        </div>
+      )}
+      {roleEnabled && enabledSides.length === 1 && (
+        <div
+          className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          role="status"
+        >
+          The {page.singular} role is switched on for {SIDE_LABEL[enabledSides[0]].toLowerCase()} only. {page.title} of{' '}
+          {SIDE_LABEL[enabledSides[0] === 'male' ? 'female' : 'male'].toLowerCase()} cannot sign in and new ones cannot
+          be added.
         </div>
       )}
       <Card padded={false}>
@@ -259,6 +357,12 @@ export default function SupportStaffPage({ role }) {
           resetFilters={resetFilters}
           searchPlaceholder="Name, email, phone"
         >
+          <FilterSelect
+            value={filters.hostelGender}
+            onChange={(side) => setFilters({ hostelGender: side })}
+            allLabel="Both sides"
+            options={SIDE_OPTIONS}
+          />
           <FilterSelect
             value={filters.status}
             onChange={(status) => setFilters({ status })}
@@ -283,7 +387,13 @@ export default function SupportStaffPage({ role }) {
         />
       </Card>
 
-      <StaffFormModal role={role} open={formOpen} onClose={() => setFormOpen(false)} staff={editing} />
+      <StaffFormModal
+        role={role}
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        staff={editing}
+        enabledSides={enabledSides}
+      />
       <ConfirmDialog
         open={Boolean(deleting)}
         onClose={() => setDeleting(null)}

@@ -6,6 +6,7 @@ const { safeDecrypt } = require('../../utils/fieldCrypto');
 const { securityLog, maskEmail, alreadyLogged } = require('../../utils/securityLog');
 const { logAudit } = require('../audit/service');
 const { fetchAssignmentsMap, formatAssignmentSummary } = require('../wardens/service');
+const { fetchCaretakerAssignments, formatCaretakerSummary } = require('../support-staff/service');
 const {
   sha256,
   signAccessToken,
@@ -16,7 +17,7 @@ const {
 } = require('./tokens');
 const sessions = require('./sessions');
 const { logoVersion } = require('../organisations/logo');
-const { ROLE_TOGGLE_COLUMN, enabledSupportRoles } = require('../../utils/roles');
+const { toggleSelect, isUserRoleEnabled, enabledRoles, enabledRoleSides } = require('../../utils/roles');
 
 /**
  * Compared against when the email does not exist, with the same cost as real hashes,
@@ -32,9 +33,9 @@ const SESSION_EXPIRED = 'Session expired, please sign in again';
 async function findUserForAuth(where, param, conn = pool) {
   const [rows] = await conn.query(
     `SELECT u.id, u.organisation_id, u.name, u.email, u.password_hash, u.must_change_password, u.role, u.gender,
-            u.phone, u.is_active, u.last_login_at, o.name AS organisation_name, o.code AS organisation_code,
+            u.hostel_gender, u.phone, u.is_active, u.last_login_at, o.name AS organisation_name, o.code AS organisation_code,
             o.is_active AS organisation_active, o.logo_updated_at AS organisation_logo_updated_at,
-            o.mess_manager_enabled, o.caretaker_enabled,
+            ${toggleSelect('o')},
             s.id AS student_id
        FROM users u
        LEFT JOIN organisations o ON o.id = u.organisation_id
@@ -53,6 +54,7 @@ function publicUser(row, assignmentSummary = null) {
     email: row.email,
     role: row.role,
     gender: row.gender,
+    hostelGender: row.hostel_gender || null,
     phone: safeDecrypt(row.phone),
     studentId: row.student_id || null,
     assignmentSummary,
@@ -64,13 +66,18 @@ function publicUser(row, assignmentSummary = null) {
           name: row.organisation_name,
           code: row.organisation_code,
           logoVersion: logoVersion(row.organisation_logo_updated_at),
-          enabledRoles: enabledSupportRoles(row),
+          enabledRoles: enabledRoles(row),
+          roleSides: enabledRoleSides(row),
         }
       : null,
   };
 }
 
 async function buildPublicUser(row) {
+  if (row.role === 'caretaker') {
+    const map = await fetchCaretakerAssignments([row.id]);
+    return publicUser(row, formatCaretakerSummary(map.get(row.id) || []) || null);
+  }
   if (row.role !== 'warden') return publicUser(row);
   const map = await fetchAssignmentsMap([row.id]);
   const summary = formatAssignmentSummary(map.get(row.id) || []);
@@ -80,12 +87,19 @@ async function buildPublicUser(row) {
 async function viewOrganisationOf(role, viewOrganisationId) {
   if (role !== 'super_admin' || !viewOrganisationId) return null;
   const [rows] = await pool.query(
-    'SELECT id, name, code, logo_updated_at, mess_manager_enabled, caretaker_enabled FROM organisations WHERE id = ?',
+    `SELECT id, name, code, logo_updated_at, ${toggleSelect('organisations')} FROM organisations WHERE id = ?`,
     [viewOrganisationId],
   );
   if (!rows[0]) return null;
   const { logo_updated_at: updatedAt, id, name, code } = rows[0];
-  return { id, name, code, logoVersion: logoVersion(updatedAt), enabledRoles: enabledSupportRoles(rows[0]) };
+  return {
+    id,
+    name,
+    code,
+    logoVersion: logoVersion(updatedAt),
+    enabledRoles: enabledRoles(rows[0]),
+    roleSides: enabledRoleSides(rows[0]),
+  };
 }
 
 function assertCanSignIn(row) {
@@ -93,7 +107,7 @@ function assertCanSignIn(row) {
   if (row.role !== 'super_admin' && !row.organisation_active) {
     throw new AppError(403, 'ORGANISATION_DISABLED', 'Your organisation is currently inactive');
   }
-  if (ROLE_TOGGLE_COLUMN[row.role] && !row[ROLE_TOGGLE_COLUMN[row.role]]) {
+  if (row.role !== 'super_admin' && row.organisation_id && !isUserRoleEnabled(row)) {
     throw new AppError(403, 'ROLE_DISABLED', 'This role is not enabled for your organisation');
   }
 }
@@ -127,7 +141,8 @@ async function login({ email, password }, req) {
   }
 
   // Upgrade hashes created with a lower bcrypt cost than the current setting.
-  const rehash = bcrypt.getRounds(row.password_hash) < env.BCRYPT_ROUNDS ? await bcrypt.hash(password, env.BCRYPT_ROUNDS) : null;
+  const rehash =
+    bcrypt.getRounds(row.password_hash) < env.BCRYPT_ROUNDS ? await bcrypt.hash(password, env.BCRYPT_ROUNDS) : null;
 
   const { session, refresh } = await withTransaction(async (conn) => {
     await conn.query('UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?', [row.id]);
@@ -202,7 +217,9 @@ async function refresh(rawToken, req) {
     assertCanSignIn(user);
 
     await conn.query('UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE id = ?', [stored.id]);
-    await conn.query('UPDATE user_sessions SET last_refreshed_at = CURRENT_TIMESTAMP WHERE id = ?', [stored.session_id]);
+    await conn.query('UPDATE user_sessions SET last_refreshed_at = CURRENT_TIMESTAMP WHERE id = ?', [
+      stored.session_id,
+    ]);
     const session = { id: stored.session_id, expiresAt: stored.session_expires_at };
     const next = await issueRefreshToken(conn, user, session);
     return { user, session, refresh: next, viewOrganisationId: stored.view_organisation_id };
@@ -281,9 +298,10 @@ async function changePassword(user, { currentPassword, newPassword }, req) {
       [hash, user.id],
     );
     await sessions.revokeUserSessions(user.id, 'password_changed', { exceptSessionId: user.sessionId, conn });
-    await conn.query('UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE session_id = ? AND revoked_at IS NULL', [
-      user.sessionId,
-    ]);
+    await conn.query(
+      'UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE session_id = ? AND revoked_at IS NULL',
+      [user.sessionId],
+    );
     const [[session]] = await conn.query('SELECT id, expires_at AS expiresAt FROM user_sessions WHERE id = ?', [
       user.sessionId,
     ]);

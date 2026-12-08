@@ -1,8 +1,9 @@
 /**
  * Demo data: 1 super admin, 5 organisations, and per organisation:
  * - 1 org admin, 2 hostel managers (boys/girls), 2 wardens (boys/girls)
- * - 1 mess manager and 1 caretaker (both roles enabled for every organisation except the last one,
- *   which shows the "role disabled" state)
+ * - 2 mess managers and 2 caretakers, one per hostel side (both roles enabled for boys' and girls' hostels in
+ *   every organisation except the last one, which shows the "role disabled" state); caretakers are assigned
+ *   to a whole hostel, a floor or single rooms
  * - 6 hostels (3 boys + 3 girls), 120 rooms per hostel (720 rooms per org = 3,600 total)
  * - 3,000 students per org (1,500 male + 1,500 female = 15,000 students total)
  * - 2,000 active allocations per org (10,000 total active allocations) + vacated history
@@ -31,6 +32,7 @@ const TABLES = [
   'allocations',
   'students',
   'rooms',
+  'caretaker_assignments',
   'warden_assignments',
   'hostel_wardens',
   'hostels',
@@ -231,8 +233,10 @@ exports.seed = async function seed(knex) {
       is_active: true,
       applications_open_male: true,
       applications_open_female: true,
-      mess_manager_enabled: supportRolesEnabled,
-      caretaker_enabled: supportRolesEnabled,
+      mess_manager_boys_enabled: supportRolesEnabled,
+      mess_manager_girls_enabled: supportRolesEnabled,
+      caretaker_boys_enabled: supportRolesEnabled,
+      caretaker_girls_enabled: supportRolesEnabled,
     });
 
     // 3. Staff Users
@@ -275,31 +279,31 @@ exports.seed = async function seed(knex) {
       }),
     );
 
+    // Mess managers and caretakers, one per hostel side (male = boys' hostels, female = girls' hostels).
+    const caretakerIds = {};
     if (supportRolesEnabled) {
-      await knex('users').insert(
-        protectUser({
-          organisation_id: organisationId,
-          name: `${org.code} Mess Manager`,
-          email: `mess.manager@${org.domain}`,
-          password_hash: passwordHash,
-          role: 'mess_manager',
-          gender: 'male',
-          phone: `+91 9170${orgIndex}0 00001`,
-          is_active: 1,
-        }),
-      );
-      await knex('users').insert(
-        protectUser({
-          organisation_id: organisationId,
-          name: `${org.code} Caretaker`,
-          email: `caretaker@${org.domain}`,
-          password_hash: passwordHash,
-          role: 'caretaker',
-          gender: 'female',
-          phone: `+91 9170${orgIndex}0 00002`,
-          is_active: 1,
-        }),
-      );
+      const supportStaff = [
+        ['mess_manager', 'male', 'Mess Manager (Boys)', 'mess.manager', 'male', '00001'],
+        ['mess_manager', 'female', 'Mess Manager (Girls)', 'mess.manager.girls', 'female', '00003'],
+        ['caretaker', 'female', 'Caretaker (Girls)', 'caretaker', 'female', '00002'],
+        ['caretaker', 'male', 'Caretaker (Boys)', 'caretaker.boys', 'male', '00004'],
+      ];
+      for (const [role, side, label, local, gender, phoneSuffix] of supportStaff) {
+        const [userId] = await knex('users').insert(
+          protectUser({
+            organisation_id: organisationId,
+            name: `${org.code} ${label}`,
+            email: `${local}@${org.domain}`,
+            password_hash: passwordHash,
+            role,
+            gender,
+            hostel_gender: side,
+            phone: `+91 9170${orgIndex}0 ${phoneSuffix}`,
+            is_active: 1,
+          }),
+        );
+        if (role === 'caretaker') caretakerIds[side] = userId;
+      }
     }
 
     const [maleWardenId] = await knex('users').insert(
@@ -356,6 +360,19 @@ exports.seed = async function seed(knex) {
       });
 
       hostelRecords.push({ id: hostelId, gender: h.gender, code: h.code });
+    }
+
+    // Caretakers: the girls' one looks after the first girls' hostel and floor 2 of the second;
+    // the boys' one looks after floor 1 and room 301 of the first boys' hostel.
+    if (caretakerIds.male) {
+      const boys = hostelRecords.filter((h) => h.gender === 'male');
+      const girls = hostelRecords.filter((h) => h.gender === 'female');
+      await knex('caretaker_assignments').insert([
+        { organisation_id: organisationId, user_id: caretakerIds.female, hostel_id: girls[0].id, scope_type: 'hostel' },
+        { organisation_id: organisationId, user_id: caretakerIds.female, hostel_id: girls[1].id, scope_type: 'floor', floor: 2 },
+        { organisation_id: organisationId, user_id: caretakerIds.male, hostel_id: boys[0].id, scope_type: 'floor', floor: 1 },
+        { organisation_id: organisationId, user_id: caretakerIds.male, hostel_id: boys[0].id, scope_type: 'room', room_number: '301' },
+      ]);
     }
 
     // 5. Rooms: 120 rooms per hostel (40 rooms per floor across 3 floors)
@@ -708,19 +725,19 @@ exports.seed = async function seed(knex) {
     const menuEnd = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth() + 2, 0));
     const menuBatch = [];
 
-    for (const h of hostelRecords) {
+    for (const gender of ['male', 'female']) {
       for (let d = new Date(menuStart); d <= menuEnd; d.setUTCDate(d.getUTCDate() + 1)) {
         const [breakfast, lunch, snacks, dinner] = WEEK_MENU[d.getUTCDay()];
         menuBatch.push({
           organisation_id: organisationId,
-          hostel_id: h.id,
+          gender,
           date: d.toISOString().slice(0, 10),
           breakfast,
           lunch,
           snacks,
           dinner,
           notes: d.getUTCDay() === 0 ? 'Sunday Special Meal' : null,
-          updated_by: wardenIds[h.gender],
+          updated_by: wardenIds[gender],
         });
       }
     }

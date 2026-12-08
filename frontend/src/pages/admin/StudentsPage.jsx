@@ -406,7 +406,7 @@ export default function StudentsPage() {
             : adminView
               ? 'All students of the organisation.'
               : isCaretaker
-                ? 'All students of the organisation (view only).'
+                ? 'Residents of the hostels, floors and rooms you look after (view only).'
               : 'Residents of your assigned hostels.'
         }
         actions={

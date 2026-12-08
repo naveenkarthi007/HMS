@@ -30,10 +30,11 @@ function UpdateComplaintModal({ complaint, onClose }) {
     { hostelId: complaint?.hostelId, limit: 100, status: 'active' },
     { enabled: Boolean(isAdmin && complaint) },
   );
-  // Caretakers can be given complaints too; only the org admin may list them.
+  // Caretakers of the complaint's side who look after (part of) its hostel; only the org admin may list them.
+  // The API makes the final check that the caretaker covers the student's room.
   const { data: caretakers } = useSupportStaff(
     'caretaker',
-    { limit: 100, status: 'active' },
+    { limit: 100, status: 'active', hostelGender: complaint?.gender },
     { enabled: Boolean(canManageManagers && enabledRoles.includes('caretaker') && complaint) },
   );
   const [form, setForm] = useState({ status: '', assignedTo: '' });
@@ -52,7 +53,8 @@ function UpdateComplaintModal({ complaint, onClose }) {
     if (w.id !== user.id) assigneeOptions.push({ value: String(w.id), label: `${w.name} (warden)` });
   }
   for (const c of caretakers?.data ?? []) {
-    if (c.id !== user.id) assigneeOptions.push({ value: String(c.id), label: `${c.name} (caretaker)` });
+    const coversHostel = (c.assignments ?? []).some((a) => a.hostelId === complaint?.hostelId);
+    if (c.id !== user.id && coversHostel) assigneeOptions.push({ value: String(c.id), label: `${c.name} (caretaker)` });
   }
   if (complaint?.assignedTo && !assigneeOptions.some((o) => o.value === String(complaint.assignedTo))) {
     assigneeOptions.push({

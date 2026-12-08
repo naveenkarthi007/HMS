@@ -4,18 +4,26 @@ const { sendCsv, fmt } = require('../../utils/exporter');
 const STAFF_COLUMNS = [
   { header: 'name', value: (m) => m.name },
   { header: 'email', value: (m) => m.email },
+  { header: 'hostel_side', value: (m) => (m.hostelGender === 'female' ? 'Girls' : 'Boys') },
   { header: 'gender', value: (m) => m.gender },
   { header: 'phone', value: (m) => m.phone },
   { header: 'is_active', value: (m) => fmt.yesNo(m.isActive) },
   { header: 'last_login', value: (m) => fmt.dateTime(m.lastLoginAt) },
 ];
 
+/** Caretakers also export what they look after. */
+const CARETAKER_COLUMNS = [...STAFF_COLUMNS, { header: 'assignments', value: (m) => m.assignmentSummary }];
+
 function createController(service, exportName) {
   return {
     async list(req, res) {
-      const { rows, total, pagination, roleEnabled } = await service.list(req.user, req.query);
-      // meta.roleEnabled tells the page whether new users of this role may be created.
-      res.status(200).json({ success: true, data: rows, meta: { ...buildMeta(pagination, total), roleEnabled } });
+      const { rows, total, pagination, roleEnabled, enabledSides } = await service.list(req.user, req.query);
+      // meta.roleEnabled / enabledSides tell the page whether, and for which hostel sides, users may be created.
+      res.status(200).json({
+        success: true,
+        data: rows,
+        meta: { ...buildMeta(pagination, total), roleEnabled, enabledSides },
+      });
     },
     async getById(req, res) {
       sendData(res, await service.getById(req.user, req.params.id));
@@ -32,7 +40,7 @@ function createController(service, exportName) {
     },
     async exportCsv(req, res) {
       const { rows } = await service.list(req.user, { ...req.query, exportAll: true });
-      sendCsv(res, exportName, STAFF_COLUMNS, rows);
+      sendCsv(res, exportName, exportName === 'caretakers' ? CARETAKER_COLUMNS : STAFF_COLUMNS, rows);
     },
   };
 }

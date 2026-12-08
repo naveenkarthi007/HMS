@@ -2,6 +2,22 @@ const { z } = require('zod');
 const { listQuery, optionalString, phone, id, gender, booleanish } = require('../../utils/schemas');
 const { password } = require('../auth/validation');
 const { optionalText, yesNo } = require('../../utils/importer');
+const { ROLE_SIDE_COLUMNS } = require('../../utils/roles');
+
+/** `{ warden: { male: true, female: false }, ... }`: any subset of the role switches. */
+const roleToggles = z
+  .object(
+    Object.fromEntries(
+      Object.entries(ROLE_SIDE_COLUMNS).map(([role, sides]) => [
+        role,
+        z
+          .object(Object.fromEntries(Object.keys(sides).map((side) => [side, booleanish.optional()])))
+          .strict()
+          .optional(),
+      ]),
+    ),
+  )
+  .strict();
 
 const organisationBody = z.object({
   name: z.string().trim().min(2, 'Name is required').max(150),
@@ -19,8 +35,7 @@ const organisationBody = z.object({
   ),
   contactPhone: phone,
   isActive: booleanish.optional(),
-  messManagerEnabled: booleanish.optional(),
-  caretakerEnabled: booleanish.optional(),
+  roleToggles: roleToggles.optional(),
 });
 
 const createOrganisationSchema = organisationBody;

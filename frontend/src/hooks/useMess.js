@@ -11,6 +11,6 @@ export const useMessMonth = (params, options = {}) =>
   });
 
 export const useSaveMenu = () =>
-  useResourceMutation(({ hostelId, date, ...body }) => messApi.save(hostelId, date, body), ['mess']);
+  useResourceMutation(({ gender, date, ...body }) => messApi.save(gender, date, body), ['mess']);
 export const useDeleteMenu = () =>
-  useResourceMutation(({ hostelId, date }) => messApi.remove(hostelId, date), ['mess']);
+  useResourceMutation(({ gender, date }) => messApi.remove(gender, date), ['mess']);

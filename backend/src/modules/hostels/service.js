@@ -2,7 +2,7 @@ const { pool, withTransaction } = require('../../config/db');
 const AppError = require('../../utils/AppError');
 const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
-const { getManagedGender } = require('../../utils/roles');
+const { getManagedGender, CARETAKER, SUPPORT_ROLES } = require('../../utils/roles');
 const { logAudit } = require('../audit/service');
 const { decryptRows } = require('../../utils/personalData');
 const { hostelImportRow } = require('./validation');
@@ -24,14 +24,41 @@ function hostelScope(user, alias = 'h') {
       params: [user.organisationId, user.id],
     };
   }
+  if (user.role === CARETAKER) {
+    return {
+      sql: `${alias}.organisation_id = ? AND ${alias}.gender = ? AND ${alias}.id IN (SELECT ca.hostel_id FROM caretaker_assignments ca WHERE ca.user_id = ?)`,
+      params: [user.organisationId, user.hostelGender, user.id],
+    };
+  }
   const managedGender = getManagedGender(user);
-  if (managedGender) {
+  if (managedGender || SUPPORT_ROLES.includes(user.role)) {
+    // A mess manager without a side (should not happen) sees nothing rather than every hostel.
     return {
       sql: `${alias}.organisation_id = ? AND ${alias}.gender = ?`,
       params: [user.organisationId, managedGender],
     };
   }
   return { sql: `${alias}.organisation_id = ?`, params: [user.organisationId] };
+}
+
+/**
+ * The room part of an assignment rule (`_x` = assignment alias): whole hostel, floor, room range or one room.
+ * Numeric ranges compare as numbers, others alphabetically.
+ */
+function assignmentRuleSql(a, roomAlias) {
+  return `(
+         ${a}.scope_type = 'hostel'
+         OR (${a}.scope_type = 'floor' AND ${a}.floor = ${roomAlias}.floor)
+         OR (${a}.scope_type = 'room' AND ${a}.room_number = ${roomAlias}.room_number)
+         OR (${a}.scope_type = 'room_range' AND (
+           (${a}.room_start REGEXP '^[0-9]+$' AND ${a}.room_end REGEXP '^[0-9]+$'
+             AND ${roomAlias}.room_number REGEXP '^[0-9]+$'
+             AND CAST(${roomAlias}.room_number AS UNSIGNED) BETWEEN CAST(${a}.room_start AS UNSIGNED) AND CAST(${a}.room_end AS UNSIGNED))
+           OR
+           (NOT (${a}.room_start REGEXP '^[0-9]+$' AND ${a}.room_end REGEXP '^[0-9]+$')
+             AND ${roomAlias}.room_number BETWEEN ${a}.room_start AND ${a}.room_end)
+         ))
+       )`;
 }
 
 /**
@@ -43,20 +70,28 @@ function wardenRoomMatchSql(roomAlias = 'r', userIdExpr = '?') {
     SELECT 1 FROM warden_assignments _wa
      WHERE _wa.user_id = ${userIdExpr}
        AND _wa.hostel_id = ${roomAlias}.hostel_id
-       AND (
-         _wa.scope_type = 'hostel'
-         OR (_wa.scope_type = 'floor' AND _wa.floor = ${roomAlias}.floor)
-         OR (_wa.scope_type = 'room' AND _wa.room_number = ${roomAlias}.room_number)
-         OR (_wa.scope_type = 'room_range' AND (
-           (_wa.room_start REGEXP '^[0-9]+$' AND _wa.room_end REGEXP '^[0-9]+$'
-             AND ${roomAlias}.room_number REGEXP '^[0-9]+$'
-             AND CAST(${roomAlias}.room_number AS UNSIGNED) BETWEEN CAST(_wa.room_start AS UNSIGNED) AND CAST(_wa.room_end AS UNSIGNED))
-           OR
-           (NOT (_wa.room_start REGEXP '^[0-9]+$' AND _wa.room_end REGEXP '^[0-9]+$')
-             AND ${roomAlias}.room_number BETWEEN _wa.room_start AND _wa.room_end)
-         ))
-       )
+       AND ${assignmentRuleSql('_wa', roomAlias)}
   )`;
+}
+
+/**
+ * SQL EXISTS predicate matching a room alias (with `hostel_id`, `floor`, `room_number`) against a caretaker's
+ * `caretaker_assignments` (whole hostel, floor, room range or one room).
+ */
+function caretakerRoomMatchSql(roomAlias = 'r', userIdExpr = '?') {
+  return `EXISTS (
+    SELECT 1 FROM caretaker_assignments _ca
+     WHERE _ca.user_id = ${userIdExpr}
+       AND _ca.hostel_id = ${roomAlias}.hostel_id
+       AND ${assignmentRuleSql('_ca', roomAlias)}
+  )`;
+}
+
+/** The room-assignment predicate for a warden or caretaker, or null for every other role. */
+function assignedRoomMatchSql(user, roomAlias = 'r', userIdExpr = '?') {
+  if (user.role === 'warden') return wardenRoomMatchSql(roomAlias, userIdExpr);
+  if (user.role === CARETAKER) return caretakerRoomMatchSql(roomAlias, userIdExpr);
+  return null;
 }
 
 /**
@@ -64,9 +99,10 @@ function wardenRoomMatchSql(roomAlias = 'r', userIdExpr = '?') {
  * For wardens, filters by room/floor/hostel assignments; for others, delegates to hostelScope.
  */
 function roomScope(user, roomAlias = 'r', hostelAlias = 'h') {
-  if (user.role === 'warden') {
+  const match = assignedRoomMatchSql(user, roomAlias);
+  if (match) {
     return {
-      sql: `${hostelAlias}.organisation_id = ? AND ${wardenRoomMatchSql(roomAlias)}`,
+      sql: `${hostelAlias}.organisation_id = ? AND ${match}`,
       params: [user.organisationId, user.id],
     };
   }
@@ -78,7 +114,8 @@ function roomScope(user, roomAlias = 'r', hostelAlias = 'h') {
  * (or falling back to hostelScope for admin/manager roles).
  */
 function studentActiveRoomScope(user, studentAlias = 's', hostelAlias = 'h') {
-  if (user.role === 'warden') {
+  const match = assignedRoomMatchSql(user, '_r');
+  if (match) {
     return {
       sql: `${hostelAlias}.organisation_id = ? AND EXISTS (
         SELECT 1 FROM allocations _a
@@ -86,7 +123,7 @@ function studentActiveRoomScope(user, studentAlias = 's', hostelAlias = 'h') {
         WHERE _a.student_id = ${studentAlias}.id
           AND _a.status = 'active'
           AND _r.hostel_id = ${hostelAlias}.id
-          AND ${wardenRoomMatchSql('_r')}
+          AND ${match}
       )`,
       params: [user.organisationId, user.id],
     };
@@ -304,6 +341,8 @@ async function importCsv(user, { csv }) {
 module.exports = {
   hostelScope,
   wardenRoomMatchSql,
+  caretakerRoomMatchSql,
+  assignedRoomMatchSql,
   roomScope,
   studentActiveRoomScope,
   list,

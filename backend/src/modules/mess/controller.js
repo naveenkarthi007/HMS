@@ -21,7 +21,7 @@ async function remove(req, res) {
 }
 
 const MESS_COLUMNS = [
-  { header: 'hostel_code', value: (m) => m.hostelCode },
+  { header: 'gender', value: (m) => m.gender },
   { header: 'date', value: (m) => fmt.date(m.date) },
   { header: 'breakfast', value: (m) => m.breakfast },
   { header: 'lunch', value: (m) => m.lunch },
@@ -32,9 +32,9 @@ const MESS_COLUMNS = [
 
 async function exportCsv(req, res) {
   const result = await service.month(req.user, req.query);
-  const code = result.hostel ? result.hostel.code : null;
-  const rows = result.menus.map((m) => ({ ...m, hostelCode: code }));
-  sendCsv(res, ['mess-menu', code || 'none', result.month].join('-'), MESS_COLUMNS, rows);
+  const side = result.gender || 'none';
+  const rows = result.menus.map((m) => ({ ...m, gender: side }));
+  sendCsv(res, ['mess-menu', side, result.month].join('-'), MESS_COLUMNS, rows);
 }
 
 async function importCsv(req, res) {

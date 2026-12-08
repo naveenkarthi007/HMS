@@ -75,7 +75,9 @@ export default function AppRoutes() {
           </Route>
 
           <Route element={<RoleRoute roles={['org_admin']} />}>
-            <Route path="/admin/hostel-managers" element={<HostelManagersPage />} />
+            <Route element={<RoleEnabledRoute role={['boys_hostel_manager', 'girls_hostel_manager']} />}>
+              <Route path="/admin/hostel-managers" element={<HostelManagersPage />} />
+            </Route>
             <Route element={<RoleEnabledRoute role="mess_manager" />}>
               <Route path="/admin/mess-managers" element={<SupportStaffPage key="mess_manager" role="mess_manager" />} />
             </Route>
@@ -93,7 +95,9 @@ export default function AppRoutes() {
             <Route path="/admin/rooms" element={<RoomsPage />} />
             <Route path="/admin/students" element={<StudentsPage />} />
             <Route path="/admin/allocations" element={<AllocationsPage />} />
-            <Route path="/admin/wardens" element={<WardensPage />} />
+            <Route element={<RoleEnabledRoute role="warden" />}>
+              <Route path="/admin/wardens" element={<WardensPage />} />
+            </Route>
             <Route path="/admin/complaints" element={<ComplaintsPage />} />
             <Route path="/admin/leaves" element={<LeavesPage />} />
             <Route path="/admin/attendance" element={<AttendancePage />} />

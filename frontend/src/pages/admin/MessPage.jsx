@@ -2,11 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ChevronLeft, ChevronRight, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useDeleteMenu, useMessMonth, useSaveMenu } from '../../hooks/useMess';
-import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
-import GenderFilter from '../../components/filters/GenderFilter';
-import { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -17,7 +14,12 @@ import { todayIso } from '../../lib/format';
 import { MEALS } from '../../lib/constants';
 import ImportExportActions from '../../components/ui/ImportExportActions';
 
-const DEFAULTS = { month: '', hostelId: '', gender: '' };
+const DEFAULTS = { month: '', gender: '' };
+const SIDE_TABS = [
+  { value: 'male', label: 'Boys hostels' },
+  { value: 'female', label: 'Girls hostels' },
+];
+const sideLabel = (gender) => (gender === 'female' ? 'Girls hostels' : gender === 'male' ? 'Boys hostels' : '');
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const monthFormatter = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 const dayFormatter = new Intl.DateTimeFormat(undefined, {
@@ -105,7 +107,7 @@ function DayCell({ cell, menu, isToday, onOpen }) {
   );
 }
 
-function DayMenuModal({ date, hostel, menu, canEdit, onClose }) {
+function DayMenuModal({ date, gender, menu, canEdit, onClose }) {
   const saveMutation = useSaveMenu();
   const deleteMutation = useDeleteMenu();
   const [form, setForm] = useState({ breakfast: '', lunch: '', snacks: '', dinner: '', notes: '' });
@@ -133,7 +135,7 @@ function DayMenuModal({ date, hostel, menu, canEdit, onClose }) {
       return;
     }
     saveMutation.mutate(
-      { hostelId: hostel.id, date, ...form },
+      { gender, date, ...form },
       {
         onSuccess: () => {
           toast.success('Menu saved');
@@ -149,7 +151,7 @@ function DayMenuModal({ date, hostel, menu, canEdit, onClose }) {
         open={Boolean(date)}
         onClose={onClose}
         title={title}
-        description={hostel?.name}
+        description={sideLabel(gender)}
         footer={
           canEdit ? (
             <>
@@ -225,7 +227,7 @@ function DayMenuModal({ date, hostel, menu, canEdit, onClose }) {
         loading={deleteMutation.isPending}
         onConfirm={() =>
           deleteMutation.mutate(
-            { hostelId: hostel.id, date },
+            { gender, date },
             {
               onSuccess: () => {
                 toast.success('Menu cleared');
@@ -241,24 +243,24 @@ function DayMenuModal({ date, hostel, menu, canEdit, onClose }) {
 }
 
 /**
- * Monthly mess menu calendar. Staff pick a hostel; students always see their own hostel.
+ * Monthly mess menu calendar. One shared menu for boys' hostels and one for girls' hostels.
  */
 export default function MessPage() {
   const access = useAccess();
   const isStudent = access.role === 'student';
   const { filters, setFilters } = useUrlFilters(DEFAULTS);
-  const effectiveGender = access.managedGender || filters.gender;
-  const { options: hostelOptions, hostels } = useHostelOptions(effectiveGender, {}, { enabled: !isStudent });
   const month = filters.month || currentMonth();
-  const hostelId = isStudent ? undefined : filters.hostelId || (hostels[0] ? String(hostels[0].id) : '');
-  const { data, isLoading } = useMessMonth({ month, hostelId }, { enabled: isStudent || Boolean(hostelId) });
+  const requestedGender = isStudent ? undefined : access.managedGender || filters.gender || 'male';
+  const { data, isLoading } = useMessMonth({ month, gender: requestedGender });
   const [openDate, setOpenDate] = useState(null);
 
   const menusByDate = useMemo(() => Object.fromEntries((data?.menus ?? []).map((m) => [m.date, m])), [data]);
   const grid = useMemo(() => buildGrid(month), [month]);
   const today = todayIso();
   const hostel = data?.hostel;
-  const canEdit = access.canHandle && Boolean(hostel);
+  const activeGender = data?.gender ?? requestedGender;
+  const canSwitchSide = !isStudent && !access.managedGender;
+  const canEdit = access.canHandle && Boolean(activeGender);
   const [y, m] = month.split('-').map(Number);
 
   return (
@@ -268,36 +270,43 @@ export default function MessPage() {
         description={
           isStudent
             ? hostel
-              ? `Daily meals at ${hostel.name}.`
+              ? `Daily meals for ${sideLabel(activeGender).toLowerCase()} (${hostel.name}).`
               : 'Your hostel mess menu.'
             : canEdit
               ? 'Click a day to set breakfast, lunch, snacks and dinner.'
-              : 'Daily meals for each hostel.'
+              : 'Daily meals for boys’ and girls’ hostels.'
         }
         actions={
           <div className="flex flex-wrap items-center gap-3">
             <ImportExportActions
-              exportPath={isStudent || hostelId ? '/mess/export' : undefined}
-              exportParams={{ month, hostelId }}
+              exportPath={activeGender ? '/mess/export' : undefined}
+              exportParams={{ month, gender: activeGender }}
               importKind="mess"
               canImport={access.canHandle}
             />
-            {!isStudent && (
-              <div className="flex flex-wrap items-center gap-3">
-                <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender, hostelId: '' })} />
-                <FilterSelect
-                  value={hostelId}
-                  onChange={(value) => setFilters({ hostelId: value })}
-                  allLabel="Select hostel"
-                  options={hostelOptions}
-                />
+            {canSwitchSide && (
+              <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1" role="group" aria-label="Hostel side">
+                {SIDE_TABS.map((tab) => (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setFilters({ gender: tab.value })}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      activeGender === tab.value
+                        ? 'bg-primary-600 text-white shadow-sm'
+                        : 'text-gray-600 hover:bg-gray-100'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             )}
           </div>
         }
       />
 
-      {isStudent && !isLoading && !hostel ? (
+      {isStudent && !isLoading && !activeGender ? (
         <Card>
           <EmptyState
             icon={UtensilsCrossed}
@@ -319,9 +328,9 @@ export default function MessPage() {
               >
                 Today
               </button>
-              {hostel && (
+              {activeGender && (
                 <span className="flex items-center gap-2 text-sm text-gray-500">
-                  {hostel.name} <GenderBadge gender={hostel.gender} />
+                  {sideLabel(activeGender)} <GenderBadge gender={activeGender} />
                 </span>
               )}
             </div>
@@ -353,27 +362,23 @@ export default function MessPage() {
             ))}
           </div>
 
-          {!isStudent && !hostelId ? (
-            <EmptyState icon={UtensilsCrossed} title="Select a hostel" description="Choose a hostel to see its menu." />
-          ) : (
-            <div className={`grid grid-cols-7 gap-1.5 transition-opacity sm:gap-2 ${isLoading ? 'opacity-50' : ''}`}>
-              {grid.map((cell) => (
-                <DayCell
-                  key={cell.date}
-                  cell={cell}
-                  menu={menusByDate[cell.date]}
-                  isToday={cell.date === today}
-                  onOpen={setOpenDate}
-                />
-              ))}
-            </div>
-          )}
+          <div className={`grid grid-cols-7 gap-1.5 transition-opacity sm:gap-2 ${isLoading ? 'opacity-50' : ''}`}>
+            {grid.map((cell) => (
+              <DayCell
+                key={cell.date}
+                cell={cell}
+                menu={menusByDate[cell.date]}
+                isToday={cell.date === today}
+                onOpen={setOpenDate}
+              />
+            ))}
+          </div>
         </Card>
       )}
 
       <DayMenuModal
         date={openDate}
-        hostel={hostel}
+        gender={activeGender}
         menu={openDate ? menusByDate[openDate] : null}
         canEdit={canEdit}
         onClose={() => setOpenDate(null)}

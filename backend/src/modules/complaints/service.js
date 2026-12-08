@@ -2,7 +2,8 @@ const { pool } = require('../../config/db');
 const AppError = require('../../utils/AppError');
 const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
 const { logAudit } = require('../audit/service');
-const { studentActiveRoomScope, wardenRoomMatchSql } = require('../hostels/service');
+const { studentActiveRoomScope, wardenRoomMatchSql, caretakerRoomMatchSql } = require('../hostels/service');
+const { ROLE_SIDE_COLUMNS } = require('../../utils/roles');
 
 const SORTS = {
   createdAt: 'c.created_at',
@@ -34,7 +35,17 @@ function scopeWhere(user) {
     where.add('s.user_id = ? AND s.organisation_id = ?', user.id, user.organisationId);
   } else {
     const scope = studentActiveRoomScope(user);
-    where.add(scope.sql, ...scope.params);
+    if (user.role === 'caretaker') {
+      // A caretaker also sees complaints handed to them, even outside their rooms.
+      where.add(
+        `((${scope.sql}) OR (c.organisation_id = ? AND c.assigned_to = ?))`,
+        ...scope.params,
+        user.organisationId,
+        user.id,
+      );
+    } else {
+      where.add(scope.sql, ...scope.params);
+    }
   }
   return where;
 }
@@ -83,7 +94,15 @@ async function create(user, body) {
   }
   const [result] = await pool.query(
     'INSERT INTO complaints (organisation_id, student_id, hostel_id, category, title, description, priority) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [user.organisationId, student.student_id, student.hostel_id, body.category, body.title, body.description, body.priority],
+    [
+      user.organisationId,
+      student.student_id,
+      student.hostel_id,
+      body.category,
+      body.title,
+      body.description,
+      body.priority,
+    ],
   );
   await logAudit({
     organisationId: user.organisationId,
@@ -101,12 +120,23 @@ async function update(user, id, body) {
   const params = [];
 
   if (body.assignedTo !== undefined && body.assignedTo !== null) {
+    const caretakerColumn = ROLE_SIDE_COLUMNS.caretaker[complaint.gender] || ROLE_SIDE_COLUMNS.caretaker.male;
     const [staff] = await pool.query(
       `SELECT u.id FROM users u
         WHERE u.id = ? AND u.organisation_id = ? AND u.is_active = 1
           AND (u.role = 'org_admin'
-               OR (u.role = 'caretaker'
-                   AND EXISTS (SELECT 1 FROM organisations _o WHERE _o.id = u.organisation_id AND _o.caretaker_enabled = 1))
+               OR (u.role = 'caretaker' AND u.hostel_gender = ?
+                   AND EXISTS (SELECT 1 FROM organisations _o WHERE _o.id = u.organisation_id AND _o.${caretakerColumn} = 1)
+                   AND (
+                     EXISTS (
+                       SELECT 1 FROM allocations _a JOIN rooms _r ON _r.id = _a.room_id
+                        WHERE _a.student_id = ? AND _a.status = 'active' AND ${caretakerRoomMatchSql('_r', 'u.id')}
+                     )
+                     OR (
+                       NOT EXISTS (SELECT 1 FROM allocations _a2 WHERE _a2.student_id = ? AND _a2.status = 'active')
+                       AND EXISTS (SELECT 1 FROM caretaker_assignments ca WHERE ca.user_id = u.id AND ca.hostel_id = ?)
+                     )
+                   ))
                OR (u.role IN ('boys_hostel_manager', 'girls_hostel_manager') AND u.gender = ?)
                OR (u.role = 'warden' AND (
                  EXISTS (
@@ -121,6 +151,10 @@ async function update(user, id, body) {
       [
         body.assignedTo,
         user.organisationId,
+        complaint.gender,
+        complaint.studentId,
+        complaint.studentId,
+        complaint.hostelId,
         complaint.gender,
         complaint.studentId,
         complaint.studentId,

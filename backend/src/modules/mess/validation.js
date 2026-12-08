@@ -1,13 +1,21 @@
 const { z } = require('zod');
-const { id, isoDate, optionalString } = require('../../utils/schemas');
+const { gender, isoDate, optionalString } = require('../../utils/schemas');
 const { optionalText } = require('../../utils/importer');
+
+const sideField = z.preprocess((v) => {
+  if (typeof v !== 'string') return v;
+  const s = v.trim().toLowerCase();
+  if (s === 'boys' || s === 'boy') return 'male';
+  if (s === 'girls' || s === 'girl') return 'female';
+  return s;
+}, gender);
 
 const monthQuerySchema = z.object({
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use the format YYYY-MM'),
-  hostelId: z.preprocess((v) => (v === '' ? undefined : v), id.optional()),
+  gender: z.preprocess((v) => (v === '' ? undefined : v), sideField.optional()),
 });
 
-const dayParams = z.object({ hostelId: id, date: isoDate });
+const dayParams = z.object({ gender: sideField, date: isoDate });
 
 const MEALS = ['breakfast', 'lunch', 'snacks', 'dinner'];
 
@@ -21,10 +29,10 @@ const upsertMenuSchema = z
   })
   .refine((v) => MEALS.some((meal) => v[meal]), { message: 'Enter at least one meal', path: ['breakfast'] });
 
-/** One CSV row: hostel_code, date, breakfast, lunch, snacks, dinner, notes */
+/** One CSV row: gender (male/female or boys/girls), date, breakfast, lunch, snacks, dinner, notes */
 const messImportRow = z
   .object({
-    hostel_code: z.string().trim().toUpperCase().min(1, 'hostel_code is required').max(20),
+    gender: sideField,
     date: isoDate,
     breakfast: optionalText(500),
     lunch: optionalText(500),

@@ -5,10 +5,12 @@ import StatCard from '../../components/ui/StatCard';
 import Table from '../../components/ui/Table';
 import { StatusBadge } from '../../components/ui/Badge';
 import { formatDate, labelize } from '../../lib/format';
+import { useAuth } from '../../context/AuthContext';
 
 /** Caretaker home: rooms, residents and the complaints waiting to be handled. */
 export default function CaretakerDashboardPage() {
   const { data, isLoading } = useSupportDashboard();
+  const { user } = useAuth();
   const rooms = data?.rooms;
   const complaints = data?.complaints;
 
@@ -31,7 +33,14 @@ export default function CaretakerDashboardPage() {
 
   return (
     <div>
-      <PageHeader title="Caretaker dashboard" description="Rooms and complaints across your organisation." />
+      <PageHeader
+        title="Caretaker dashboard"
+        description={
+          user?.assignmentSummary
+            ? `You look after: ${user.assignmentSummary}`
+            : 'No hostels, floors or rooms are assigned to you yet. Ask your organisation admin.'
+        }
+      />
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Rooms"
@@ -48,7 +57,14 @@ export default function CaretakerDashboardPage() {
           tone="green"
           loading={isLoading}
         />
-        <StatCard label="Residents" value={data?.residents ?? 0} icon={Users} tone="blue" loading={isLoading} to="/caretaker/students" />
+        <StatCard
+          label="Residents"
+          value={data?.residents ?? 0}
+          icon={Users}
+          tone="blue"
+          loading={isLoading}
+          to="/caretaker/students"
+        />
         <StatCard
           label="Open complaints"
           value={complaints ? complaints.open + complaints.in_progress : 0}
@@ -60,13 +76,22 @@ export default function CaretakerDashboardPage() {
         />
       </div>
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Assigned to me" value={data?.assignedToMe ?? 0} icon={UserCheck} tone="indigo" loading={isLoading} />
+        <StatCard
+          label="Assigned to me"
+          value={data?.assignedToMe ?? 0}
+          icon={UserCheck}
+          tone="indigo"
+          loading={isLoading}
+        />
         <StatCard label="Resolved" value={complaints?.resolved ?? 0} icon={Wrench} tone="green" loading={isLoading} />
         <StatCard label="Closed" value={complaints?.closed ?? 0} icon={ClipboardList} tone="gray" loading={isLoading} />
       </div>
       <Card padded={false}>
         <div className="p-4 sm:p-6 sm:pb-0">
-          <CardHeader title="Complaints to handle" description="Open and in-progress complaints, highest priority first." />
+          <CardHeader
+            title="Complaints to handle"
+            description="Open and in-progress complaints, highest priority first."
+          />
         </div>
         <Table
           columns={columns}
