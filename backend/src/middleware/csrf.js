@@ -48,7 +48,8 @@ function csrfProtection(req, res, next) {
   }
 
   const hasBody = Number(req.get('content-length') || 0) > 0 || req.get('transfer-encoding') !== undefined;
-  if (hasBody && !req.is('application/json')) {
+  const allowsMultipart = req.method === 'POST' && /^\/complaints\/?$/.test(req.path);
+  if (hasBody && !req.is('application/json') && !(allowsMultipart && req.is('multipart/form-data'))) {
     return next(new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the request body as JSON'));
   }
   return next();

@@ -153,11 +153,11 @@ async function main() {
   const month = today().slice(0, 7);
   const boyHostel = boysHostels[0].id;
   const girlHostel = girlsHostels[0].id;
-  check('can read a boys’ mess menu', (await mess.get(`/mess?month=${month}&hostelId=${boyHostel}`)).status === 200);
-  const put = await mess.put(`/mess/${boyHostel}/${today()}`, { breakfast: 'Idli', lunch: 'Rice', dinner: 'Chapati' });
+  check('can read a boys’ mess menu', (await mess.get(`/mess?month=${month}&gender=male`)).status === 200);
+  const put = await mess.put(`/mess/male/${today()}`, { breakfast: 'Idli', lunch: 'Rice', dinner: 'Chapati' });
   check('can set a boys’ menu day', put.status === 200, `${put.status}`);
-  check('cannot read a girls’ menu', (await mess.get(`/mess?month=${month}&hostelId=${girlHostel}`)).status === 404);
-  check('cannot set a girls’ menu', (await mess.put(`/mess/${girlHostel}/${today()}`, { lunch: 'x' })).status === 404);
+  check('cannot read a girls’ menu', (await mess.get(`/mess?month=${month}&gender=female`)).status === 403);
+  check('cannot set a girls’ menu', (await mess.put(`/mess/female/${today()}`, { lunch: 'x' })).status === 403);
   const messDash = (await mess.get('/dashboard/support')).body?.data;
   check('dashboard shows only boys’ hostels', messDash?.hostels?.length === boysHostels.length);
   const messGirls = await signIn('mess.manager.girls@git.edu');
@@ -225,7 +225,7 @@ async function main() {
   const ctDash = (await caretaker.get('/dashboard/support')).body?.data;
   check('dashboard counts only her rooms', ctDash?.rooms?.total === ctRooms.length, `${ctDash?.rooms?.total} vs ${ctRooms.length}`);
   for (const [path, label] of [
-    [`/mess?month=${month}&hostelId=${girlHostel}`, 'mess menu'],
+    [`/mess?month=${month}&gender=female`, 'mess menu'],
     ['/allocations', 'allocations'],
     ['/caretakers', 'staff management'],
   ]) {
@@ -237,7 +237,8 @@ async function main() {
   const rceAdmin = await signIn('admin@rce.edu');
   const rceRoom = (await rceAdmin.get('/rooms?limit=1')).body.data[0];
   check("caretaker cannot open another organisation's room", (await caretaker.get(`/rooms/${rceRoom.id}`)).status === 404);
-  check("mess manager cannot edit another organisation's menu", (await mess.put(`/mess/${rceRoom.hostelId}/${today()}`, { lunch: 'x' })).status === 404);
+  const rceMenus = (await rceAdmin.get(`/mess?month=${month}&gender=male`)).body.data?.menus ?? [];
+  check("another organisation's menu stays separate", !rceMenus.some((m) => m.breakfast === 'Idli' && m.lunch === 'Rice' && m.dinner === 'Chapati'));
   const gitCaretakers = await gitAdmin.get('/caretakers');
   check('GIT admin lists 2 caretakers, both sides on', gitCaretakers.body.meta?.total === 2 && gitCaretakers.body.meta?.enabledSides?.length === 2);
   check('caretakers carry an assignment summary', gitCaretakers.body.data.every((c) => c.assignmentSummary));

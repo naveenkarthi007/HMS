@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { MessageSquareWarning, Plus } from 'lucide-react';
+import { Eye, MessageSquareWarning, Plus } from 'lucide-react';
 import { useComplaints, useCreateComplaint } from '../../hooks/useComplaints';
 import { useMyProfile } from '../../hooks/useStudents';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
@@ -20,6 +20,10 @@ import { formatDate, formatDateTime, labelize, toOptions } from '../../lib/forma
 import { COMPLAINT_CATEGORIES, COMPLAINT_STATUSES } from '../../lib/constants';
 import { applyServerErrors } from '../../lib/forms';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import {
+  ComplaintAttachmentGallery,
+  ComplaintAttachmentPicker,
+} from '../../components/complaints/ComplaintAttachments';
 
 const DEFAULTS = { page: 1, limit: 10, search: '', status: '', category: '' };
 
@@ -33,6 +37,9 @@ const schema = z.object({
 
 function NewComplaintModal({ open, onClose }) {
   const createMutation = useCreateComplaint();
+  const [files, setFiles] = useState([]);
+  const [attachmentError, setAttachmentError] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
   const {
     register,
     handleSubmit,
@@ -42,16 +49,47 @@ function NewComplaintModal({ open, onClose }) {
   } = useForm({ resolver: zodResolver(schema) });
 
   useEffect(() => {
-    if (open) reset({ category: '', title: '', description: '' });
+    if (open) {
+      reset({ category: '', title: '', description: '' });
+      setFiles([]);
+      setAttachmentError('');
+      setUploadProgress(null);
+    }
   }, [open, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
+    setAttachmentError('');
+    const formData = new FormData();
+    formData.append('category', values.category);
+    formData.append('title', values.title);
+    formData.append('description', values.description);
+    formData.append('priority', 'medium');
+    for (const file of files) {
+      formData.append('attachments', file);
+    }
+
+    if (files.length > 0) setUploadProgress(0);
+
     try {
-      await createMutation.mutateAsync({ ...values, priority: 'medium' });
+      await createMutation.mutateAsync({
+        formData,
+        onUploadProgress:
+          files.length > 0
+            ? (event) => {
+                if (event.total) {
+                  setUploadProgress(Math.min(100, Math.round((event.loaded * 100) / event.total)));
+                }
+              }
+            : undefined,
+      });
       toast.success('Complaint submitted');
       onClose();
     } catch (err) {
+      const serverAttachmentErr = err?.response?.data?.error?.fields?.attachments;
+      if (serverAttachmentErr) setAttachmentError(serverAttachmentErr);
       applyServerErrors(err, setError);
+    } finally {
+      setUploadProgress(null);
     }
   });
 
@@ -63,7 +101,7 @@ function NewComplaintModal({ open, onClose }) {
       description="Your warden will be notified and can update the status."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>
           <Button type="submit" form="complaint-form" loading={isSubmitting}>
@@ -89,6 +127,14 @@ function NewComplaintModal({ open, onClose }) {
           error={errors.description?.message}
           {...register('description')}
         />
+        <ComplaintAttachmentPicker
+          files={files}
+          onChange={setFiles}
+          error={attachmentError}
+          onError={setAttachmentError}
+          disabled={isSubmitting}
+          uploadProgress={uploadProgress}
+        />
       </form>
     </Modal>
   );
@@ -103,6 +149,7 @@ function ComplaintDetails({ complaint, onClose }) {
             <StatusBadge status={complaint.status} />
           </div>
           <p className="whitespace-pre-line text-gray-700">{complaint.description}</p>
+          <ComplaintAttachmentGallery attachments={complaint.attachments} />
           <dl className="grid grid-cols-2 gap-3 text-xs text-gray-500">
             <div>
               <dt>Category</dt>
@@ -149,6 +196,27 @@ export default function MyComplaintsPage() {
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
     { key: 'assignedToName', header: 'Assigned to', render: (c) => c.assignedToName || '—' },
     { key: 'createdAt', header: 'Raised', render: (c) => formatDate(c.createdAt) },
+    {
+      key: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      className: 'text-right',
+      render: (c) => (
+        <div className="flex items-center justify-end">
+          <Button
+            variant="ghost"
+            size="icon"
+            title="View"
+            aria-label={`View complaint ${c.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              setViewing(c);
+            }}
+          >
+            <Eye className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
   ];
 
   return (

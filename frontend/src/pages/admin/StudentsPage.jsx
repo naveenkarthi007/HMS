@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -28,7 +28,8 @@ import { FLOORS } from '../../lib/constants';
 import { GENDER_OPTIONS, formatDate, toDateInput } from '../../lib/format';
 import { email, emptyToNull, optionalPhone, passwordSchema, requiredText } from '../../lib/validation';
 import { applyServerErrors } from '../../lib/forms';
-import { downloadCsv, getErrorMessage } from '../../api/client';
+import { EXPORT_FORMATS, downloadExport, getErrorMessage } from '../../api/client';
+import { exportedToast, useDismiss } from '../../components/ui/ExportButton';
 import ImportModal from '../../components/ui/ImportModal';
 
 const DEFAULTS = {
@@ -213,16 +214,8 @@ function StudentDetailsModal({ student, onClose }) {
 function StudentExportMenu({ filters }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const menuRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, [open]);
+  const [format, setFormat] = useState('xlsx');
+  const menuRef = useDismiss(open, setOpen);
 
   const runExport = async (extraParams = {}) => {
     setOpen(false);
@@ -231,8 +224,7 @@ function StudentExportMenu({ filters }) {
       const base = Object.fromEntries(
         Object.entries(filters).filter(([key]) => !['page', 'limit', 'tab'].includes(key)),
       );
-      const count = await downloadCsv('/students/export', { ...base, ...extraParams });
-      toast.success(count ? `Exported ${count} student${count === 1 ? '' : 's'}` : 'Nothing to export for these filters');
+      exportedToast(await downloadExport('/students/export', { ...base, ...extraParams }, format), 'student');
     } catch (err) {
       toast.error(getErrorMessage(err, 'Export failed'));
     } finally {
@@ -264,20 +256,45 @@ function StudentExportMenu({ filters }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 z-30 mt-1.5 w-60 rounded-xl border border-gray-200 bg-white py-1.5 shadow-lg"
+          className="absolute left-0 z-30 mt-1.5 w-64 rounded-xl sm:left-auto sm:right-0 border border-gray-200 bg-white py-1.5 shadow-lg"
         >
-          {options.map((opt) => (
-            <button
-              key={opt.label}
-              type="button"
-              role="menuitem"
-              onClick={() => runExport(opt.params)}
-              className="flex w-full flex-col px-3.5 py-2 text-left hover:bg-gray-50"
+          <div className="px-3.5 pb-2 pt-1">
+            <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">Export as</p>
+            <div
+              className="flex rounded-lg border border-gray-200 p-0.5 text-xs"
+              role="radiogroup"
+              aria-label="File type"
             >
-              <span className="text-sm font-medium text-gray-800">{opt.label}</span>
-              <span className="text-xs text-gray-500">{opt.hint}</span>
-            </button>
-          ))}
+              {EXPORT_FORMATS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={format === f.value}
+                  onClick={() => setFormat(f.value)}
+                  className={`flex-1 rounded-md px-2 py-1 font-medium ${
+                    format === f.value ? 'bg-primary-600 text-white' : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="border-t border-gray-100 pt-1">
+            {options.map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                role="menuitem"
+                onClick={() => runExport(opt.params)}
+                className="flex w-full flex-col px-3.5 py-2 text-left hover:bg-gray-50"
+              >
+                <span className="text-sm font-medium text-gray-800">{opt.label}</span>
+                <span className="text-xs text-gray-500">{opt.hint}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -407,7 +424,7 @@ export default function StudentsPage() {
               ? 'All students of the organisation.'
               : isCaretaker
                 ? 'Residents of the hostels, floors and rooms you look after (view only).'
-              : 'Residents of your assigned hostels.'
+                : 'Residents of your assigned hostels.'
         }
         actions={
           <>

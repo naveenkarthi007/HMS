@@ -11,5 +11,12 @@ export const useComplaints = (params) =>
     placeholderData: keepPreviousData,
   });
 
-export const useCreateComplaint = () => useResourceMutation(complaintsApi.create, KEYS);
+export const useCreateComplaint = () =>
+  useResourceMutation(
+    (payload) =>
+      payload?.formData
+        ? complaintsApi.create(payload.formData, { onUploadProgress: payload.onUploadProgress })
+        : complaintsApi.create(payload),
+    KEYS,
+  );
 export const useUpdateComplaint = () => useResourceMutation(({ id, ...body }) => complaintsApi.update(id, body), KEYS);

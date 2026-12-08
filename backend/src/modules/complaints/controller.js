@@ -1,6 +1,6 @@
 const service = require('./service');
 const { sendList, sendData } = require('../../utils/pagination');
-const { sendCsv, fmt } = require('../../utils/exporter');
+const { sendExport, fmt } = require('../../utils/exporter');
 
 async function list(req, res) {
   const { rows, total, pagination } = await service.list(req.user, req.query);
@@ -12,7 +12,15 @@ async function getById(req, res) {
 }
 
 async function create(req, res) {
-  sendData(res, await service.create(req.user, req.body), 201);
+  sendData(res, await service.create(req.user, req.body, req.files), 201);
+}
+
+async function getAttachment(req, res) {
+  const { fileName, mimeType, data } = await service.getAttachment(req.user, req.params.id, req.params.attachmentId);
+  res.setHeader('Content-Type', mimeType);
+  res.setHeader('Content-Length', String(data.length));
+  res.setHeader('Content-Disposition', `inline; filename="${fileName.replace(/"/g, '')}"`);
+  res.end(data);
 }
 
 async function update(req, res) {
@@ -31,6 +39,7 @@ const COMPLAINT_COLUMNS = [
   { header: 'register_no', value: (c) => c.registerNo },
   { header: 'gender', value: (c) => c.gender },
   { header: 'hostel', value: (c) => c.hostelName },
+  { header: 'floor', value: (c) => (c.floor !== null && c.floor !== undefined ? c.floor : '') },
   { header: 'room_number', value: (c) => c.roomNumber },
   { header: 'assigned_to', value: (c) => c.assignedToName },
   { header: 'resolved_at', value: (c) => fmt.dateTime(c.resolvedAt) },
@@ -38,7 +47,7 @@ const COMPLAINT_COLUMNS = [
 
 async function exportCsv(req, res) {
   const { rows } = await service.list(req.user, { ...req.query, exportAll: true });
-  sendCsv(res, 'complaints', COMPLAINT_COLUMNS, rows);
+  await sendExport(res, 'complaints', COMPLAINT_COLUMNS, rows);
 }
 
-module.exports = { list, getById, create, update, exportCsv };
+module.exports = { exportColumns: COMPLAINT_COLUMNS, list, getById, create, getAttachment, update, exportCsv };

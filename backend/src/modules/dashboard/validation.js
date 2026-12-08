@@ -6,4 +6,10 @@ const summaryQuerySchema = z.object({
   hostelId: emptyToUndefined(id.optional()),
 });
 
-module.exports = { summaryQuerySchema };
+/** Super admin: one organisation's complete report as Excel or PDF. */
+const platformExportSchema = z.object({
+  organisationId: id,
+  format: z.enum(['xlsx', 'pdf'], { message: 'Choose Excel or PDF' }),
+});
+
+module.exports = { summaryQuerySchema, platformExportSchema };

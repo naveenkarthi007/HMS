@@ -1,7 +1,7 @@
 const service = require('./service');
 const logo = require('./logo');
 const { sendList, sendData } = require('../../utils/pagination');
-const { sendCsv, fmt } = require('../../utils/exporter');
+const { sendExport, fmt } = require('../../utils/exporter');
 const { ROLE_SIDE_COLUMNS } = require('../../utils/roles');
 
 async function list(req, res) {
@@ -66,7 +66,7 @@ const ORGANISATION_COLUMNS = [
 
 async function exportCsv(req, res) {
   const { rows } = await service.list({ ...req.query, exportAll: true });
-  sendCsv(res, 'organisations', ORGANISATION_COLUMNS, rows);
+  await sendExport(res, 'organisations', ORGANISATION_COLUMNS, rows);
 }
 async function importCsv(req, res) {
   sendData(res, await service.importCsv(req.user, req.body), 201);

@@ -1,6 +1,6 @@
 const service = require('./service');
 const { sendList, sendData } = require('../../utils/pagination');
-const { sendCsv, fmt } = require('../../utils/exporter');
+const { sendExport, fmt } = require('../../utils/exporter');
 
 async function list(req, res) {
   const { rows, total, pagination } = await service.list(req.user, req.query);
@@ -48,7 +48,7 @@ const APPLICATION_COLUMNS = [
 
 async function exportCsv(req, res) {
   const { rows } = await service.list(req.user, { ...req.query, exportAll: true });
-  sendCsv(res, 'hostel-applications', APPLICATION_COLUMNS, rows);
+  await sendExport(res, 'hostel-applications', APPLICATION_COLUMNS, rows);
 }
 
 async function getBooking(req, res) {
@@ -59,4 +59,15 @@ async function setBooking(req, res) {
   sendData(res, await service.setBookingStatus(req.user, req.body));
 }
 
-module.exports = { list, getById, options, create, cancel, review, exportCsv, getBooking, setBooking };
+module.exports = {
+  exportColumns: APPLICATION_COLUMNS,
+  list,
+  getById,
+  options,
+  create,
+  cancel,
+  review,
+  exportCsv,
+  getBooking,
+  setBooking,
+};

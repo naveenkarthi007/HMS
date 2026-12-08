@@ -3,10 +3,11 @@ const asyncHandler = require('../../utils/asyncHandler');
 const authenticate = require('../../middleware/authenticate');
 const authorize = require('../../middleware/authorize');
 const { validate } = require('../../middleware/validate');
-const { STAFF_ROLES, CARETAKER } = require('../../utils/roles');
+const { ADMIN_ROLES, STAFF_ROLES, CARETAKER } = require('../../utils/roles');
 const { idParam } = require('../../utils/schemas');
 const controller = require('./controller');
 const v = require('./validation');
+const { uploadComplaintAttachments } = require('./attachments');
 
 const router = express.Router();
 
@@ -26,7 +27,19 @@ router.get(
   validate({ query: v.listComplaintsSchema }),
   asyncHandler(controller.list),
 );
-router.post('/', authorize('student'), validate({ body: v.createComplaintSchema }), asyncHandler(controller.create));
+router.post(
+  '/',
+  authorize('student'),
+  uploadComplaintAttachments,
+  validate({ body: v.createComplaintSchema }),
+  asyncHandler(controller.create),
+);
+router.get(
+  '/:id/attachments/:attachmentId',
+  authorize(...STAFF_ROLES, CARETAKER, 'student'),
+  validate({ params: v.attachmentParams }),
+  asyncHandler(controller.getAttachment),
+);
 router.get(
   '/:id',
   authorize(...STAFF_ROLES, CARETAKER, 'student'),
@@ -35,7 +48,7 @@ router.get(
 );
 router.patch(
   '/:id',
-  authorize(...STAFF_ROLES, CARETAKER),
+  authorize(...ADMIN_ROLES, CARETAKER),
   validate({ params: idParam, body: v.updateComplaintSchema }),
   asyncHandler(controller.update),
 );

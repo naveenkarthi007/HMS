@@ -27,12 +27,19 @@ const listComplaintsSchema = listQuery.extend({
   status: optionalEnum(STATUSES),
   category: optionalEnum(CATEGORIES),
   priority: optionalEnum(PRIORITIES),
+  floor: z.preprocess((v) => (v === '' || v === 'all' ? undefined : v), z.coerce.number().int().min(0).max(20).optional()),
+});
+
+const attachmentParams = z.object({
+  id,
+  attachmentId: id,
 });
 
 module.exports = {
   createComplaintSchema,
   updateComplaintSchema,
   listComplaintsSchema,
+  attachmentParams,
   CATEGORIES,
   PRIORITIES,
   STATUSES,

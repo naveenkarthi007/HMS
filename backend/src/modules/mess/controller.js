@@ -1,6 +1,6 @@
 const service = require('./service');
 const { sendData } = require('../../utils/pagination');
-const { sendCsv, fmt } = require('../../utils/exporter');
+const { sendExport, fmt } = require('../../utils/exporter');
 
 async function month(req, res) {
   const result = await service.month(req.user, req.query);
@@ -34,11 +34,11 @@ async function exportCsv(req, res) {
   const result = await service.month(req.user, req.query);
   const side = result.gender || 'none';
   const rows = result.menus.map((m) => ({ ...m, gender: side }));
-  sendCsv(res, ['mess-menu', side, result.month].join('-'), MESS_COLUMNS, rows);
+  await sendExport(res, ['mess-menu', side, result.month].join('-'), MESS_COLUMNS, rows);
 }
 
 async function importCsv(req, res) {
   sendData(res, await service.importCsv(req.user, req.body), 201);
 }
 
-module.exports = { month, upsert, remove, exportCsv, importCsv };
+module.exports = { exportColumns: MESS_COLUMNS, month, upsert, remove, exportCsv, importCsv };

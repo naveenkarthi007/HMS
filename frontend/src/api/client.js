@@ -156,14 +156,20 @@ export const unwrap = (promise) => promise.then((res) => ({ data: res.data.data,
 /** Returns only `data` of a successful response. */
 export const unwrapData = (promise) => promise.then((res) => res.data.data);
 
+/** Export file types offered by every Export button. */
+export const EXPORT_FORMATS = [
+  { value: 'xlsx', label: 'Excel (.xlsx)', hint: 'Open, sort and filter in Excel' },
+  { value: 'pdf', label: 'PDF', hint: 'Ready to print or share' },
+];
+
 /**
- * Downloads a CSV from `GET <path>` (same filters as the list) and saves it with the server's file name.
- * Returns the number of rows exported.
+ * Downloads `GET <path>?format=xlsx|pdf` as a file and returns the number of rows it holds.
+ * Exports can take a while for large organisations, hence the longer timeout.
  */
-export async function downloadCsv(path, params = {}) {
+export async function downloadExport(path, params = {}, format = 'xlsx') {
   let res;
   try {
-    res = await api.get(path, { params: cleanParams(params), responseType: 'blob' });
+    res = await api.get(path, { params: cleanParams({ ...params, format }), responseType: 'blob', timeout: 120000 });
   } catch (err) {
     // Error bodies arrive as a Blob because of responseType; turn them back into JSON for the message.
     const blob = err?.response?.data;
@@ -178,7 +184,7 @@ export async function downloadCsv(path, params = {}) {
   }
   const disposition = res.headers['content-disposition'] || '';
   const match = disposition.match(/filename="?([^";]+)"?/);
-  const filename = match ? match[1].replace(/[^\w.-]/g, '_') : 'export.csv';
+  const filename = match ? match[1].replace(/[^\w.-]/g, '_') : `export.${format}`;
   const url = URL.createObjectURL(res.data);
   const link = document.createElement('a');
   link.href = url;

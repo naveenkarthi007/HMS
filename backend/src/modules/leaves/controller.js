@@ -1,6 +1,6 @@
 const service = require('./service');
 const { sendList, sendData } = require('../../utils/pagination');
-const { sendCsv, fmt } = require('../../utils/exporter');
+const { sendExport, fmt } = require('../../utils/exporter');
 
 async function list(req, res) {
   const { rows, total, pagination } = await service.list(req.user, req.query);
@@ -43,7 +43,7 @@ const LEAVE_COLUMNS = [
 
 async function exportCsv(req, res) {
   const { rows } = await service.list(req.user, { ...req.query, exportAll: true });
-  sendCsv(res, 'leaves', LEAVE_COLUMNS, rows);
+  await sendExport(res, 'leaves', LEAVE_COLUMNS, rows);
 }
 
-module.exports = { list, getById, create, review, cancel, exportCsv };
+module.exports = { exportColumns: LEAVE_COLUMNS, list, getById, create, review, cancel, exportCsv };

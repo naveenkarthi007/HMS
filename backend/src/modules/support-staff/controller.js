@@ -1,5 +1,5 @@
 const { buildMeta, sendData } = require('../../utils/pagination');
-const { sendCsv, fmt } = require('../../utils/exporter');
+const { sendExport, fmt } = require('../../utils/exporter');
 
 const STAFF_COLUMNS = [
   { header: 'name', value: (m) => m.name },
@@ -40,9 +40,9 @@ function createController(service, exportName) {
     },
     async exportCsv(req, res) {
       const { rows } = await service.list(req.user, { ...req.query, exportAll: true });
-      sendCsv(res, exportName, exportName === 'caretakers' ? CARETAKER_COLUMNS : STAFF_COLUMNS, rows);
+      await sendExport(res, exportName, exportName === 'caretakers' ? CARETAKER_COLUMNS : STAFF_COLUMNS, rows);
     },
   };
 }
 
-module.exports = { createController };
+module.exports = { createController, STAFF_COLUMNS, CARETAKER_COLUMNS };

@@ -24,6 +24,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import GenderFilter from '../../components/filters/GenderFilter';
 import { GlowAreaChart, GlowLineChart, LegendChips, PALETTE, ProgressRing } from '../../components/charts/GlowCharts';
 import { ROLE_LABELS, formatDateTime, labelize } from '../../lib/format';
+import OrganisationExportModal from './OrganisationExportModal';
 
 const ROLE_ICONS = {
   super_admin: ShieldCheck,
@@ -161,9 +162,7 @@ function GenderOverviewCard({ gender }) {
         </div>
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
-              Complaints ({complaintsTotal})
-            </p>
+            <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Complaints ({complaintsTotal})</p>
           </div>
           {complaintsTotal === 0 ? (
             <EmptyState title="No complaints" />
@@ -221,7 +220,9 @@ function OrganisationsSection({ organisations = [], loading }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Organisations</h2>
-          <p className="text-sm text-gray-500">Live metrics per organisation. Click Manage to work inside an organisation.</p>
+          <p className="text-sm text-gray-500">
+            Live metrics per organisation. Click Manage to work inside an organisation.
+          </p>
         </div>
         <Link
           to="/super/organisations"
@@ -269,7 +270,8 @@ function OrganisationsSection({ organisations = [], loading }) {
                   <div className="mb-1.5 flex items-center justify-between text-xs">
                     <span className="font-medium text-gray-500">Occupancy</span>
                     <span className="tabular-nums text-gray-500">
-                      <strong className="text-gray-900">{o.occupancyRate}%</strong> · {o.available} free · {o.rooms} rooms
+                      <strong className="text-gray-900">{o.occupancyRate}%</strong> · {o.available} free · {o.rooms}{' '}
+                      rooms
                     </span>
                   </div>
                   <OccupancyBar occupied={o.occupied} capacity={o.beds} />
@@ -342,7 +344,13 @@ function UsersByRole({ rows, loading }) {
         <CardHeader
           title="Platform users"
           description="Active and total accounts by role"
-          action={!loading && totalUsers > 0 ? <Badge tone="indigo">{activeUsers}/{totalUsers} active</Badge> : null}
+          action={
+            !loading && totalUsers > 0 ? (
+              <Badge tone="indigo">
+                {activeUsers}/{totalUsers} active
+              </Badge>
+            ) : null
+          }
         />
         {loading ? (
           <ul className="space-y-3">
@@ -445,6 +453,7 @@ export default function SuperAdminDashboardPage() {
   const { data, isLoading } = usePlatformOverview();
   const { data: summary } = useDashboardSummary({});
   const [genderFilter, setGenderFilter] = useState('');
+  const [exportOpen, setExportOpen] = useState(false);
 
   const orgs = data?.organisations ?? [];
   const activeOrgs = orgs.filter((o) => o.isActive).length;
@@ -462,11 +471,9 @@ export default function SuperAdminDashboardPage() {
         description="Full platform visibility across organisations, boys & girls hostels, students, and audit logs."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link to="/super/students">
-              <Button variant="secondary" icon={Download}>
-                Export students
-              </Button>
-            </Link>
+            <Button variant="secondary" icon={Download} onClick={() => setExportOpen(true)}>
+              Export
+            </Button>
             <Link to="/super/audit-logs">
               <Button variant="secondary" icon={History}>
                 Audit logs
@@ -534,6 +541,8 @@ export default function SuperAdminDashboardPage() {
           <RecentActivity rows={data?.recentActivity ?? []} loading={isLoading} />
         </div>
       </div>
+
+      <OrganisationExportModal open={exportOpen} onClose={() => setExportOpen(false)} organisations={orgs} />
     </div>
   );
 }
