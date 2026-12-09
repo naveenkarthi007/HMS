@@ -78,8 +78,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-gray-100 px-4 py-10">
-      <div className="w-full max-w-md">
+    <div className="h-full w-full overflow-y-auto no-scrollbar bg-gray-100">
+      <div className="relative flex min-h-full items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-soft-lg">
             <Building2 className="h-6 w-6" />
@@ -135,6 +136,7 @@ export default function LoginPage() {
             ))}
           </div>
         </div>
+      </div>
       </div>
     </div>
   );
