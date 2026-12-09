@@ -1,6 +1,7 @@
 import { BedDouble, ClipboardList, DoorOpen, MessageSquareWarning, UserCheck, Users, Wrench } from 'lucide-react';
 import { useSupportDashboard } from '../../hooks/useDashboard';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 import StatCard from '../../components/ui/StatCard';
 import Table from '../../components/ui/Table';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -101,6 +102,7 @@ export default function CaretakerDashboardPage() {
           emptyTitle="No open complaints"
         />
       </Card>
+      <UpcomingMeetingsCard className="mt-6" />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Building, CalendarCheck, CalendarX, UtensilsCrossed } from 'lucide-reac
 import { useSupportDashboard } from '../../hooks/useDashboard';
 import { useAuth } from '../../context/AuthContext';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 import StatCard from '../../components/ui/StatCard';
 import Table from '../../components/ui/Table';
 import Badge, { GenderBadge } from '../../components/ui/Badge';
@@ -80,6 +81,7 @@ export default function MessManagerDashboardPage() {
           emptyTitle="No active hostels"
         />
       </Card>
+      <UpcomingMeetingsCard className="mt-6" />
     </div>
   );
 }

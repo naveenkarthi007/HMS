@@ -8,6 +8,7 @@
  * `format` is read from the raw URL because `validate()` replaces req.query with the parsed schema,
  * which drops keys the list schemas don't know.
  */
+const { localDateTime } = require('./dates');
 const ExcelJS = require('exceljs');
 // pdfmake 0.2.x: its pdfkit fork is CommonJS, so it loads on Node 20 (0.3.x needs fontkit 3, ESM-only).
 const PdfPrinter = require('pdfmake');
@@ -287,13 +288,10 @@ async function sendExport(res, name, columns, rows) {
 
 // Small formatting helpers for export columns.
 const fmt = {
-  // DATE columns arrive as 'YYYY-MM-DD' strings; DATETIME columns as Date objects (UTC, like dateTime).
-  date: (v) => (v ? (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10) : ''),
-  dateTime: (v) => {
-    if (!v) return '';
-    const d = v instanceof Date ? v : new Date(v);
-    return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 16).replace('T', ' ');
-  },
+  // DATE columns arrive as 'YYYY-MM-DD' strings; DATETIME columns as Date objects (stored in UTC).
+  date: (v) => (v ? (v instanceof Date ? localDateTime(v).slice(0, 10) : String(v).slice(0, 10)) : ''),
+  // Shown in the institutes' time zone (APP_TIMEZONE, e.g. IST), not UTC.
+  dateTime: (v) => localDateTime(v),
   yesNo: (v) => (v ? 'yes' : 'no'),
 };
 

@@ -22,6 +22,7 @@ import { useAttendance } from '../../hooks/useAttendance';
 import { useApplications, useBookingStatus } from '../../hooks/useApplications';
 import { useMessMonth } from '../../hooks/useMess';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 import EmptyState from '../../components/ui/EmptyState';
 import { GenderBadge, StatusBadge } from '../../components/ui/Badge';
 import { Spinner } from '../../components/ui/Spinner';
@@ -245,6 +246,8 @@ export default function StudentHomePage() {
           )}
         </Card>
       </div>
+
+      <UpcomingMeetingsCard />
 
       {/* Attendance */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

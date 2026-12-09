@@ -48,7 +48,10 @@ function csrfProtection(req, res, next) {
   }
 
   const hasBody = Number(req.get('content-length') || 0) > 0 || req.get('transfer-encoding') !== undefined;
-  const allowsMultipart = req.method === 'POST' && /^\/complaints\/?$/.test(req.path);
+  // Multipart only where files are uploaded: new complaints, and meeting photos.
+  const allowsMultipart =
+    req.method === 'POST' &&
+    (/^\/complaints\/?$/.test(req.path) || /^\/meetings\/\d+\/photos\/?$/.test(req.path));
   if (hasBody && !req.is('application/json') && !(allowsMultipart && req.is('multipart/form-data'))) {
     return next(new AppError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the request body as JSON'));
   }

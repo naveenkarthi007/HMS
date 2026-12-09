@@ -81,7 +81,8 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
   const { org } = usePlatformView();
   const isStudent = user?.role === 'student';
   const { data: bookingStatus } = useBookingStatus({ enabled: isStudent });
-  const bookingClosed = isStudent && bookingStatus && bookingStatus.open === false;
+  // Students see Hostel booking only while booking is open for their side and they have no room yet.
+  const bookingClosed = isStudent && bookingStatus && (bookingStatus.open === false || bookingStatus.hasRoom);
 
   let sections = getNavigation(user?.role, org, user?.organisation?.enabledRoles);
   if (bookingClosed) {

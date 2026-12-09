@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { BedDouble, Building, CheckCircle2, ClipboardCheck, Info, Send, XCircle } from 'lucide-react';
+import { BedDouble, Building, ClipboardCheck, Info, Send, XCircle } from 'lucide-react';
 import {
   useApplicationOptions,
   useApplications,
@@ -88,7 +88,7 @@ export default function HostelBookingPage() {
     );
   }
 
-  if (options.bookingOpen === false) {
+  if (options.bookingOpen === false || options.hasRoom) {
     return <Navigate to="/student/home" replace />;
   }
 
@@ -98,20 +98,7 @@ export default function HostelBookingPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          {options.hasRoom ? (
-            <Card>
-              <EmptyState
-                icon={CheckCircle2}
-                title="You already have a room"
-                description="See your hostel, room and roommates on the My Room page."
-                action={
-                  <Link to="/student/home" className="text-sm font-medium text-primary-600 hover:text-primary-700">
-                    Go to My Room
-                  </Link>
-                }
-              />
-            </Card>
-          ) : options.bookingOpen === false ? (
+          {options.bookingOpen === false ? (
             <Card>
               <EmptyState
                 icon={Info}

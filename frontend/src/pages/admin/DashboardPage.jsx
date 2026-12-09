@@ -22,6 +22,7 @@ import EmptyState from '../../components/ui/EmptyState';
 import { Spinner } from '../../components/ui/Spinner';
 import { GlowAreaChart, GlowLineChart, LegendChips, PALETTE, ProgressRing } from '../../components/charts/GlowCharts';
 import { formatDate, labelize } from '../../lib/format';
+import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 
 const DEFAULTS = { gender: '' };
 
@@ -414,6 +415,7 @@ export default function DashboardPage({
           !managedGender && <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender })} />
         }
       />
+      <UpcomingMeetingsCard className="mb-6" />
       {showOrganisations && (
         <div className="mb-6">
           <OrganisationsCard />

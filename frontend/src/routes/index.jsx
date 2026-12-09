@@ -47,6 +47,8 @@ import MyComplaintsPage from '../pages/student/MyComplaintsPage';
 import MyLeavesPage from '../pages/student/MyLeavesPage';
 import MyAttendancePage from '../pages/student/MyAttendancePage';
 import StudentNoticesPage from '../pages/student/StudentNoticesPage';
+import MeetingsPage from '../pages/meetings/MeetingsPage';
+import MeetingDetailsPage from '../pages/meetings/MeetingDetailsPage';
 import ProfilePage from '../pages/student/ProfilePage';
 import StudentMessPage from '../pages/student/StudentMessPage';
 import HostelBookingPage from '../pages/student/HostelBookingPage';
@@ -79,16 +81,17 @@ export default function AppRoutes() {
               <Route path="/admin/hostel-managers" element={<HostelManagersPage />} />
             </Route>
             <Route element={<RoleEnabledRoute role="mess_manager" />}>
-              <Route path="/admin/mess-managers" element={<SupportStaffPage key="mess_manager" role="mess_manager" />} />
+              <Route
+                path="/admin/mess-managers"
+                element={<SupportStaffPage key="mess_manager" role="mess_manager" />}
+              />
             </Route>
             <Route element={<RoleEnabledRoute role="caretaker" />}>
               <Route path="/admin/caretakers" element={<SupportStaffPage key="caretaker" role="caretaker" />} />
             </Route>
           </Route>
 
-          <Route
-            element={<RoleRoute roles={['org_admin', 'boys_hostel_manager', 'girls_hostel_manager']} />}
-          >
+          <Route element={<RoleRoute roles={['org_admin', 'boys_hostel_manager', 'girls_hostel_manager']} />}>
             <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
             <Route path="/admin/dashboard/details" element={<DashboardDetailPage />} />
             <Route path="/admin/hostels" element={<HostelsPage />} />
@@ -102,6 +105,8 @@ export default function AppRoutes() {
             <Route path="/admin/leaves" element={<LeavesPage />} />
             <Route path="/admin/attendance" element={<AttendancePage />} />
             <Route path="/admin/notices" element={<NoticesPage />} />
+            <Route path="/admin/meetings" element={<MeetingsPage />} />
+            <Route path="/admin/meetings/:id" element={<MeetingDetailsPage />} />
             <Route path="/admin/mess" element={<MessPage />} />
             <Route path="/admin/applications" element={<ApplicationsPage />} />
             <Route path="/admin/outings" element={<OutingsPage />} />
@@ -115,6 +120,8 @@ export default function AppRoutes() {
             <Route path="/warden/leaves" element={<WardenLeavesPage />} />
             <Route path="/warden/complaints" element={<WardenComplaintsPage />} />
             <Route path="/warden/notices" element={<WardenNoticesPage />} />
+            <Route path="/warden/meetings" element={<MeetingsPage />} />
+            <Route path="/warden/meetings/:id" element={<MeetingDetailsPage />} />
             <Route path="/warden/mess" element={<WardenMessPage />} />
             <Route path="/warden/outings" element={<WardenOutingsPage />} />
           </Route>
@@ -123,6 +130,8 @@ export default function AppRoutes() {
           <Route element={<RoleRoute roles={['mess_manager']} />}>
             <Route path="/mess-manager/dashboard" element={<MessManagerDashboardPage />} />
             <Route path="/mess-manager/mess" element={<MessPage />} />
+            <Route path="/mess-manager/meetings" element={<MeetingsPage />} />
+            <Route path="/mess-manager/meetings/:id" element={<MeetingDetailsPage />} />
           </Route>
 
           {/* Caretaker: read-only rooms and students, complaints handling. */}
@@ -131,6 +140,8 @@ export default function AppRoutes() {
             <Route path="/caretaker/rooms" element={<RoomsPage />} />
             <Route path="/caretaker/students" element={<StudentsPage />} />
             <Route path="/caretaker/complaints" element={<ComplaintsPage />} />
+            <Route path="/caretaker/meetings" element={<MeetingsPage />} />
+            <Route path="/caretaker/meetings/:id" element={<MeetingDetailsPage />} />
           </Route>
 
           <Route element={<RoleRoute roles={['student']} />}>
@@ -139,6 +150,8 @@ export default function AppRoutes() {
             <Route path="/student/leaves" element={<MyLeavesPage />} />
             <Route path="/student/attendance" element={<MyAttendancePage />} />
             <Route path="/student/notices" element={<StudentNoticesPage />} />
+            <Route path="/student/meetings" element={<MeetingsPage />} />
+            <Route path="/student/meetings/:id" element={<MeetingDetailsPage />} />
             <Route path="/student/profile" element={<ProfilePage />} />
             <Route path="/student/mess" element={<StudentMessPage />} />
             <Route path="/student/booking" element={<HostelBookingPage />} />

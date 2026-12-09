@@ -5,6 +5,7 @@ import {
   ChefHat,
   CalendarCheck,
   CalendarDays,
+  CalendarClock,
   ClipboardCheck,
   ClipboardList,
   DoorOpen,
@@ -44,6 +45,7 @@ const ORG_ADMIN_NAV = [
   { to: '/admin/complaints', label: 'Complaints', icon: MessageSquareWarning },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/admin/notices', label: 'Notices', icon: Megaphone },
+  { to: '/admin/meetings', label: 'Meetings', icon: CalendarClock },
 ];
 
 /** Staff-management pages only the org admin opens. */
@@ -71,16 +73,19 @@ export const NAVIGATION = {
     { to: '/warden/complaints', label: 'Complaints', icon: MessageSquareWarning },
     { to: '/warden/mess', label: 'Mess menu', icon: UtensilsCrossed },
     { to: '/warden/notices', label: 'Notices', icon: Megaphone },
+    { to: '/warden/meetings', label: 'Meetings', icon: CalendarClock },
   ],
   mess_manager: [
     { to: '/mess-manager/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/mess-manager/mess', label: 'Mess menu', icon: UtensilsCrossed },
+    { to: '/mess-manager/meetings', label: 'Meetings', icon: CalendarClock },
   ],
   caretaker: [
     { to: '/caretaker/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/caretaker/rooms', label: 'Rooms', icon: DoorOpen },
     { to: '/caretaker/students', label: 'Students', icon: Users },
     { to: '/caretaker/complaints', label: 'Complaints', icon: MessageSquareWarning },
+    { to: '/caretaker/meetings', label: 'Meetings', icon: CalendarClock },
   ],
   student: [
     { to: '/student/home', label: 'My Room', icon: Home },
@@ -91,6 +96,7 @@ export const NAVIGATION = {
     { to: '/student/complaints', label: 'Complaints', icon: MessageSquareWarning },
     { to: '/student/attendance', label: 'Attendance', icon: ClipboardList },
     { to: '/student/notices', label: 'Notices', icon: Megaphone },
+    { to: '/student/meetings', label: 'Meetings', icon: CalendarClock },
     { to: '/student/profile', label: 'Profile', icon: User },
   ],
 };
