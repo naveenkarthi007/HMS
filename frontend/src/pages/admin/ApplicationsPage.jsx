@@ -14,7 +14,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -250,6 +250,7 @@ function BookingSwitches() {
 export default function ApplicationsPage() {
   const access = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const { data, isLoading, isFetching } = useApplications(filters);
   const { options: hostelOptions } = useHostelOptions(filters.gender);
   const [approving, setApproving] = useState(null);
@@ -332,7 +333,11 @@ export default function ApplicationsPage() {
         actions={
           <>
             <BookingSwitches />
-            <ImportExportActions exportPath="/applications/export" exportParams={filters} />
+            <ImportExportActions
+              exportSelectedIds={selection.list}
+              exportPath="/applications/export"
+              exportParams={filters}
+            />
           </>
         }
       />
@@ -364,6 +369,7 @@ export default function ApplicationsPage() {
           </select>
         </FilterBar>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

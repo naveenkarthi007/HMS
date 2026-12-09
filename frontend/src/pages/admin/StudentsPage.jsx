@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { BedDouble, ChevronDown, Download, Eye, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { BedDouble, Eye, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import {
   useCreateStudent,
   useDeleteStudent,
@@ -17,7 +17,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -28,8 +28,7 @@ import { FLOORS } from '../../lib/constants';
 import { GENDER_OPTIONS, formatDate, toDateInput } from '../../lib/format';
 import { email, emptyToNull, optionalPhone, passwordSchema, requiredText } from '../../lib/validation';
 import { applyServerErrors } from '../../lib/forms';
-import { EXPORT_FORMATS, downloadExport, getErrorMessage } from '../../api/client';
-import { exportedToast, useDismiss } from '../../components/ui/ExportButton';
+import ExportButton from '../../components/ui/ExportButton';
 import ImportModal from '../../components/ui/ImportModal';
 
 const DEFAULTS = {
@@ -211,100 +210,24 @@ function StudentDetailsModal({ student, onClose }) {
   );
 }
 
-function StudentExportMenu({ filters }) {
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [format, setFormat] = useState('xlsx');
-  const menuRef = useDismiss(open, setOpen);
-
-  const runExport = async (extraParams = {}) => {
-    setOpen(false);
-    setLoading(true);
-    try {
-      const base = Object.fromEntries(
-        Object.entries(filters).filter(([key]) => !['page', 'limit', 'tab'].includes(key)),
-      );
-      exportedToast(await downloadExport('/students/export', { ...base, ...extraParams }, format), 'student');
-    } catch (err) {
-      toast.error(getErrorMessage(err, 'Export failed'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const options = [
-    { label: 'Current filtered view', hint: 'Matches active filters', params: {} },
-    { label: 'Hostel-wise', hint: 'Sorted by hostel & name', params: { sort: 'hostel' } },
-    { label: 'Year-wise', hint: 'Sorted by academic year', params: { sort: 'year' } },
-    { label: 'Department-wise', hint: 'Sorted by department', params: { sort: 'department' } },
-    { label: 'Hostel floor-wise', hint: 'Sorted by floor', params: { sort: 'floor', status: 'allocated' } },
-  ];
-
-  return (
-    <div ref={menuRef} className="relative">
-      <Button
-        variant="secondary"
-        icon={Download}
-        loading={loading}
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-haspopup="menu"
-      >
-        Export
-        <ChevronDown className="ml-1 h-4 w-4 text-gray-500" />
-      </Button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute left-0 z-30 mt-1.5 w-64 rounded-xl sm:left-auto sm:right-0 border border-gray-200 bg-white py-1.5 shadow-lg"
-        >
-          <div className="px-3.5 pb-2 pt-1">
-            <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">Export as</p>
-            <div
-              className="flex rounded-lg border border-gray-200 p-0.5 text-xs"
-              role="radiogroup"
-              aria-label="File type"
-            >
-              {EXPORT_FORMATS.map((f) => (
-                <button
-                  key={f.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={format === f.value}
-                  onClick={() => setFormat(f.value)}
-                  className={`flex-1 rounded-md px-2 py-1 font-medium ${
-                    format === f.value ? 'bg-primary-600 text-white' : 'text-gray-600 hover:text-gray-900'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="border-t border-gray-100 pt-1">
-            {options.map((opt) => (
-              <button
-                key={opt.label}
-                type="button"
-                role="menuitem"
-                onClick={() => runExport(opt.params)}
-                className="flex w-full flex-col px-3.5 py-2 text-left hover:bg-gray-50"
-              >
-                <span className="text-sm font-medium text-gray-800">{opt.label}</span>
-                <span className="text-xs text-gray-500">{opt.hint}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+/** Order choices offered in the Students export pop-up. */
+const STUDENT_EXPORT_ORDERS = [
+  { label: 'As filtered', hint: 'Same order as the list', params: {} },
+  { label: 'Hostel-wise', hint: 'Sorted by hostel & name', params: { sort: 'hostel' } },
+  { label: 'Year-wise', hint: 'Sorted by academic year', params: { sort: 'year' } },
+  { label: 'Department-wise', hint: 'Sorted by department', params: { sort: 'department' } },
+  {
+    label: 'Hostel floor-wise',
+    hint: 'Allocated students, sorted by floor',
+    params: { sort: 'floor', status: 'allocated' },
+  },
+];
 
 export default function StudentsPage() {
   const { adminView, canManage: isAdmin, isSuperAdmin, isCaretaker, managedGender } = useAccess();
   const navigate = useNavigate();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const effectiveGender = managedGender || filters.gender;
   const { data, isLoading, isFetching } = useStudents({ ...filters, gender: effectiveGender });
   const { data: deptList } = useStudentDepartments();
@@ -436,7 +359,13 @@ export default function StudentsPage() {
                 <ImportModal kind="students" open={importOpen} onClose={() => setImportOpen(false)} />
               </>
             )}
-            <StudentExportMenu filters={filters} />
+            <ExportButton
+              path="/students/export"
+              params={filters}
+              selectedIds={selection.list}
+              orders={STUDENT_EXPORT_ORDERS}
+              noun="student"
+            />
             {isAdmin && (
               <Button
                 icon={Plus}
@@ -500,6 +429,7 @@ export default function StudentsPage() {
           </FilterBar>
         </div>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

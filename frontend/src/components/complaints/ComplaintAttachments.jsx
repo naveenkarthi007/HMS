@@ -83,9 +83,7 @@ export function ComplaintAttachmentPicker({
     const accepted = [];
     for (const file of incoming) {
       if (!isAllowedFile(file)) {
-        setValidationError(
-          `"${file.name}" is not a supported format. Allowed formats: JPG, JPEG, PNG, WEBP, and PDF.`,
-        );
+        setValidationError(`"${file.name}" is not a supported format. Allowed formats: JPG, JPEG, PNG, WEBP, and PDF.`);
         return;
       }
       if (file.size === 0) {

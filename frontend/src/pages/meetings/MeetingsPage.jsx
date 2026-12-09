@@ -67,7 +67,8 @@ export default function MeetingsPage() {
         description={DESCRIPTIONS[user.role] || 'Meetings you are invited to.'}
         actions={
           <>
-            <ImportExportActions exportPath="/meetings/export" exportParams={filters} />
+            {/* Students have no exports (only the mess menu PDF). */}
+            {user.role !== 'student' && <ImportExportActions exportPath="/meetings/export" exportParams={filters} />}
             {isAdmin && (
               <Button variant="secondary" icon={Settings2} onClick={() => setSettingsOpen(true)}>
                 Meeting settings

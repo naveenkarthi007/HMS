@@ -15,7 +15,7 @@ router.use(authenticate);
 // Declared before /:id. CSV of every row matching the same filters as the list.
 router.get(
   '/export',
-  authorize(...STAFF_ROLES, MESS_MANAGER, 'student'),
+  authorize(...STAFF_ROLES, MESS_MANAGER, 'student'), // students: PDF only (controller)
   validate({ query: v.exportMonthSchema }),
   asyncHandler(controller.exportCsv),
 );

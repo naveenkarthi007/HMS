@@ -14,7 +14,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -153,6 +153,7 @@ function ManagerFormModal({ open, onClose, manager }) {
 export default function HostelManagersPage() {
   const { canManageManagers } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const { data, isLoading, isFetching } = useHostelManagers(filters);
   const deleteMutation = useDeleteHostelManager();
   const [formOpen, setFormOpen] = useState(false);
@@ -218,7 +219,12 @@ export default function HostelManagersPage() {
         description="Boys and girls hostel managers administer all hostels and students of their assigned gender."
         actions={
           <>
-            <ImportExportActions exportPath="/hostel-managers/export" exportParams={filters} canImport={false} />
+            <ImportExportActions
+              exportSelectedIds={selection.list}
+              exportPath="/hostel-managers/export"
+              exportParams={filters}
+              canImport={false}
+            />
             {canManageManagers && (
               <Button
                 icon={Plus}
@@ -257,6 +263,7 @@ export default function HostelManagersPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={canManageManagers ? columns : columns.filter((c) => c.key !== 'actions')}
           rows={data?.data}
           loading={isLoading || isFetching}

@@ -1,6 +1,7 @@
 const service = require('./service');
 const { sendData } = require('../../utils/pagination');
-const { sendExport, fmt } = require('../../utils/exporter');
+const { sendExport, fmt, requestedFormat } = require('../../utils/exporter');
+const AppError = require('../../utils/AppError');
 
 async function month(req, res) {
   const result = await service.month(req.user, req.query);
@@ -31,10 +32,23 @@ const MESS_COLUMNS = [
 ];
 
 async function exportCsv(req, res) {
+  // Students may download only their hostel's menu, and only as a PDF.
+  if (req.user.role === 'student' && requestedFormat(req) !== 'pdf') {
+    throw new AppError(403, 'FORBIDDEN', 'Students can download the mess menu as a PDF only');
+  }
   const result = await service.month(req.user, req.query);
   const side = result.gender || 'none';
   const rows = result.menus.map((m) => ({ ...m, gender: side }));
-  await sendExport(res, ['mess-menu', side, result.month].join('-'), MESS_COLUMNS, rows);
+  const monthLabel = new Date(`${result.month}-01T00:00:00Z`).toLocaleString('en-IN', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const sideLabel = { male: "Boys' hostels", female: "Girls' hostels" }[side];
+  await sendExport(res, ['mess-menu', side, result.month].join('-'), MESS_COLUMNS, rows, {
+    title: `Mess menu – ${monthLabel}`,
+    subtitle: sideLabel,
+  });
 }
 
 async function importCsv(req, res) {

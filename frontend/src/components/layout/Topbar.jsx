@@ -61,9 +61,7 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
         {collapsed ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
       </button>
 
-      {(user?.organisation || org) && (
-        <OrgLogo org={user?.organisation || org} size="sm" className="lg:hidden" />
-      )}
+      {(user?.organisation || org) && <OrgLogo org={user?.organisation || org} size="sm" className="lg:hidden" />}
       <div className="min-w-0 flex-1" />
 
       {isSuper && <OrgSwitcher />}

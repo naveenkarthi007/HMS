@@ -16,7 +16,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -59,12 +59,14 @@ function WardenFormModal({ open, onClose, warden }) {
   const updateMutation = useUpdateWarden();
   const [assignmentState, setAssignmentState] = useState({});
   const [assignmentsValid, setAssignmentsValid] = useState(true);
-  const genderOptions = isEdit && warden?.gender
-    ? GENDER_OPTIONS.filter((o) => o.value === warden.gender)
-    : // New wardens only for the hostel sides the super admin has switched wardens on for.
-      GENDER_OPTIONS.filter(
-        (o) => (!managedGender || o.value === managedGender) && (roleSides.warden ?? ['male', 'female']).includes(o.value),
-      );
+  const genderOptions =
+    isEdit && warden?.gender
+      ? GENDER_OPTIONS.filter((o) => o.value === warden.gender)
+      : // New wardens only for the hostel sides the super admin has switched wardens on for.
+        GENDER_OPTIONS.filter(
+          (o) =>
+            (!managedGender || o.value === managedGender) && (roleSides.warden ?? ['male', 'female']).includes(o.value),
+        );
   const {
     register,
     handleSubmit,
@@ -238,6 +240,7 @@ function AssignHostelsModal({ warden, onClose }) {
 export default function WardensPage() {
   const { canManage } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const { data, isLoading, isFetching } = useWardens(filters);
   const { options: hostelOptions } = useHostelOptions(filters.gender);
   const deleteMutation = useDeleteWarden();
@@ -340,6 +343,7 @@ export default function WardensPage() {
         actions={
           <>
             <ImportExportActions
+              exportSelectedIds={selection.list}
               exportPath="/wardens/export"
               exportParams={filters}
               importKind="wardens"
@@ -383,6 +387,7 @@ export default function WardensPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={canManage ? columns : columns.filter((c) => c.key !== 'actions')}
           rows={data?.data}
           loading={isLoading || isFetching}

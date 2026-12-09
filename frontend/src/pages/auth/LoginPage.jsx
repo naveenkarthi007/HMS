@@ -81,62 +81,62 @@ export default function LoginPage() {
     <div className="h-full w-full overflow-y-auto no-scrollbar bg-gray-100">
       <div className="relative flex min-h-full items-center justify-center px-4 py-10">
         <div className="w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-soft-lg">
-            <Building2 className="h-6 w-6" />
+          <div className="mb-8 flex flex-col items-center text-center">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-600 text-white shadow-soft-lg">
+              <Building2 className="h-6 w-6" />
+            </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Sign in</h1>
+            <p className="mt-1 text-sm text-gray-500">Hostel management for colleges and institutes</p>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Sign in</h1>
-          <p className="mt-1 text-sm text-gray-500">Hostel management for colleges and institutes</p>
-        </div>
 
-        <div className="card p-6 sm:p-8">
-          <form onSubmit={onSubmit} className="space-y-5" noValidate>
-            {formError && (
-              <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                {formError}
-              </div>
-            )}
-            <Input
-              label="Email"
-              type="email"
-              autoComplete="username"
-              placeholder="you@institute.edu"
-              error={errors.email?.message}
-              {...register('email')}
-            />
-            <Input
-              label="Password"
-              type="password"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              error={errors.password?.message}
-              {...register('password')}
-            />
-            <Button type="submit" className="w-full" loading={isSubmitting} icon={LogIn}>
-              Sign in
-            </Button>
-          </form>
-        </div>
+          <div className="card p-6 sm:p-8">
+            <form onSubmit={onSubmit} className="space-y-5" noValidate>
+              {formError && (
+                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {formError}
+                </div>
+              )}
+              <Input
+                label="Email"
+                type="email"
+                autoComplete="username"
+                placeholder="you@institute.edu"
+                error={errors.email?.message}
+                {...register('email')}
+              />
+              <Input
+                label="Password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                error={errors.password?.message}
+                {...register('password')}
+              />
+              <Button type="submit" className="w-full" loading={isSubmitting} icon={LogIn}>
+                Sign in
+              </Button>
+            </form>
+          </div>
 
-        <div className="card mt-4 p-5">
-          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-            Demo accounts · password {DEMO_PASSWORD}
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {DEMO_ACCOUNTS.map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                onClick={() => fillDemo(account.email)}
-                className="rounded-lg border border-gray-200 px-3 py-2 text-left text-xs transition hover:border-primary-300 hover:bg-primary-50"
-              >
-                <span className="block font-medium text-gray-900">{account.label}</span>
-                <span className="block truncate text-gray-500">{account.email}</span>
-              </button>
-            ))}
+          <div className="card mt-4 p-5">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Demo accounts · password {DEMO_PASSWORD}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {DEMO_ACCOUNTS.map((account) => (
+                <button
+                  key={account.email}
+                  type="button"
+                  onClick={() => fillDemo(account.email)}
+                  className="rounded-lg border border-gray-200 px-3 py-2 text-left text-xs transition hover:border-primary-300 hover:bg-primary-50"
+                >
+                  <span className="block font-medium text-gray-900">{account.label}</span>
+                  <span className="block truncate text-gray-500">{account.email}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
       </div>
     </div>
   );

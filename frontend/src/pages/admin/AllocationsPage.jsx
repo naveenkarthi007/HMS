@@ -8,7 +8,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/Modal';
@@ -24,6 +24,7 @@ export default function AllocationsPage() {
   const { canManage: isAdmin } = useAccess();
   const [searchParams, setSearchParams] = useSearchParams();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const { data, isLoading, isFetching } = useAllocations(filters);
   const { options: hostelOptions } = useHostelOptions(filters.gender);
   const vacateMutation = useVacateAllocation();
@@ -103,6 +104,7 @@ export default function AllocationsPage() {
         actions={
           <>
             <ImportExportActions
+              exportSelectedIds={selection.list}
               exportPath="/allocations/export"
               exportParams={filters}
               importKind="allocations"
@@ -143,6 +145,7 @@ export default function AllocationsPage() {
           </FilterBar>
         </div>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

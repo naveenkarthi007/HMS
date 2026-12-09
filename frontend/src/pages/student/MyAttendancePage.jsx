@@ -10,7 +10,6 @@ import Button from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/Badge';
 import { formatDate, formatDateTime, todayIso, toOptions } from '../../lib/format';
 import { ATTENDANCE_STATUSES } from '../../lib/constants';
-import ImportExportActions from '../../components/ui/ImportExportActions';
 
 const DEFAULTS = { page: 1, limit: 10, status: '', fromDate: '', toDate: '' };
 
@@ -32,11 +31,7 @@ export default function MyAttendancePage() {
 
   return (
     <div>
-      <PageHeader
-        title="My attendance"
-        description="Daily hostel roll call records."
-        actions={<ImportExportActions exportPath="/attendance/export" exportParams={filters} />}
-      />
+      <PageHeader title="My attendance" description="Daily hostel roll call records." />
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Present"

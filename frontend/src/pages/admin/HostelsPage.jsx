@@ -10,7 +10,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -125,6 +125,7 @@ function HostelFormModal({ open, onClose, hostel }) {
 export default function HostelsPage() {
   const { canManage } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const { data, isLoading, isFetching } = useHostels(filters);
   const deleteMutation = useDeleteHostel();
   const statusMutation = useUpdateHostel();
@@ -231,6 +232,7 @@ export default function HostelsPage() {
         actions={
           <>
             <ImportExportActions
+              exportSelectedIds={selection.list}
               exportPath="/hostels/export"
               exportParams={filters}
               importKind="hostels"
@@ -262,6 +264,7 @@ export default function HostelsPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={canManage ? columns : columns.filter((c) => c.key !== 'actions')}
           rows={data?.data}
           loading={isLoading || isFetching}

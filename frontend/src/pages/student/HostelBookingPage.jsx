@@ -110,7 +110,9 @@ export default function HostelBookingPage() {
             <Card>
               <EmptyState
                 icon={Info}
-                title={options.bookingOpen === false ? 'now the hostel booking is closed' : 'Booking is not open for you'}
+                title={
+                  options.bookingOpen === false ? 'now the hostel booking is closed' : 'Booking is not open for you'
+                }
                 description={
                   options.bookingOpen === false
                     ? 'now the hostel booking is closed.'

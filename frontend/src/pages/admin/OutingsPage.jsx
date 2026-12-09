@@ -7,7 +7,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -107,6 +107,7 @@ function ReviewModal({ review, onClose }) {
 export default function OutingsPage() {
   const access = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const effectiveGender = access.managedGender || filters.gender;
   const { data, isLoading, isFetching } = useOutings({ ...filters, gender: effectiveGender });
   const { options: hostelOptions } = useHostelOptions(effectiveGender);
@@ -214,7 +215,9 @@ export default function OutingsPage() {
             ? 'Short outings of residents in your hostels: approve, mark out and mark returned.'
             : 'Outing requests across all hostels.'
         }
-        actions={<ImportExportActions exportPath="/outings/export" exportParams={filters} />}
+        actions={
+          <ImportExportActions exportSelectedIds={selection.list} exportPath="/outings/export" exportParams={filters} />
+        }
       />
       <Card padded={false}>
         <FilterBar
@@ -240,6 +243,7 @@ export default function OutingsPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

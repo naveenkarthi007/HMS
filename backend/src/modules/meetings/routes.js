@@ -20,7 +20,7 @@ const ORGANISERS = STAFF_ROLES;
 // Declared before /:id.
 router.get(
   '/export',
-  authorize(...READERS),
+  authorize(...STAFF_ROLES, ...SUPPORT_ROLES),
   validate({ query: v.listMeetingsSchema }),
   asyncHandler(controller.exportCsv),
 );

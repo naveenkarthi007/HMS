@@ -10,7 +10,7 @@ import { useSupportStaff } from '../../hooks/useSupportStaff';
 import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -190,6 +190,7 @@ export default function ComplaintsPage() {
   const { managedGender, adminView, isCaretaker } = useAccess();
   const canUpdate = adminView || isCaretaker;
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const effectiveGender = managedGender || filters.gender;
   const { data, isLoading, isFetching } = useComplaints({ ...filters, gender: effectiveGender });
   const { options: hostelOptions } = useHostelOptions(effectiveGender);
@@ -224,9 +225,7 @@ export default function ComplaintsPage() {
       render: (c) => (
         <span>
           {c.hostelName}
-          {c.floor !== null && c.floor !== undefined && (
-            <span className="text-gray-400"> · {floorLabel(c.floor)}</span>
-          )}
+          {c.floor !== null && c.floor !== undefined && <span className="text-gray-400"> · {floorLabel(c.floor)}</span>}
           {c.roomNumber && <span className="text-gray-400"> · {c.roomNumber}</span>}
         </span>
       ),
@@ -275,7 +274,13 @@ export default function ComplaintsPage() {
               ? 'Complaints assigned to your floor.'
               : 'Maintenance and service complaints across all hostels.'
         }
-        actions={<ImportExportActions exportPath="/complaints/export" exportParams={filters} />}
+        actions={
+          <ImportExportActions
+            exportSelectedIds={selection.list}
+            exportPath="/complaints/export"
+            exportParams={filters}
+          />
+        }
       />
       <Card padded={false}>
         <FilterBar
@@ -310,6 +315,7 @@ export default function ComplaintsPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

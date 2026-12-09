@@ -153,10 +153,7 @@ function BedTypesSkeleton({ color }) {
       />
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
         {[1, 2, 3].map((i) => (
-          <div
-            key={i}
-            className="rounded-2xl border border-gray-100 bg-gradient-to-b from-white to-gray-50/60 p-4"
-          >
+          <div key={i} className="rounded-2xl border border-gray-100 bg-gradient-to-b from-white to-gray-50/60 p-4">
             <div className="flex flex-col items-center text-center">
               <div className="skeleton h-24 w-24 rounded-full sm:h-28 sm:w-28" />
               <div className="skeleton mt-3 h-4 w-20" />

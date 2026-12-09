@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   DoorOpen,
+  FileBarChart,
   Footprints,
   History,
   Home,
@@ -46,6 +47,7 @@ const ORG_ADMIN_NAV = [
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/admin/notices', label: 'Notices', icon: Megaphone },
   { to: '/admin/meetings', label: 'Meetings', icon: CalendarClock },
+  { to: '/admin/reports', label: 'Reports', icon: FileBarChart },
 ];
 
 /** Staff-management pages only the org admin opens. */

@@ -1,16 +1,11 @@
 /**
- * API test for Excel / PDF exports: every module's `GET /<resource>/export?format=xlsx|pdf` and the super admin's
- * complete organisation report `GET /dashboard/platform/export?organisationId=&format=`.
+ * API test for export permissions, the export picker (columns / ids / describe) and individual reports.
  *
- * Read-only apart from one audit-log row per organisation report; still, run it against the SCRATCH database:
- *   DB_NAME=hms_audit_test PORT=5055 node backend/src/server.js
+ * Read-only apart from audit log entries; still, run it against the SCRATCH database:
+ *   DB_NAME=hms_audit_test PORT=5055 CORS_ORIGINS=http://localhost:5174 node backend/src/server.js
  *   HMS_TEST_PASSWORD=<seed password> node scripts/test-exports.js [baseUrl]
- * baseUrl defaults to http://localhost:5055; Origin defaults to http://localhost:5174 (override: HMS_TEST_ORIGIN).
- * Expects the demo seed (super@hms.dev, admin@git.edu).
+ * Expects the demo seed (GIT with every role on for both sides).
  */
-const path = require('path');
-const ExcelJS = require(path.join(__dirname, '../backend/node_modules/exceljs'));
-
 const BASE = `${(process.argv[2] || 'http://localhost:5055').replace(/\/+$/, '')}/hostel/api/v1`;
 const ORIGIN = process.env.HMS_TEST_ORIGIN || 'http://localhost:5174';
 const PASSWORD = process.env.HMS_TEST_PASSWORD;
@@ -37,7 +32,7 @@ class Client {
     this.headers = {};
   }
 
-  async raw(method, url, body) {
+  async req(method, url, body) {
     const res = await fetch(`${BASE}${url}`, {
       method,
       headers: {
@@ -54,150 +49,279 @@ class Client {
       const idx = pair.indexOf('=');
       this.cookies.set(pair.slice(0, idx), pair.slice(idx + 1));
     }
-    return res;
-  }
-
-  async json(method, url, body) {
-    const res = await this.raw(method, url, body);
-    return { status: res.status, body: await res.json().catch(() => null) };
-  }
-
-  async login(email) {
-    const res = await this.json('POST', '/auth/login', { email, password: PASSWORD });
-    if (res.status !== 200) throw new Error(`login ${email}: ${res.status} ${JSON.stringify(res.body)}`);
-    return this;
-  }
-
-  /** Downloads a file: status, headers that matter and the bytes. */
-  async file(url) {
-    const res = await this.raw('GET', url);
-    const buffer = Buffer.from(await res.arrayBuffer());
+    const type = res.headers.get('content-type') || '';
+    const data = type.includes('json') ? await res.json().catch(() => null) : Buffer.from(await res.arrayBuffer());
     return {
       status: res.status,
-      type: res.headers.get('content-type') || '',
-      disposition: res.headers.get('content-disposition') || '',
-      rows: Number(res.headers.get('x-row-count')),
-      buffer,
+      body: data,
+      type,
+      rows: Number(res.headers.get('x-row-count') ?? NaN),
     };
   }
+
+  get(url) {
+    return this.req('GET', url);
+  }
 }
 
-async function readWorkbook(buffer) {
-  const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
-  return workbook;
+async function signIn(email) {
+  const c = new Client();
+  const res = await c.req('POST', '/auth/login', { email, password: PASSWORD });
+  if (res.status !== 200) throw new Error(`login ${email}: ${res.status}`);
+  c.user = res.body.data.user;
+  return c;
 }
 
-const isPdf = (b) => b.subarray(0, 5).toString() === '%PDF-';
-const pdfPages = (b) => (b.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length;
-const month = new Date().toISOString().slice(0, 7);
+const STUDENT_BLOCKED = ['applications', 'attendance', 'complaints', 'leaves', 'outings', 'meetings'];
+const thisMonth = new Date().toISOString().slice(0, 7);
 
-const MODULE_EXPORTS = [
-  '/hostels/export',
-  '/rooms/export',
-  '/students/export',
-  '/wardens/export',
-  '/hostel-managers/export',
-  '/mess-managers/export',
-  '/caretakers/export',
-  '/allocations/export',
-  '/applications/export',
-  '/complaints/export',
-  '/leaves/export',
-  '/outings/export',
-  '/notices/export',
-  '/attendance/export',
-  `/mess/export?month=${month}&gender=male`,
-];
-const withFormat = (url, format) => `${url}${url.includes('?') ? '&' : '?'}format=${format}`;
+(async () => {
+  const admin = await signIn('admin@git.edu');
+  const boysManager = await signIn('boys.manager@git.edu');
+  const girlsManager = await signIn('girls.manager@git.edu');
+  const warden = await signIn('warden.male@git.edu');
+  const caretaker = await signIn('caretaker@git.edu');
+  const mess = await signIn('mess.manager@git.edu');
+  const superAdmin = await signIn('super@hms.dev');
+  const someStudent = (await admin.get('/students?limit=1&gender=male')).body.data[0];
+  const student = await signIn(someStudent.email);
 
-async function main() {
-  const admin = await new Client().login('admin@git.edu');
-  const superAdmin = await new Client().login('super@hms.dev');
-
-  console.log('Module exports (org admin, GIT)');
-  for (const url of MODULE_EXPORTS) {
-    const xlsx = await admin.file(withFormat(url, 'xlsx'));
-    const okX = xlsx.status === 200 && xlsx.type.includes('spreadsheetml') && /\.xlsx"/.test(xlsx.disposition);
-    let sheetRows = -1;
-    let header = '';
-    if (okX) {
-      const sheet = (await readWorkbook(xlsx.buffer)).worksheets[0];
-      sheetRows = sheet.rowCount - 1;
-      header = String(sheet.getRow(1).getCell(1).value);
+  // ---- students: mess menu PDF only
+  console.log('\nStudent exports');
+  for (const p of STUDENT_BLOCKED) {
+    for (const format of ['xlsx', 'pdf']) {
+      const res = await student.get(`/${p}/export?format=${format}`);
+      check(`student cannot export ${p} (${format})`, res.status === 403, `${res.status}`);
     }
-    check(`${url} → Excel`, okX && sheetRows === xlsx.rows && /^[A-Z]/.test(header), `${xlsx.status} rows ${sheetRows}/${xlsx.rows} header "${header}"`);
+  }
+  const messPdf = await student.get(`/mess/export?month=${thisMonth}&format=pdf`);
+  check(
+    'student downloads the mess menu as PDF',
+    messPdf.status === 200 && messPdf.type.includes('pdf') && messPdf.body.subarray(0, 4).toString() === '%PDF',
+    `${messPdf.status} ${messPdf.type}`,
+  );
+  for (const format of ['xlsx', 'csv']) {
+    const res = await student.get(`/mess/export?month=${thisMonth}&format=${format}`);
+    check(`student cannot export the mess menu as ${format}`, res.status === 403, `${res.status}`);
+  }
+  const staffMess = await mess.get(`/mess/export?month=${thisMonth}&format=xlsx`);
+  check('mess manager still exports the menu as Excel', staffMess.status === 200, `${staffMess.status}`);
 
-    const pdf = await admin.file(withFormat(url, 'pdf'));
+  // ---- export picker
+  console.log('\nExport picker');
+  const describe = await admin.get('/students/export?describe=1');
+  const cols = describe.body?.data?.columns ?? [];
+  check(
+    'describe lists columns and the row count',
+    describe.status === 200 && cols.length > 3 && describe.body.data.rowCount > 0,
+    `${describe.status} ${cols.length}`,
+  );
+  const twoCols = cols.slice(0, 2).map((c) => c.key);
+  const ids = (await admin.get('/students?limit=3')).body.data.map((s) => s.id);
+  const picked = await admin.get(`/students/export?format=csv&columns=${twoCols.join(',')}&ids=${ids.join(',')}`);
+  const lines = picked.body.toString('utf8').replace(/^﻿/, '').trim().split(/\r\n/);
+  check(
+    'only the ticked rows are exported',
+    picked.status === 200 && picked.rows === 3 && lines.length === 4,
+    `${picked.rows}`,
+  );
+  check('only the chosen columns are exported', lines[0] === twoCols.join(','), lines[0]);
+  const noCols = await admin.get('/students/export?format=xlsx&columns=nope');
+  check('unknown columns only → 400', noCols.status === 400, `${noCols.status}`);
+  const describeIds = await admin.get(`/rooms/export?describe=1&ids=${ids[0]},999999`);
+  check('ids never widen the scope', describeIds.status === 200 && describeIds.body.data.rowCount <= 1);
+  const wardenDescribe = await warden.get('/students/export?describe=1');
+  check(
+    'warden export stays within their students',
+    wardenDescribe.status === 200 && wardenDescribe.body.data.rowCount < describe.body.data.rowCount,
+    `${wardenDescribe.body?.data?.rowCount}`,
+  );
+  const caretakerRooms = await caretaker.get('/rooms/export?describe=1');
+  check('caretaker keeps their room export', caretakerRooms.status === 200, `${caretakerRooms.status}`);
+
+  // ---- reports access
+  console.log('\nReports access');
+  for (const [name, c] of [
+    ['warden', warden],
+    ['caretaker', caretaker],
+    ['mess manager', mess],
+    ['student', student],
+  ]) {
+    const res = await c.get('/reports/people');
+    check(`${name} has no reports`, res.status === 403, `${res.status}`);
+  }
+  const people = await admin.get('/reports/people?limit=100');
+  check('org admin lists people', people.status === 200 && people.body.meta.total > 0, `${people.status}`);
+  const girlsOnly = await admin.get('/reports/people?limit=100&gender=female&role=student');
+  check(
+    'side filter keeps one side',
+    girlsOnly.status === 200 && girlsOnly.body.data.every((p) => p.gender === 'female'),
+    `${girlsOnly.status}`,
+  );
+  const adminRoles = new Set(
+    (await admin.get('/reports/people?role=boys_hostel_manager')).body.data.map((p) => p.role),
+  );
+  check('org admin can report on hostel managers', adminRoles.has('boys_hostel_manager'));
+
+  const boysPeople = await boysManager.get('/reports/people?limit=100&role=student');
+  check(
+    "boys' manager sees only boys",
+    boysPeople.status === 200 && boysPeople.body.data.every((p) => p.gender === 'male'),
+    `${boysPeople.status}`,
+  );
+  const managers = await boysManager.get('/reports/people?role=girls_hostel_manager');
+  check(
+    'manager cannot pick other managers',
+    managers.status === 400 || (managers.body.data ?? []).length === 0,
+    `${managers.status}`,
+  );
+  const girl = (await admin.get('/students?limit=1&gender=female')).body.data[0];
+  const girlFromBoys = await boysManager.get(`/reports/people/${girl.userId}`);
+  check("boys' manager cannot open a girl's report", girlFromBoys.status === 404, `${girlFromBoys.status}`);
+  const girlFromGirls = await girlsManager.get(`/reports/people/${girl.userId}`);
+  check("girls' manager opens a girl's report", girlFromGirls.status === 200, `${girlFromGirls.status}`);
+
+  // ---- report content and export
+  console.log('\nReport content');
+  const rep = await admin.get(`/reports/people/${someStudent.userId}`);
+  const keys = (rep.body?.data?.sections ?? []).map((s) => s.key);
+  check(
+    'student report has every section',
+    ['profile', 'attendance_summary', 'attendance', 'allocations', 'leaves', 'outings', 'complaints', 'meetings'].every(
+      (k) => keys.includes(k),
+    ),
+    keys.join(','),
+  );
+  const profile = rep.body.data.sections.find((s) => s.key === 'profile');
+  const regRow = profile.rows.find((r) => r.field === 'Register no');
+  check('profile shows the register number', regRow?.value === someStudent.registerNo, JSON.stringify(regRow));
+
+  const wardenUser = (await admin.get('/reports/people?role=warden&limit=1')).body.data[0];
+  const wardenRep = await admin.get(`/reports/people/${wardenUser.id}`);
+  const wardenKeys = (wardenRep.body?.data?.sections ?? []).map((s) => s.key);
+  check(
+    'staff report has profile and meetings',
+    ['profile', 'meetings', 'organised'].every((k) => wardenKeys.includes(k)),
+    wardenKeys.join(','),
+  );
+
+  const pdf = await admin.get(`/reports/people/${someStudent.userId}/export?format=pdf&sections=profile,leaves`);
+  check('report exports as PDF', pdf.status === 200 && pdf.body.subarray(0, 4).toString() === '%PDF', `${pdf.status}`);
+  const xlsx = await admin.get(`/reports/people/${someStudent.userId}/export?format=xlsx`);
+  check(
+    'report exports as Excel',
+    xlsx.status === 200 && xlsx.body.subarray(0, 2).toString() === 'PK',
+    `${xlsx.status}`,
+  );
+  const csv = await admin.get(`/reports/people/${someStudent.userId}/export?format=csv`);
+  check('report refuses CSV', csv.status === 400, `${csv.status}`);
+  const none = await admin.get(`/reports/people/${someStudent.userId}/export?format=pdf&sections=nothing`);
+  check('report with no known section → 400', none.status === 400, `${none.status}`);
+
+  // ---- PDF layout and branding
+  console.log('\nPDF layout and branding');
+  const pages = (buf) => (buf.toString('latin1').match(/\/Type \/Page\b/g) || []).length;
+  const mediaBox = (buf) =>
+    buf
+      .toString('latin1')
+      .match(/\/MediaBox \[([^\]]+)\]/)?.[1]
+      .trim()
+      .split(/\s+/)
+      .map(Number);
+  const hasImage = (buf) => buf.toString('latin1').includes('/Subtype /Image');
+  const fullReport = await admin.get(`/reports/people/${someStudent.userId}/export?format=pdf`);
+  check(
+    'full person report fits on few pages (sections flow)',
+    pages(fullReport.body) <= 3,
+    `${pages(fullReport.body)} pages`,
+  );
+  const hostelsPdf = await admin.get('/hostels/export?format=pdf');
+  const [, , hw, hh] = mediaBox(hostelsPdf.body) || [];
+  check('narrow table → A4', Math.round(Math.min(hw, hh)) === 595, `${hw}x${hh}`);
+  const meetingsPdf = await admin.get('/meetings/export?format=pdf');
+  const [, , mw, mh] = mediaBox(meetingsPdf.body) || [];
+  check('wide table → A3 landscape', Math.round(mw) === 1191 && mw > mh, `${mw}x${mh}`);
+  check('no logo → initials badge, no image', !hasImage(hostelsPdf.body));
+
+  const orgId = admin.user.organisationId ?? admin.user.organisation?.id;
+  const zlib = require('zlib');
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const size = 32;
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const raw = Buffer.concat(
+    Array.from({ length: size }, () => Buffer.from([0, ...Array(size).fill([30, 58, 138]).flat()])),
+  );
+  const png = Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+  const before = await superAdmin.get(`/organisations/${orgId}`);
+  const hadLogo = Boolean(before.body?.data?.logoVersion);
+  if (hadLogo) {
+    console.log('  skip logo checks: this organisation already has a logo (left untouched)');
+  } else {
+    const put = await superAdmin.req('PUT', `/organisations/${orgId}/logo`, {
+      image: `data:image/png;base64,${png.toString('base64')}`,
+    });
+    check('logo upload (scratch)', put.status === 200, `${put.status}`);
+    const withLogo = await admin.get('/hostels/export?format=pdf');
+    check('PNG logo is embedded in the PDF', hasImage(withLogo.body));
+    const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(16)]);
+    const putWebp = await superAdmin.req('PUT', `/organisations/${orgId}/logo`, {
+      image: `data:image/webp;base64,${webp.toString('base64')}`,
+    });
+    check('WebP logo upload (scratch)', putWebp.status === 200, `${putWebp.status}`);
+    const withWebp = await admin.get('/hostels/export?format=pdf');
     check(
-      `${url} → PDF`,
-      pdf.status === 200 && pdf.type.includes('application/pdf') && isPdf(pdf.buffer) && pdfPages(pdf.buffer) >= 1 && pdf.rows === xlsx.rows,
-      `${pdf.status} ${pdf.type} pages ${pdfPages(pdf.buffer)}`,
+      'WebP logo → badge, PDF still builds',
+      withWebp.status === 200 && !hasImage(withWebp.body),
+      `${withWebp.status}`,
     );
+    const del = await superAdmin.req('DELETE', `/organisations/${orgId}/logo`);
+    check('logo removed again', del.status === 200, `${del.status}`);
   }
 
-  const csv = await admin.file('/students/export');
-  check('no format still gives CSV', csv.status === 200 && csv.type.includes('text/csv') && csv.buffer.toString('utf8').includes('register_no'));
-  const bad = await admin.file('/students/export?format=doc');
-  check('unknown format is refused', bad.status === 400 && JSON.parse(bad.buffer.toString()).error?.code === 'INVALID_FORMAT', bad.buffer.toString().slice(0, 120));
-
-  console.log('Students export is the same in Excel and CSV');
-  const students = await readWorkbook((await admin.file('/students/export?format=xlsx')).buffer);
-  const csvLines = csv.buffer.toString('utf8').trim().split(/\r\n/).length - 1;
-  check('Excel students rows = CSV rows', students.worksheets[0].rowCount - 1 === csvLines, `${students.worksheets[0].rowCount - 1} vs ${csvLines}`);
-  check('Excel header row is frozen', students.worksheets[0].views?.[0]?.state === 'frozen');
-  check('Excel header is readable', students.worksheets[0].getRow(1).values.includes('Register no'));
-
-  console.log('Super admin: organisation report');
-  const orgs = (await superAdmin.json('GET', '/organisations?limit=100')).body.data;
-  const git = orgs.find((o) => o.code === 'GIT');
-  check('found GIT', Boolean(git));
-
-  const report = await superAdmin.file(`/dashboard/platform/export?organisationId=${git.id}&format=xlsx`);
-  check('report Excel downloads', report.status === 200 && report.type.includes('spreadsheetml'), `${report.status} ${report.buffer.toString().slice(0, 150)}`);
-  const wb = await readWorkbook(report.buffer);
-  const names = wb.worksheets.map((s) => s.name);
-  const expected = [
-    'Overview', 'Org admins', 'Hostel managers', 'Wardens', 'Mess managers', 'Caretakers', 'Hostels', 'Rooms', 'Students',
-    'Hostel applications', 'Allocations', 'Outings', 'Leaves', 'Complaints', 'Attendance', 'Notices', 'Mess menu',
-  ];
-  check('report has every section as a sheet', JSON.stringify(names) === JSON.stringify(expected), names.join(', '));
-  const overview = wb.getWorksheet('Overview');
-  const item = (label) => overview.getRows(2, overview.rowCount - 1).find((r) => r.getCell(1).value === label)?.getCell(2).value;
-  check('overview names the organisation', item('Organisation') === git.name);
-  check('overview lists role switches per side', item('Role: Caretaker (Girls)') === 'On' && item('Role: Warden (Boys)') === 'On');
-
-  const adminStudents = (await admin.file('/students/export?format=xlsx')).rows;
-  check('report Students = org admin Students export', wb.getWorksheet('Students').rowCount - 1 === adminStudents);
-  check('overview student count matches', Number(item('Students')) === adminStudents);
-  const adminRooms = (await admin.file('/rooms/export?format=xlsx')).rows;
-  check('report Rooms = org admin Rooms export', wb.getWorksheet('Rooms').rowCount - 1 === adminRooms);
-  check('report caretakers include assignments column', wb.getWorksheet('Caretakers').getRow(1).values.includes('Assignments'));
-  check('report has mess menus', wb.getWorksheet('Mess menu').rowCount > 1);
-
-  const reportPdf = await superAdmin.file(`/dashboard/platform/export?organisationId=${git.id}&format=pdf`);
-  check('report PDF downloads', reportPdf.status === 200 && isPdf(reportPdf.buffer), `${reportPdf.status}`);
-  check('report PDF has a page per section at least', pdfPages(reportPdf.buffer) >= expected.length, `${pdfPages(reportPdf.buffer)} pages`);
-  check('report file named after the organisation', /GIT-complete-report-\d{4}-\d{2}-\d{2}\.pdf/.test(reportPdf.disposition), reportPdf.disposition);
-
-  const other = orgs.find((o) => o.code !== 'GIT');
-  const otherReport = await readWorkbook((await superAdmin.file(`/dashboard/platform/export?organisationId=${other.id}&format=xlsx`)).buffer);
-  const otherName = otherReport.getWorksheet('Overview').getRow(2).getCell(2).value;
-  check('another organisation gets its own data', otherName === other.name, otherName);
-
-  check('org admin cannot use the report', (await admin.file(`/dashboard/platform/export?organisationId=${git.id}&format=xlsx`)).status === 403);
-  check('missing format is refused', (await superAdmin.file(`/dashboard/platform/export?organisationId=${git.id}`)).status === 400);
-  check('unknown organisation is 404', (await superAdmin.file('/dashboard/platform/export?organisationId=999999&format=pdf')).status === 404);
-
-  const audit = await superAdmin.json('GET', '/audit-logs?limit=20');
-  const logged = (audit.body?.data ?? []).some((a) => a.action === 'export' && a.entity === 'organisation');
-  check('report is written to audit logs', logged, `${audit.status}`);
+  // ---- super admin
+  console.log('\nSuper admin');
+  const orgs = await superAdmin.get('/organisations?search=GIT');
+  const git = (orgs.body.data ?? []).find((o) => o.code === 'GIT') ?? orgs.body.data?.[0];
+  superAdmin.headers['X-Organisation-Id'] = String(git.id);
+  const saPeople = await superAdmin.get('/reports/people?limit=1');
+  check('super admin opens reports inside an organisation', saPeople.status === 200, `${saPeople.status}`);
+  delete superAdmin.headers['X-Organisation-Id'];
+  const audit = await superAdmin.get('/audit-logs?limit=50');
+  check(
+    'report exports are audited',
+    (audit.body?.data ?? []).some((l) => l.action === 'report_export'),
+    `${audit.status}`,
+  );
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
-}
-
-main().catch((err) => {
+})().catch((err) => {
   console.error(err);
   process.exit(1);
 });

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ChevronLeft, ChevronRight, Trash2, UtensilsCrossed } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileDown, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useDeleteMenu, useMessMonth, useSaveMenu } from '../../hooks/useMess';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
@@ -13,6 +13,7 @@ import { GenderBadge } from '../../components/ui/Badge';
 import { todayIso } from '../../lib/format';
 import { MEALS } from '../../lib/constants';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import { downloadExport, getErrorMessage } from '../../api/client';
 
 const DEFAULTS = { month: '', gender: '' };
 const SIDE_TABS = [
@@ -245,6 +246,26 @@ function DayMenuModal({ date, gender, menu, canEdit, onClose }) {
 /**
  * Monthly mess menu calendar. One shared menu for boys' hostels and one for girls' hostels.
  */
+/** Students: the month's menu as a PDF (the only export students have). */
+function StudentMenuPdf({ month, gender }) {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setBusy(true);
+    try {
+      await downloadExport('/mess/export', { month, gender }, 'pdf');
+    } catch (err) {
+      toast.error(getErrorMessage(err, 'Download failed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button variant="secondary" icon={FileDown} loading={busy} onClick={download}>
+      Download PDF
+    </Button>
+  );
+}
+
 export default function MessPage() {
   const access = useAccess();
   const isStudent = access.role === 'student';
@@ -278,14 +299,22 @@ export default function MessPage() {
         }
         actions={
           <div className="flex flex-wrap items-center gap-3">
-            <ImportExportActions
-              exportPath={activeGender ? '/mess/export' : undefined}
-              exportParams={{ month, gender: activeGender }}
-              importKind="mess"
-              canImport={access.canHandle}
-            />
+            {isStudent ? (
+              <StudentMenuPdf month={month} gender={activeGender} />
+            ) : (
+              <ImportExportActions
+                exportPath={activeGender ? '/mess/export' : undefined}
+                exportParams={{ month, gender: activeGender }}
+                importKind="mess"
+                canImport={access.canHandle}
+              />
+            )}
             {canSwitchSide && (
-              <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1" role="group" aria-label="Hostel side">
+              <div
+                className="inline-flex rounded-xl border border-gray-200 bg-white p-1"
+                role="group"
+                aria-label="Hostel side"
+              >
                 {SIDE_TABS.map((tab) => (
                   <button
                     key={tab.value}

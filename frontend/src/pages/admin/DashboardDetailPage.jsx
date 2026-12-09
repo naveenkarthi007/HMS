@@ -226,7 +226,11 @@ function getColumns(type) {
         header: 'Dates',
         render: (l) => `${formatDate(l.fromDate)} → ${formatDate(l.toDate)}`,
       },
-      { key: 'reason', header: 'Reason', render: (l) => <span className="line-clamp-1 max-w-xs">{l.reason || '—'}</span> },
+      {
+        key: 'reason',
+        header: 'Reason',
+        render: (l) => <span className="line-clamp-1 max-w-xs">{l.reason || '—'}</span>,
+      },
       { key: 'status', header: 'Status', render: (l) => <StatusBadge status={l.status} /> },
     ];
   }
@@ -249,7 +253,11 @@ function getColumns(type) {
         render: (o) => (o.hostelName ? `${o.hostelName} · Room ${o.roomNumber}` : 'No room'),
       },
       { key: 'destination', header: 'Destination', render: (o) => o.destination || '—' },
-      { key: 'reason', header: 'Reason', render: (o) => <span className="line-clamp-1 max-w-xs">{o.reason || '—'}</span> },
+      {
+        key: 'reason',
+        header: 'Reason',
+        render: (o) => <span className="line-clamp-1 max-w-xs">{o.reason || '—'}</span>,
+      },
       { key: 'status', header: 'Status', render: (o) => <StatusBadge status={o.status} /> },
     ];
   }
@@ -297,7 +305,8 @@ function getColumns(type) {
     {
       key: 'room',
       header: 'Hostel / Room',
-      render: (s) => (s.hostelName ? `${s.hostelName} · Room ${s.roomNumber}` : <span className="text-gray-400">Unallocated</span>),
+      render: (s) =>
+        s.hostelName ? `${s.hostelName} · Room ${s.roomNumber}` : <span className="text-gray-400">Unallocated</span>,
     },
     { key: 'isActive', header: 'Status', render: (s) => <StatusBadge status={s.isActive ? 'active' : 'inactive'} /> },
   ];
@@ -369,13 +378,7 @@ export default function DashboardDetailPage() {
       />
 
       <Card padded={false}>
-        <Table
-          columns={columns}
-          rows={pagedRows}
-          loading={isLoading}
-          emptyIcon={Icon}
-          emptyTitle={meta.empty}
-        />
+        <Table columns={columns} rows={pagedRows} loading={isLoading} emptyIcon={Icon} emptyTitle={meta.empty} />
         <Pagination
           meta={{ page: safePage, limit, total: filtered.length, totalPages }}
           onPageChange={(nextPage) => setPage(nextPage)}

@@ -49,6 +49,8 @@ import MyAttendancePage from '../pages/student/MyAttendancePage';
 import StudentNoticesPage from '../pages/student/StudentNoticesPage';
 import MeetingsPage from '../pages/meetings/MeetingsPage';
 import MeetingDetailsPage from '../pages/meetings/MeetingDetailsPage';
+import ReportsPage from '../pages/reports/ReportsPage';
+import PersonReportPage from '../pages/reports/PersonReportPage';
 import ProfilePage from '../pages/student/ProfilePage';
 import StudentMessPage from '../pages/student/StudentMessPage';
 import HostelBookingPage from '../pages/student/HostelBookingPage';
@@ -107,6 +109,8 @@ export default function AppRoutes() {
             <Route path="/admin/notices" element={<NoticesPage />} />
             <Route path="/admin/meetings" element={<MeetingsPage />} />
             <Route path="/admin/meetings/:id" element={<MeetingDetailsPage />} />
+            <Route path="/admin/reports" element={<ReportsPage />} />
+            <Route path="/admin/reports/:id" element={<PersonReportPage />} />
             <Route path="/admin/mess" element={<MessPage />} />
             <Route path="/admin/applications" element={<ApplicationsPage />} />
             <Route path="/admin/outings" element={<OutingsPage />} />

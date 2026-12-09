@@ -19,7 +19,6 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { formatDate, formatDateTime, labelize, toOptions } from '../../lib/format';
 import { COMPLAINT_CATEGORIES, COMPLAINT_STATUSES } from '../../lib/constants';
 import { applyServerErrors } from '../../lib/forms';
-import ImportExportActions from '../../components/ui/ImportExportActions';
 import {
   ComplaintAttachmentGallery,
   ComplaintAttachmentPicker,
@@ -230,7 +229,6 @@ export default function MyComplaintsPage() {
         }
         actions={
           <>
-            <ImportExportActions exportPath="/complaints/export" exportParams={filters} />
             <Button icon={Plus} onClick={() => setCreateOpen(true)} disabled={!hasRoom}>
               Raise complaint
             </Button>

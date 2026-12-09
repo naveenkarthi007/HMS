@@ -3,30 +3,17 @@
  *
  * The file type comes from `?format=` on the request URL:
  *   - `xlsx`: an Excel workbook (exceljs), one sheet with a bold, frozen header row;
- *   - `pdf`:  a landscape table (pdfmake) with the organisation, title, date and page numbers;
+ *   - `pdf`:  the branded table layout in ./pdf.js (organisation header and footer on every page);
  *   - `csv` (or no format): the original CSV, kept for scripts and the import round trip.
  * `format` is read from the raw URL because `validate()` replaces req.query with the parsed schema,
  * which drops keys the list schemas don't know.
  */
 const { localDateTime } = require('./dates');
 const ExcelJS = require('exceljs');
-// pdfmake 0.2.x: its pdfkit fork is CommonJS, so it loads on Node 20 (0.3.x needs fontkit 3, ESM-only).
-const PdfPrinter = require('pdfmake');
-const robotoVfs = require('pdfmake/build/vfs_fonts');
-const { pool } = require('../config/db');
+const { buildPdf } = require('./pdf');
 const AppError = require('./AppError');
 
 const FORMATS = ['csv', 'xlsx', 'pdf'];
-/** Roboto from pdfmake's bundled font file, as Buffers: no font files are read from disk or the network. */
-const font = (file) => Buffer.from(robotoVfs[file], 'base64');
-const printer = new PdfPrinter({
-  Roboto: {
-    normal: font('Roboto-Regular.ttf'),
-    bold: font('Roboto-Medium.ttf'),
-    italics: font('Roboto-Italic.ttf'),
-    bolditalics: font('Roboto-MediumItalic.ttf'),
-  },
-});
 
 /**
  * Escapes one cell. Values that a spreadsheet would run as a formula (=, +, -, @, tab, CR)
@@ -116,137 +103,14 @@ async function buildWorkbook(sections) {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
-/** Font size and page size that keep a table of `count` columns readable. */
-function pdfSizing(count) {
-  if (count <= 6) return { fontSize: 9, pageSize: 'A4' };
-  if (count <= 10) return { fontSize: 8, pageSize: 'A4' };
-  if (count <= 13) return { fontSize: 7, pageSize: 'A4' };
-  return { fontSize: 7, pageSize: 'A3' };
-}
-
-/** Usable page width in points (landscape, 28pt side margins). */
-const PAGE_WIDTH = { A4: 842 - 56, A3: 1191 - 56 };
-const CELL_PADDING = 7;
-
-/**
- * Column widths shared out by content: a column's weight is its longest value (header included),
- * clamped to 4–40 characters, so codes stay narrow and addresses get room.
- */
-function columnWidths(columns, rows, pageSize) {
-  const weights = columns.map((c) => {
-    let longest = prettyHeader(c.header).length + 1;
-    for (let i = 0; i < Math.min(rows.length, 500); i += 1)
-      longest = Math.max(longest, cellText(c.value(rows[i])).length);
-    return Math.min(Math.max(longest, 4), 40);
-  });
-  const total = weights.reduce((a, b) => a + b, 0);
-  const usable = PAGE_WIDTH[pageSize] - columns.length * CELL_PADDING;
-  return weights.map((w) => Math.max(24, Math.floor((usable * w) / total)));
-}
-
-/** One section as pdfmake content: heading, row count, and a table whose header repeats on each page. */
-function pdfSection({ title, columns, rows, summary = false }, { pageBreak, pageSize } = {}) {
-  const heading = {
-    text: title,
-    style: 'section',
-    ...(pageBreak ? { pageBreak: 'before' } : {}),
-  };
-  // `summary` sections (item/value lists such as the report overview) skip the record count.
-  const count = summary
-    ? { text: '', margin: [0, 0, 0, 4] }
-    : { text: `${rows.length} record${rows.length === 1 ? '' : 's'}`, style: 'muted', margin: [0, 0, 0, 6] };
-  if (!columns.length || !rows.length) return [heading, count];
-  const { fontSize } = pdfSizing(columns.length);
-  return [
-    heading,
-    count,
-    {
-      fontSize,
-      table: {
-        headerRows: 1,
-        widths: summary ? columns.map(() => 'auto') : columnWidths(columns, rows, pageSize),
-        body: [
-          columns.map((c) => ({ text: prettyHeader(c.header), bold: true, fillColor: '#E5E7EB' })),
-          ...rows.map((row) => columns.map((c) => cellText(c.value(row)))),
-        ],
-      },
-      layout: {
-        hLineWidth: () => 0.5,
-        vLineWidth: () => 0.5,
-        hLineColor: () => '#D1D5DB',
-        vLineColor: () => '#D1D5DB',
-        paddingLeft: () => 3,
-        paddingRight: () => 3,
-        paddingTop: () => 2,
-        paddingBottom: () => 2,
-      },
-    },
-  ];
-}
-
-/**
- * @param {{ title: string, subtitle?: string, sections: Array<{ title, columns, rows }>, intro?: Array<any> }} doc
- *   `intro`: extra pdfmake content placed under the title (used by the organisation report).
- * @returns {Promise<Buffer>}
- */
-async function buildPdf({ title, subtitle, sections, intro = [] }) {
-  const widest = Math.max(0, ...sections.map((s) => s.columns.length));
-  const { pageSize } = pdfSizing(widest);
-  const generated = `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-  const single = sections.length === 1;
-  const content = [
-    { text: title, style: 'title' },
-    { text: [subtitle, generated].filter(Boolean).join(' · '), style: 'muted', margin: [0, 0, 0, 10] },
-    ...intro,
-    ...sections.flatMap((s, i) =>
-      pdfSection(single ? { ...s, title: '' } : s, { pageBreak: !single && (i > 0 || intro.length > 0), pageSize }),
-    ),
-  ];
-  const doc = {
-    pageSize,
-    pageOrientation: 'landscape',
-    pageMargins: [28, 28, 28, 32],
-    info: { title, creator: 'Hostel Management' },
-    defaultStyle: { font: 'Roboto', fontSize: 9 },
-    styles: {
-      title: { fontSize: 16, bold: true },
-      section: { fontSize: 12, bold: true, margin: [0, 4, 0, 2] },
-      muted: { fontSize: 8, color: '#6B7280' },
-    },
-    footer: (page, pages) => ({
-      text: `${title} · page ${page} of ${pages}`,
-      alignment: 'center',
-      fontSize: 7,
-      color: '#6B7280',
-      margin: [0, 10, 0, 0],
-    }),
-    content,
-  };
-  return new Promise((resolve, reject) => {
-    const pdf = printer.createPdfKitDocument(doc);
-    const chunks = [];
-    pdf.on('data', (chunk) => chunks.push(chunk));
-    pdf.on('end', () => resolve(Buffer.concat(chunks)));
-    pdf.on('error', reject);
-    pdf.end();
-  });
-}
-
 /** The requested export format; 400 for anything unknown. */
 function requestedFormat(req) {
-  const raw = req?.originalUrl ? new URL(req.originalUrl, 'http://local').searchParams.get('format') : null;
+  const raw = rawParam(req, 'format');
   const format = (raw || 'csv').toLowerCase();
   if (!FORMATS.includes(format)) {
     throw new AppError(400, 'INVALID_FORMAT', 'Export format must be xlsx or pdf', { format: 'Choose Excel or PDF' });
   }
   return format;
-}
-
-/** Name of the organisation the request works in (shown on PDFs). */
-async function organisationName(user) {
-  if (!user?.organisationId) return null;
-  const [rows] = await pool.query('SELECT name FROM organisations WHERE id = ?', [user.organisationId]);
-  return rows[0]?.name ?? null;
 }
 
 const CONTENT_TYPES = {
@@ -265,23 +129,83 @@ function sendFile(res, { name, format, body, rowCount }) {
   res.send(body);
 }
 
+/** Raw query-string value (validate() replaces req.query with the parsed schema, dropping unknown keys). */
+function rawParam(req, key) {
+  return req?.originalUrl ? new URL(req.originalUrl, 'http://local').searchParams.get(key) : null;
+}
+
+/**
+ * What the export picker asked for:
+ *   - `?columns=register_no,name`: only these columns (by CSV header), in the export's own order;
+ *   - `?ids=4,9`: only these rows (by `id`), still limited to what the filters and the user's scope return;
+ *   - `?describe=1`: no file, just the column list and the matching row count.
+ */
+function pickExport(req, allColumns, allRows) {
+  let columns = allColumns;
+  const wanted = rawParam(req, 'columns');
+  if (wanted !== null) {
+    const keys = new Set(
+      wanted
+        .split(',')
+        .map((k) => k.trim())
+        .filter(Boolean),
+    );
+    columns = allColumns.filter((c) => keys.has(c.header));
+    if (!columns.length) {
+      throw new AppError(400, 'NO_COLUMNS', 'Choose at least one column to export', {
+        columns: 'Choose at least one column',
+      });
+    }
+  }
+  let rows = allRows;
+  const ids = rawParam(req, 'ids');
+  if (ids !== null) {
+    const keep = new Set(
+      ids
+        .split(',')
+        .map((v) => Number(v))
+        .filter((n) => Number.isInteger(n) && n > 0),
+    );
+    if (!keep.size)
+      throw new AppError(400, 'NO_ROWS', 'Choose at least one row to export', { ids: 'Choose at least one row' });
+    rows = allRows.filter((r) => keep.has(Number(r.id)));
+  }
+  return { columns, rows, describe: rawParam(req, 'describe') === '1' };
+}
+
 /**
  * Sends one table as CSV, Excel or PDF, following `?format=` (see top of file).
  * @param {import('express').Response} res
  * @param {string} name  file name stem, e.g. `students`
  * @param {Array<{ header: string, value: (row: any) => unknown }>} columns
  * @param {Array<any>} rows
+ * @param {{ title?: string, subtitle?: string }} [pdf]  PDF heading; defaults to the name made readable
  */
-async function sendExport(res, name, columns, rows) {
+async function sendExport(res, name, allColumns, allRows, pdf = {}) {
   const req = res.req;
+  const { columns, rows, describe } = pickExport(req, allColumns, allRows);
+  if (describe) {
+    res.json({
+      success: true,
+      data: {
+        columns: allColumns.map((c) => ({ key: c.header, label: prettyHeader(c.header) })),
+        rowCount: rows.length,
+      },
+    });
+    return;
+  }
   const format = requestedFormat(req);
-  const title = prettyTitle(name);
+  const title = pdf.title || prettyTitle(name);
   let body;
   if (format === 'csv') body = BOM + toCsv(columns, rows);
   else if (format === 'xlsx') body = await buildWorkbook([{ title, columns, rows }]);
   else {
-    const org = await organisationName(req.user);
-    body = await buildPdf({ title, subtitle: org, sections: [{ title, columns, rows }] });
+    body = await buildPdf({
+      title,
+      subtitle: pdf.subtitle,
+      organisationId: req.user?.organisationId,
+      sections: [{ title, columns, rows }],
+    });
   }
   sendFile(res, { name, format, body, rowCount: rows.length });
 }
@@ -299,6 +223,7 @@ module.exports = {
   csvCell,
   toCsv,
   sendExport,
+  pickExport,
   buildWorkbook,
   buildPdf,
   requestedFormat,

@@ -26,7 +26,9 @@ export default function FilterBar({
         placeholder={searchPlaceholder}
         className="w-full lg:w-64"
       />
-      {children && <div className="flex flex-wrap items-center gap-2 sm:gap-3 [&_select]:h-10 w-full sm:w-auto">{children}</div>}
+      {children && (
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 [&_select]:h-10 w-full sm:w-auto">{children}</div>
+      )}
       {hasActive && resetFilters && (
         <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters} className="self-start lg:ml-auto">
           Reset

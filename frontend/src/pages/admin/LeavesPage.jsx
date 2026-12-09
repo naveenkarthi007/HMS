@@ -8,7 +8,7 @@ import { useAccess } from '../../hooks/useAccess';
 import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -87,6 +87,7 @@ export default function LeavesPage() {
   const { user } = useAuth();
   const { managedGender, canHandle } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const effectiveGender = managedGender || filters.gender;
   const { data, isLoading, isFetching } = useLeaves({ ...filters, gender: effectiveGender });
   const { options: hostelOptions } = useHostelOptions(effectiveGender);
@@ -185,7 +186,9 @@ export default function LeavesPage() {
             ? 'Leave requests from residents of your hostels.'
             : 'Leave requests from all students.'
         }
-        actions={<ImportExportActions exportPath="/leaves/export" exportParams={filters} />}
+        actions={
+          <ImportExportActions exportSelectedIds={selection.list} exportPath="/leaves/export" exportParams={filters} />
+        }
       />
       <Card padded={false}>
         <FilterBar
@@ -208,6 +211,7 @@ export default function LeavesPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

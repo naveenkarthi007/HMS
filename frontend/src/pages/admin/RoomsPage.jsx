@@ -10,7 +10,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -31,25 +31,29 @@ const ROOM_TYPES = [
   { value: 'quad', label: 'Quad', capacity: 4 },
 ];
 
-const schema = z.object({
-  hostelId: z.string().min(1, 'Select a hostel'),
-  roomNumber: z
-    .string()
-    .trim()
-    .min(1, 'Room number is required')
-    .max(20)
-    .regex(/^[A-Za-z0-9-]+$/, 'Letters, digits and dashes only'),
-  floor: z.coerce.number({ error: 'Floor is required' }).int().min(-2).max(100),
-  roomType: z.enum(['single', 'double', 'quad']),
-  capacity: z.coerce.number().int().min(1, 'Capacity must be 1–6').max(6, 'Capacity must be 1–6'),
-  status: z.enum(['active', 'maintenance']),
-})
+const schema = z
+  .object({
+    hostelId: z.string().min(1, 'Select a hostel'),
+    roomNumber: z
+      .string()
+      .trim()
+      .min(1, 'Room number is required')
+      .max(20)
+      .regex(/^[A-Za-z0-9-]+$/, 'Letters, digits and dashes only'),
+    floor: z.coerce.number({ error: 'Floor is required' }).int().min(-2).max(100),
+    roomType: z.enum(['single', 'double', 'quad']),
+    capacity: z.coerce.number().int().min(1, 'Capacity must be 1–6').max(6, 'Capacity must be 1–6'),
+    status: z.enum(['active', 'maintenance']),
+  })
   // Same rule as the server: single = 1 bed, double = 2, quad (shared) = 3 to 6.
   .superRefine((v, ctx) => {
-    const ok = v.roomType === 'single' ? v.capacity === 1 : v.roomType === 'double' ? v.capacity === 2 : v.capacity >= 3;
+    const ok =
+      v.roomType === 'single' ? v.capacity === 1 : v.roomType === 'double' ? v.capacity === 2 : v.capacity >= 3;
     if (!ok) {
       const message =
-        v.roomType === 'quad' ? 'A quad room has 3 to 6 beds' : `A ${v.roomType} room has ${v.roomType === 'single' ? '1 bed' : '2 beds'}`;
+        v.roomType === 'quad'
+          ? 'A quad room has 3 to 6 beds'
+          : `A ${v.roomType} room has ${v.roomType === 'single' ? '1 bed' : '2 beds'}`;
       ctx.addIssue({ code: 'custom', path: ['capacity'], message });
     }
   });
@@ -212,6 +216,7 @@ function ResidentsModal({ roomId, onClose }) {
 export default function RoomsPage() {
   const { canManage } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const { data, isLoading, isFetching } = useRooms(filters);
   const { options: hostelOptions } = useHostelOptions(filters.gender);
   const deleteMutation = useDeleteRoom();
@@ -298,6 +303,7 @@ export default function RoomsPage() {
         actions={
           <>
             <ImportExportActions
+              exportSelectedIds={selection.list}
               exportPath="/rooms/export"
               exportParams={filters}
               importKind="rooms"
@@ -344,6 +350,7 @@ export default function RoomsPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

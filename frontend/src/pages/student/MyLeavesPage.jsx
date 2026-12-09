@@ -17,7 +17,6 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { formatDate, todayIso, toOptions } from '../../lib/format';
 import { LEAVE_STATUSES } from '../../lib/constants';
 import { applyServerErrors } from '../../lib/forms';
-import ImportExportActions from '../../components/ui/ImportExportActions';
 
 const DEFAULTS = { page: 1, limit: 10, search: '', status: '' };
 
@@ -169,7 +168,6 @@ export default function MyLeavesPage() {
         description="Apply for leave and track approvals."
         actions={
           <>
-            <ImportExportActions exportPath="/leaves/export" exportParams={filters} />
             <Button icon={Plus} onClick={() => setApplyOpen(true)}>
               Apply for leave
             </Button>

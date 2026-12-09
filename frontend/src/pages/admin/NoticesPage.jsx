@@ -12,7 +12,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -63,8 +63,7 @@ export function CategoryBadge({ category }) {
 }
 
 /** Display name of a floor number: Ground, First … Fifth, then "Floor 6", or "Basement 1" below ground. */
-const floorName = (n) =>
-  FLOORS.find((f) => f.value === n)?.label ?? (n < 0 ? `Basement ${-n}` : `Floor ${n}`);
+const floorName = (n) => FLOORS.find((f) => f.value === n)?.label ?? (n < 0 ? `Basement ${-n}` : `Floor ${n}`);
 /** Ordinal for floors above the named ones: 6th, 11th, 21st, 22nd, 23rd. */
 const ordinal = (n) => {
   const tens = n % 100;
@@ -81,8 +80,7 @@ const floorLabel = (n) => {
 /** Floors that actually exist in a hostel (lowest to highest room floor); Ground to Fifth until one is chosen. */
 function useHostelFloors(hostelId) {
   const enabled = Boolean(hostelId);
-  const edge = (sort) =>
-    roomsApi.list({ hostelId, sort, limit: 1 }).then((res) => res?.data?.[0]?.floor ?? null);
+  const edge = (sort) => roomsApi.list({ hostelId, sort, limit: 1 }).then((res) => res?.data?.[0]?.floor ?? null);
   const { data } = useQuery({
     queryKey: ['notice-floors', hostelId],
     queryFn: async () => {
@@ -318,6 +316,7 @@ function NoticeFormModal({ open, onClose, notice }) {
 export default function NoticesPage() {
   const access = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const effectiveGender = access.managedGender || filters.gender;
   const { data, isLoading, isFetching } = useNotices({ ...filters, gender: effectiveGender });
   const { options: hostelOptions } = useHostelOptions(effectiveGender);
@@ -416,7 +415,11 @@ export default function NoticesPage() {
         description="Announcements by hostel, floor, year and gender."
         actions={
           <>
-            <ImportExportActions exportPath="/notices/export" exportParams={filters} />
+            <ImportExportActions
+              exportSelectedIds={selection.list}
+              exportPath="/notices/export"
+              exportParams={filters}
+            />
             {access.canHandle && (
               <Button
                 icon={Plus}
@@ -462,6 +465,7 @@ export default function NoticesPage() {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}

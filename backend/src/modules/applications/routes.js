@@ -15,7 +15,7 @@ router.use(authenticate);
 // Declared before /:id. CSV of every row matching the same filters as the list.
 router.get(
   '/export',
-  authorize(...ADMIN_ROLES, 'student'),
+  authorize(...ADMIN_ROLES),
   validate({ query: v.listApplicationsSchema }),
   asyncHandler(controller.exportCsv),
 );

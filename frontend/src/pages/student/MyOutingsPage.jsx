@@ -18,7 +18,6 @@ import { labelize, localInputFromNow, localInputToIso } from '../../lib/format';
 import { OUTING_STATUSES } from '../../lib/constants';
 import { applyServerErrors } from '../../lib/forms';
 import { OutingStatus, OutingTimes } from '../admin/OutingsPage';
-import ImportExportActions from '../../components/ui/ImportExportActions';
 
 const DEFAULTS = { page: 1, limit: 10, search: '', status: '' };
 const MAX_HOURS = 24;
@@ -184,7 +183,6 @@ export default function MyOutingsPage() {
         }
         actions={
           <>
-            <ImportExportActions exportPath="/outings/export" exportParams={filters} />
             <Button icon={Plus} onClick={() => setCreateOpen(true)} disabled={!hasRoom}>
               Request outing
             </Button>

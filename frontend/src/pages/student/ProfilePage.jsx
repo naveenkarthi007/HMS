@@ -54,10 +54,7 @@ export default function ProfilePage() {
           </dl>
         </Card>
         <Card>
-          <CardHeader
-            title="Contact information"
-            description="Contact the hostel office to change these details."
-          />
+          <CardHeader title="Contact information" description="Contact the hostel office to change these details." />
           <dl className="space-y-3 text-sm">
             {contactDetails.map(([label, value]) => (
               <div key={label}>

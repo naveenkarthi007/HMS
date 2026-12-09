@@ -10,7 +10,7 @@ import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import GenderFilter from '../../components/filters/GenderFilter';
 import SearchInput from '../../components/filters/SearchInput';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import EmptyState from '../../components/ui/EmptyState';
@@ -205,7 +205,7 @@ function MarkAttendance({ filters, setFilters }) {
   );
 }
 
-function AttendanceRecords({ filters, setFilters, resetFilters }) {
+function AttendanceRecords({ filters, setFilters, resetFilters, selection }) {
   const { managedGender } = useAccess();
   const effectiveGender = managedGender || filters.gender;
   const { data, isLoading, isFetching } = useAttendance({
@@ -275,6 +275,7 @@ function AttendanceRecords({ filters, setFilters, resetFilters }) {
         </div>
       )}
       <Table
+        selection={selection}
         columns={columns}
         rows={data?.data}
         loading={isLoading || isFetching}
@@ -296,6 +297,7 @@ export default function AttendancePage() {
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   // Platform view (read-only) only shows the records.
   const tab = filters.tab === 'records' || !canHandle ? 'records' : 'mark';
+  const selection = useRowSelection(filters);
 
   const tabs = [
     { id: 'mark', label: 'Mark attendance', icon: CalendarCheck },
@@ -313,6 +315,7 @@ export default function AttendancePage() {
           <ImportExportActions
             exportPath="/attendance/export"
             exportParams={filters}
+            exportSelectedIds={tab === 'records' ? selection.list : undefined}
             importKind="attendance"
             canImport={canHandle}
           />
@@ -336,7 +339,12 @@ export default function AttendancePage() {
       {tab === 'mark' ? (
         <MarkAttendance filters={filters} setFilters={setFilters} />
       ) : (
-        <AttendanceRecords filters={filters} setFilters={setFilters} resetFilters={resetFilters} />
+        <AttendanceRecords
+          filters={filters}
+          setFilters={setFilters}
+          resetFilters={resetFilters}
+          selection={selection}
+        />
       )}
     </div>
   );

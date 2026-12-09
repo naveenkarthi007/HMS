@@ -176,8 +176,8 @@ export default function StudentHomePage() {
                 application
                   ? `Your hostel application is ${application.status}.`
                   : bookingOpen
-                  ? 'First-year students can apply for a hostel on the Hostel booking page.'
-                  : 'Hostel application is currently closed.'
+                    ? 'First-year students can apply for a hostel on the Hostel booking page.'
+                    : 'Hostel application is currently closed.'
               }
               action={
                 !application && bookingOpen ? (

@@ -14,7 +14,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import Card, { PageHeader } from '../../components/ui/Card';
-import Table from '../../components/ui/Table';
+import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -121,7 +121,6 @@ function StaffFormModal({ role, open, onClose, staff, enabledSides }) {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the dialog opens
   }, [open, staff, isCaretaker, reset]);
-
 
   const onSubmit = handleSubmit(async (values) => {
     if (isCaretaker && !assignmentsValid) {
@@ -231,6 +230,7 @@ export default function SupportStaffPage({ role }) {
   const page = ROLE_PAGES[role];
   const { canManageManagers, enabledRoles, roleSides } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
+  const selection = useRowSelection(filters);
   const { data, isLoading, isFetching } = useSupportStaff(role, filters);
   const deleteMutation = useDeleteSupportStaff(role);
   const [formOpen, setFormOpen] = useState(false);
@@ -316,7 +316,12 @@ export default function SupportStaffPage({ role }) {
         description={page.description}
         actions={
           <>
-            <ImportExportActions exportPath={`${page.path}/export`} exportParams={filters} canImport={false} />
+            <ImportExportActions
+              exportSelectedIds={selection.list}
+              exportPath={`${page.path}/export`}
+              exportParams={filters}
+              canImport={false}
+            />
             {canManageManagers && roleEnabled && (
               <Button
                 icon={Plus}
@@ -374,6 +379,7 @@ export default function SupportStaffPage({ role }) {
           />
         </FilterBar>
         <Table
+          selection={selection}
           columns={canManageManagers ? columns : columns.filter((c) => c.key !== 'actions')}
           rows={data?.data}
           loading={isLoading || isFetching}

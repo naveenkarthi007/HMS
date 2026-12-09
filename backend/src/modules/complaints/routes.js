@@ -16,7 +16,7 @@ router.use(authenticate);
 // Declared before /:id. CSV of every row matching the same filters as the list.
 router.get(
   '/export',
-  authorize(...STAFF_ROLES, CARETAKER, 'student'),
+  authorize(...STAFF_ROLES, CARETAKER),
   validate({ query: v.listComplaintsSchema }),
   asyncHandler(controller.exportCsv),
 );

@@ -180,10 +180,10 @@ async function exportOrganisation(req, res) {
     }
   }
 
-  const title = `${org.name} (${org.code})`;
+  const title = 'Complete organisation report';
   const body =
     format === 'pdf'
-      ? await buildPdf({ title, subtitle: 'Complete organisation report', sections })
+      ? await buildPdf({ title, subtitle: `Organisation code ${org.code}`, organisationId, sections })
       : await buildWorkbook(sections);
   const rowCount = sections.slice(1).reduce((total, s) => total + s.rows.length, 0);
 
