@@ -1,5 +1,7 @@
-/** Message for every request that reaches an endpoint it may not use (or one that does not exist). */
-const DENIED_MESSAGE = 'Endpoints venuma?';
+/** Shown for every request that is denied or reaches an endpoint it may not use (401, 403) and
+ *  for the catch-all 404 (an endpoint that does not exist). */
+const DENIED_MESSAGE = 'Enna Sammy, endpoints venuma? Venumna vandhu LC 4th paaru.';
+const NOT_FOUND_MESSAGE = DENIED_MESSAGE;
 
 class AppError extends Error {
   /**
@@ -40,5 +42,6 @@ class AppError extends Error {
 }
 
 AppError.DENIED_MESSAGE = DENIED_MESSAGE;
+AppError.NOT_FOUND_MESSAGE = NOT_FOUND_MESSAGE;
 
 module.exports = AppError;

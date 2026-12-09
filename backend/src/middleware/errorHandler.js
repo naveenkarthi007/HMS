@@ -7,7 +7,7 @@ const { formatZodError } = require('./validate');
 
 /** Unknown endpoint or method: same answer for everything, nothing about the route is echoed back. */
 function notFoundHandler(req, res, next) {
-  next(new AppError(404, 'NOT_FOUND', AppError.DENIED_MESSAGE));
+  next(new AppError(404, 'NOT_FOUND', AppError.NOT_FOUND_MESSAGE));
 }
 
 function mapError(err) {
@@ -88,7 +88,7 @@ function logSecurityEvent(req, appErr) {
   if (appErr.securityLogged || ROUTINE_CODES.has(appErr.code)) return;
   if (appErr.statusCode === 401 || appErr.statusCode === 403) {
     securityLog('access_denied', req, { status: appErr.statusCode, code: appErr.code });
-  } else if (appErr.statusCode === 404 && appErr.message === AppError.DENIED_MESSAGE) {
+  } else if (appErr.statusCode === 404 && appErr.message === AppError.NOT_FOUND_MESSAGE) {
     securityLog('unknown_endpoint', req, { status: 404 });
   }
 }
@@ -101,13 +101,18 @@ function errorHandler(err, req, res, next) {
   if (!mapped || appErr.statusCode >= 500) logUnexpected(req, err);
   logSecurityEvent(req, appErr);
 
+  // The generic "denied / not found" replies carry only the message; every other error keeps its
+  // machine-readable code and field details, which the SPA needs (validation, password change, …).
+  const genericDenial = appErr.message === AppError.DENIED_MESSAGE;
   const body = {
     success: false,
-    error: {
-      code: appErr.code,
-      message: appErr.message,
-      details: appErr.details ?? null,
-    },
+    error: genericDenial
+      ? { message: appErr.message }
+      : {
+          code: appErr.code,
+          message: appErr.message,
+          details: appErr.details ?? null,
+        },
   };
   if (appErr.statusCode >= 500) body.error.requestId = req.id;
   if (env.isDev && !mapped && err.stack && !err.sql) body.error.stack = err.stack;
