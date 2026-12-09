@@ -405,10 +405,10 @@ async function caretakerSummary(user) {
   const complaints = Object.fromEntries(COMPLAINT_STATUSES.map((s) => [s, 0]));
   for (const r of complaintRows) complaints[r.status] = Number(r.count);
   const [recentComplaints] = await pool.query(
-    `SELECT c.id, c.title, c.category, c.priority, c.status, c.created_at AS createdAt, h.name AS hostelName
+    `SELECT c.id, c.title, c.category, c.status, c.created_at AS createdAt, h.name AS hostelName
        FROM complaints c JOIN students s ON s.id = c.student_id JOIN hostels h ON h.id = c.hostel_id
       WHERE ${complaintWhere} AND c.status IN ('open', 'in_progress')
-      ORDER BY FIELD(c.priority, 'high', 'medium', 'low'), c.created_at DESC
+      ORDER BY c.created_at ASC, c.id ASC
       LIMIT 5`,
     complaintParams,
   );

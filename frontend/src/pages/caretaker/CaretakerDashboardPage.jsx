@@ -27,7 +27,6 @@ export default function CaretakerDashboardPage() {
       ),
     },
     { key: 'hostelName', header: 'Hostel' },
-    { key: 'priority', header: 'Priority', render: (c) => <StatusBadge status={c.priority} /> },
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
     { key: 'createdAt', header: 'Raised', render: (c) => formatDate(c.createdAt) },
   ];
@@ -91,7 +90,7 @@ export default function CaretakerDashboardPage() {
         <div className="p-4 sm:p-6 sm:pb-0">
           <CardHeader
             title="Complaints to handle"
-            description="Open and in-progress complaints, highest priority first."
+            description="Open and in-progress complaints, oldest first."
           />
         </div>
         <Table

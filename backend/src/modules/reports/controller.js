@@ -13,6 +13,13 @@ async function getReport(req, res) {
   sendData(res, service.toJson(await service.report(req.user, req.params.id)));
 }
 
+/** Fuller section names for the printed report (the page keeps its short ones). */
+const PDF_TITLES = {
+  profile: (p) => `${p.roleLabel} profile`,
+  attendance: () => 'Attendance details',
+  allocations: () => 'Room allocation history',
+};
+
 /** The chosen sections of one person's report as Excel (a sheet per section) or PDF. Audited. */
 async function exportReport(req, res) {
   const format = requestedFormat(req);
@@ -26,10 +33,17 @@ async function exportReport(req, res) {
   if (!sections.length) {
     throw new AppError(400, 'NO_SECTIONS', 'Choose at least one section', { sections: 'Choose at least one section' });
   }
-  const title = `${person.name} – ${person.roleLabel}${person.registerNo ? ` (${person.registerNo})` : ''}`;
   const body =
     format === 'pdf'
-      ? await buildPdf({ title, subtitle: 'Individual report', organisationId: req.user.organisationId, sections })
+      ? await buildPdf({
+          title: 'Individual report',
+          lines: [
+            { text: `${person.name}  |  ${person.roleLabel}`, bold: true },
+            ...(person.registerNo ? [`Register No.: ${person.registerNo}`] : []),
+          ],
+          organisationId: req.user.organisationId,
+          sections: sections.map((s) => ({ ...s, title: PDF_TITLES[s.key]?.(person) ?? s.title })),
+        })
       : await buildWorkbook(sections);
   await logAudit({
     organisationId: req.user.organisationId,

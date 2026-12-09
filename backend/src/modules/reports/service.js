@@ -94,13 +94,13 @@ async function listPeople(user, query) {
 const col = (header, label, value) => ({ header, label, value: value || ((row) => row[header]) });
 const section = (key, title, columns, rows, extra = {}) => ({ key, title, columns, rows, ...extra });
 /** A two-column "Field / Value" section from `[label, value]` pairs. */
-const details = (key, title, pairs) =>
+const details = (key, title, pairs, extra = {}) =>
   section(
     key,
     title,
     [col('field', 'Field'), col('value', 'Value')],
     pairs.filter(([, v]) => v !== undefined).map(([field, value]) => ({ field, value: value ?? '' })),
-    { summary: true },
+    { summary: true, ...extra },
   );
 
 async function loadPerson(user, id) {
@@ -199,7 +199,7 @@ async function studentSections(p) {
       [sid],
     ),
     pool.query(
-      `SELECT title, category, priority, status, created_at AS createdAt, resolved_at AS resolvedAt
+      `SELECT title, category, status, created_at AS createdAt, resolved_at AS resolvedAt
          FROM complaints WHERE student_id = ? ORDER BY created_at DESC, id DESC`,
       [sid],
     ),
@@ -228,13 +228,19 @@ async function studentSections(p) {
       ['Account', p.isActive ? 'Active' : 'Inactive'],
       ['Last sign-in', fmt.dateTime(p.lastLoginAt)],
     ]),
-    details('attendance_summary', 'Attendance summary', [
-      ['Days recorded', days],
-      ['Present', counts.present],
-      ['Absent', counts.absent],
-      ['On leave', counts.on_leave],
-      ['Present %', pct],
-    ]),
+    details(
+      'attendance_summary',
+      'Attendance summary',
+      [
+        ['Days recorded', days],
+        ['Present', counts.present],
+        ['Absent', counts.absent],
+        ['On leave', counts.on_leave],
+        ['Present %', pct],
+      ],
+      // PDF: one strip of figures.
+      { stats: true },
+    ),
     section(
       'attendance',
       'Attendance',
@@ -284,7 +290,6 @@ async function studentSections(p) {
       [
         col('title', 'Title'),
         col('category', 'Category'),
-        col('priority', 'Priority'),
         col('status', 'Status'),
         col('created_at', 'Raised', (r) => fmt.dateTime(r.createdAt)),
         col('resolved_at', 'Resolved', (r) => fmt.dateTime(r.resolvedAt)),

@@ -7,7 +7,6 @@ const { ROLE_SIDE_COLUMNS } = require('../../utils/roles');
 
 const SORTS = {
   createdAt: 'c.created_at',
-  priority: "FIELD(c.priority, 'high', 'medium', 'low')",
   status: "FIELD(c.status, 'open', 'in_progress', 'resolved', 'closed')",
   title: 'c.title',
 };
@@ -23,7 +22,7 @@ const EFFECTIVE_FLOOR_SQL = `COALESCE(c.floor, (SELECT r.floor FROM allocations 
 const EFFECTIVE_ROOM_SQL = `COALESCE(c.room_number, (SELECT r.room_number FROM allocations a JOIN rooms r ON r.id = a.room_id WHERE a.student_id = s.id AND a.status = 'active' LIMIT 1))`;
 
 const SELECT = `
-  SELECT c.id, c.category, c.title, c.description, c.priority, c.status, c.resolved_at AS resolvedAt,
+  SELECT c.id, c.category, c.title, c.description, c.status, c.resolved_at AS resolvedAt,
          c.created_at AS createdAt, c.updated_at AS updatedAt,
          s.id AS studentId, u.name AS studentName, s.register_no AS registerNo, u.gender,
          h.id AS hostelId, h.name AS hostelName,
@@ -123,7 +122,6 @@ async function list(user, query) {
   where.addIf(query.hostelId, 'c.hostel_id = ?', query.hostelId);
   where.addIf(query.status, 'c.status = ?', query.status);
   where.addIf(query.category, 'c.category = ?', query.category);
-  where.addIf(query.priority, 'c.priority = ?', query.priority);
   where.addIf(query.floor, `${EFFECTIVE_FLOOR_SQL} = ?`, query.floor);
 
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total ${FROM} ${where.toSql()}`, where.params);
@@ -216,8 +214,8 @@ async function create(user, body, files = []) {
     assignedCaretakerId = await findResponsibleCaretaker(conn, user.organisationId, student.gender, student.room_id);
     const [result] = await conn.query(
       `INSERT INTO complaints
-         (organisation_id, student_id, hostel_id, floor, room_number, category, title, description, priority, assigned_to)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (organisation_id, student_id, hostel_id, floor, room_number, category, title, description, assigned_to)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         user.organisationId,
         student.student_id,
@@ -227,7 +225,6 @@ async function create(user, body, files = []) {
         body.category,
         body.title,
         body.description,
-        body.priority,
         assignedCaretakerId,
       ],
     );
@@ -326,10 +323,6 @@ async function update(user, id, body) {
   if (body.assignedTo !== undefined) {
     sets.push('assigned_to = ?');
     params.push(body.assignedTo);
-  }
-  if (body.priority !== undefined) {
-    sets.push('priority = ?');
-    params.push(body.priority);
   }
   if (body.status !== undefined) {
     sets.push('status = ?');

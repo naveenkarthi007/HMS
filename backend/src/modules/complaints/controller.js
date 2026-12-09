@@ -32,7 +32,6 @@ const COMPLAINT_COLUMNS = [
   { header: 'raised_at', value: (c) => fmt.dateTime(c.createdAt) },
   { header: 'title', value: (c) => c.title },
   { header: 'category', value: (c) => c.category },
-  { header: 'priority', value: (c) => c.priority },
   { header: 'status', value: (c) => c.status },
   { header: 'description', value: (c) => c.description },
   { header: 'student', value: (c) => c.studentName },

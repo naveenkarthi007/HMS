@@ -556,7 +556,6 @@ exports.seed = async function seed(knex) {
     await knex.batchInsert('allocations', allocationBatch, 500);
 
     // 8. Complaints (30 diverse complaints per org)
-    const complaintPriorities = ['low', 'medium', 'high'];
     const complaintStatuses = ['open', 'in_progress', 'resolved', 'closed'];
     const complaintBatch = [];
 
@@ -577,7 +576,6 @@ exports.seed = async function seed(knex) {
       const student = allocatedList[(c * 17) % allocatedList.length];
       const [category, title, desc] = complaintTemplates[c % complaintTemplates.length];
       const status = complaintStatuses[c % complaintStatuses.length];
-      const priority = complaintPriorities[c % complaintPriorities.length];
       const done = status === 'resolved' || status === 'closed';
 
       complaintBatch.push({
@@ -587,7 +585,6 @@ exports.seed = async function seed(knex) {
         category,
         title: `${title} - Room ${c + 101}`,
         description: desc,
-        priority,
         status,
         assigned_to: status === 'open' ? null : wardenIds[student.gender],
         resolved_at: done ? timestamp(-c) : null,

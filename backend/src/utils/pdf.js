@@ -1,13 +1,20 @@
 /**
- * The one PDF design every export in the app uses (pdfmake).
+ * The one PDF design every export in the app uses (pdfmake): a formal report with dark text on a
+ * white or light background.
  *
- * Every page has the organisation's header (logo, name, contact details, report title and the time it
- * was generated) and a footer (organisation name, "Page X of N"). The branding comes from the
- * organisation's own row, so nothing about a particular organisation is written here.
+ * Every page has the organisation's header (logo, name in upper-case serif, contact details; on the
+ * right the report type, who or what it is about, and when it was generated) and a footer (organisation
+ * name, "Page X of N"). The branding comes from the organisation's own row, so nothing about a
+ * particular organisation is written here.
  *
- * Sections flow one after another. Each one is a full-width table whose first two rows (section title
- * and column headers) repeat on every page it spans, so a heading is never left alone at the foot of
- * a page. Item/value sections (`summary: true`) are drawn as a two-pair-per-row details grid.
+ * Sections flow one after another under numbered headings ("1. STUDENT PROFILE"). A heading moves to
+ * the next page rather than sit alone at the foot of one, and table column headers repeat on every page.
+ * Section kinds:
+ *   - `summary: true`: item/value rows drawn as a two-pair-per-row details grid;
+ *   - `stats: true`:   item/value rows drawn as one strip of figures under their labels;
+ *   - otherwise a full-width table.
+ * Values are shown readably (dates in words, `on_leave` → "On Leave", statuses coloured); Excel and CSV
+ * keep the raw values.
  */
 // pdfmake 0.2.x: its pdfkit fork is CommonJS, so it loads on Node 20 (0.3.x needs fontkit 3, ESM-only).
 const PdfPrinter = require('pdfmake');
@@ -24,25 +31,32 @@ const printer = new PdfPrinter({
     italics: font('Roboto-Italic.ttf'),
     bolditalics: font('Roboto-MediumItalic.ttf'),
   },
+  // PDF's built-in Times (no file needed), for the organisation name. It only has Latin-1 characters.
+  Times: { normal: 'Times-Roman', bold: 'Times-Bold', italics: 'Times-Italic', bolditalics: 'Times-BoldItalic' },
 });
 
 const COLOR = {
-  accent: '#1E3A8A',
-  accentSoft: '#EEF2FF',
-  headerFill: '#E2E8F0',
+  navy: '#0F2A4A',
+  text: '#111827',
+  muted: '#5B6675',
+  headerFill: '#E6ECF3',
+  labelFill: '#F1F4F8',
   zebra: '#F8FAFC',
   rule: '#CBD5E1',
-  text: '#0F172A',
-  muted: '#64748B',
+  good: '#166534',
+  warn: '#9A3412',
+  bad: '#991B1B',
 };
 
-const MARGIN_X = 36;
-const HEADER_TOP = 22;
-const LOGO_SIZE = 46;
+const MARGIN_X = 40;
+const HEADER_TOP = 26;
+const LOGO_SIZE = 54;
 /** Top margin = header height; bottom margin = footer height. */
-const PAGE_MARGINS = [MARGIN_X, HEADER_TOP + LOGO_SIZE + 22, MARGIN_X, 46];
-const CELL_PAD_X = 4;
+const PAGE_MARGINS = [MARGIN_X, 128, MARGIN_X, 50];
+const CELL_PAD_X = 5;
 const NBSP = String.fromCharCode(0xa0);
+const CLOSING_NOTE =
+  'This report is issued for institutional record purposes. The information shown reflects the records available at the time of generation.';
 
 /** Page size, orientation and table font size for the widest table in the document. */
 function pageFor(widest) {
@@ -52,26 +66,103 @@ function pageFor(widest) {
   return { pageSize: 'A3', pageOrientation: 'landscape', width: 1190.55, fontSize: 8 };
 }
 
-/** `register_no` → `Register no`. */
-const prettyHeader = (h) => {
-  const text = String(h).replace(/_/g, ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
+const SMALL_WORDS = new Set(['of', 'and', 'the', 'in', 'at', 'by', 'for', 'a', 'an']);
 
-/** A cell as plain text. */
-function cellText(value) {
-  if (value === null || value === undefined) return '';
-  if (value instanceof Date) return value.toISOString().slice(0, 16).replace('T', ' ');
-  return String(value);
+/** `register_no` / `Date of birth` → `Register No.` / `Date of Birth`. */
+function prettyHeader(h) {
+  return String(h)
+    .replace(/_/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w, i) => {
+      if (/^no$/i.test(w)) return 'No.';
+      if (i > 0 && SMALL_WORDS.has(w.toLowerCase())) return w.toLowerCase();
+      if (/^[a-z]/.test(w)) return w.charAt(0).toUpperCase() + w.slice(1);
+      return w;
+    })
+    .join(' ');
 }
 
-/** "09 Dec 2026, 3:02 pm IST" in the institutes' time zone. */
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function dateWords(y, m, d, short) {
+  const month = MONTHS[Number(m) - 1];
+  if (!month) return `${y}-${m}-${d}`;
+  return `${d} ${short ? month.slice(0, 3) : month} ${y}`;
+}
+
+function time12(hh, mm) {
+  const h = Number(hh);
+  return `${h % 12 || 12}:${mm} ${h < 12 ? 'am' : 'pm'}`;
+}
+
+/** A cell as display text: dates in words, codes as words. */
+function displayText(value, { short = false } = {}) {
+  if (value === null || value === undefined) return '';
+  if (value instanceof Date) return displayText(value.toISOString().slice(0, 16).replace('T', ' '), { short });
+  const text = String(value).trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (m) return dateWords(m[1], m[2], m[3], short);
+  m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::\d{2})?$/.exec(text);
+  if (m) return `${dateWords(m[1], m[2], m[3], true)}, ${time12(m[4], m[5])}`;
+  m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}) [–-] (\d{2}):(\d{2})$/.exec(text);
+  if (m) return `${dateWords(m[1], m[2], m[3], true)}, ${time12(m[4], m[5])} – ${time12(m[6], m[7])}`;
+  // One lower-case word or snake_case code (`male`, `on_leave`): shown as words. Free text has spaces
+  // or capitals and is left alone; e-mail addresses and the like have other characters.
+  if (/^[a-z]+(_[a-z]+)*$/.test(text)) {
+    return text
+      .split('_')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+  }
+  return text;
+}
+
+const GOOD = new Set([
+  'present',
+  'active',
+  'approved',
+  'resolved',
+  'completed',
+  'returned',
+  'allocated',
+  'attended',
+  'yes',
+]);
+const WARN = new Set(['on leave', 'pending', 'in progress', 'open', 'upcoming', 'scheduled', 'late', 'partial']);
+const BAD = new Set(['absent', 'rejected', 'cancelled', 'inactive', 'overdue', 'missed', 'not attended', 'escalated']);
+
+/** Status words in their colour (bold); everything else plain. */
+function statusStyle(text) {
+  const key = text.toLowerCase();
+  if (GOOD.has(key)) return { color: COLOR.good, bold: true };
+  if (WARN.has(key)) return { color: COLOR.warn, bold: true };
+  if (BAD.has(key)) return { color: COLOR.bad, bold: true };
+  return {};
+}
+
+const isNumeric = (text) => /^-?\d+(\.\d+)?%?$/.test(text);
+
+/** "09 December 2026, 4:56 pm IST" in the institutes' time zone. */
 function generatedAt(now = new Date()) {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-IN', {
       timeZone: env.APP_TIMEZONE,
       day: '2-digit',
-      month: 'short',
+      month: 'long',
       year: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
@@ -90,27 +181,29 @@ function generatedAt(now = new Date()) {
 
 /**
  * The organisation's name, details and logo. Only PNG and JPEG logos can be embedded (pdfmake);
- * any other (WebP) is left out and the header shows the initials badge instead.
+ * without one (or with a WebP one) the header shows an initials mark in its place.
  */
 async function loadBranding(organisationId) {
-  if (!organisationId) return { name: 'Hostel Management', details: [], logo: null };
+  const fallback = { name: 'Hostel Management', address: null, contact: [], logo: null };
+  if (!organisationId) return fallback;
   const [rows] = await pool.query(
     'SELECT name, code, address, contact_email, contact_phone, logo, logo_mime FROM organisations WHERE id = ?',
     [organisationId],
   );
   const org = rows[0];
-  if (!org) return { name: 'Hostel Management', details: [], logo: null };
+  if (!org) return fallback;
   const embeddable = org.logo && ['image/png', 'image/jpeg'].includes(org.logo_mime);
   return {
     name: org.name,
     code: org.code,
-    // The phone number never breaks across lines (non-breaking spaces); the address may wrap.
-    details: [org.address, org.contact_email, org.contact_phone?.replace(/ /g, NBSP)].filter(Boolean),
+    address: org.address || null,
+    // The phone number never breaks across lines (non-breaking spaces).
+    contact: [org.contact_email, org.contact_phone?.replace(/ /g, NBSP)].filter(Boolean),
     logo: embeddable ? `data:${org.logo_mime};base64,${Buffer.from(org.logo).toString('base64')}` : null,
   };
 }
 
-/** Up to two initials of the organisation's name, for the badge shown when there is no usable logo. */
+/** Up to two initials of the organisation's name. */
 function initials(name) {
   const words = String(name || '')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
@@ -119,80 +212,107 @@ function initials(name) {
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || 'H').slice(0, 2)).toUpperCase();
 }
 
+/** The logo, or an initials mark (navy on light) where there is none. */
 function logoBlock(branding) {
   if (branding.logo) return { image: 'logo', fit: [LOGO_SIZE, LOGO_SIZE], width: LOGO_SIZE };
   return {
     width: LOGO_SIZE,
     table: {
-      widths: [LOGO_SIZE - 2 * CELL_PAD_X],
+      widths: [LOGO_SIZE - 2 * CELL_PAD_X - 1.5],
       body: [
         [
           {
             text: initials(branding.name),
-            color: '#FFFFFF',
+            color: COLOR.navy,
             bold: true,
-            fontSize: 16,
+            fontSize: 18,
             alignment: 'center',
-            fillColor: COLOR.accent,
-            margin: [0, 11, 0, 11],
+            fillColor: COLOR.headerFill,
+            margin: [0, 13, 0, 13],
           },
         ],
       ],
     },
-    layout: 'noBorders',
+    layout: {
+      hLineWidth: () => 1.5,
+      vLineWidth: () => 1.5,
+      hLineColor: () => COLOR.navy,
+      vLineColor: () => COLOR.navy,
+    },
   };
 }
 
-function header(branding, { title, subtitle, generated }) {
-  return (currentPage, pageCount, pageSize) => ({
-    margin: [MARGIN_X, HEADER_TOP, MARGIN_X, 0],
-    stack: [
-      {
-        columns: [
-          logoBlock(branding),
-          {
-            width: '*',
-            margin: [10, 2, 10, 0],
-            stack: [
-              { text: branding.name, fontSize: 14, bold: true, color: COLOR.text },
-              branding.details.length
-                ? { text: branding.details.join('  ·  '), fontSize: 7.5, color: COLOR.muted, margin: [0, 3, 0, 0] }
-                : { text: '' },
-            ],
-          },
-          {
-            width: Math.min(300, pageSize.width * 0.4),
-            alignment: 'right',
-            margin: [0, 2, 0, 0],
-            stack: [
-              { text: title, fontSize: 11, bold: true, color: COLOR.accent },
-              subtitle ? { text: subtitle, fontSize: 8, color: COLOR.text, margin: [0, 2, 0, 0] } : { text: '' },
-              { text: `Generated ${generated}`, fontSize: 7.5, color: COLOR.muted, margin: [0, 2, 0, 0] },
-            ],
-          },
-        ],
-      },
-      {
-        canvas: [
-          {
-            type: 'line',
-            x1: 0,
-            y1: 0,
-            x2: pageSize.width - 2 * MARGIN_X,
-            y2: 0,
-            lineWidth: 1.5,
-            lineColor: COLOR.accent,
-          },
-        ],
-        margin: [0, 8, 0, 0],
-      },
-    ],
-  });
+/** Built-in Times has Latin-1 only; other scripts use Roboto. */
+const serifSafe = (text) => /^[\x20-\x7E\xA0-\xFF]*$/.test(text);
+
+function header(branding, { title, lines, generated }) {
+  const orgName = branding.name.toUpperCase();
+  return (currentPage, pageCount, pageSize) => {
+    const width = pageSize.width - 2 * MARGIN_X;
+    return {
+      margin: [MARGIN_X, HEADER_TOP, MARGIN_X, 0],
+      stack: [
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 2.5, lineColor: COLOR.navy }] },
+        {
+          margin: [0, 10, 0, 0],
+          columns: [
+            logoBlock(branding),
+            {
+              width: '*',
+              margin: [12, 0, 12, 0],
+              stack: [
+                {
+                  text: orgName,
+                  font: serifSafe(orgName) ? 'Times' : 'Roboto',
+                  fontSize: 17,
+                  bold: true,
+                  color: COLOR.navy,
+                  lineHeight: 1,
+                  maxHeight: 40,
+                },
+                branding.address
+                  ? { text: branding.address, fontSize: 8, color: COLOR.muted, margin: [0, 4, 0, 0] }
+                  : { text: '' },
+                branding.contact.length
+                  ? { text: branding.contact.join('  |  '), fontSize: 8, color: COLOR.muted, margin: [0, 2, 0, 0] }
+                  : { text: '' },
+              ],
+            },
+            {
+              width: Math.min(280, width * 0.42),
+              alignment: 'right',
+              stack: [
+                {
+                  text: String(title).toUpperCase(),
+                  fontSize: 10.5,
+                  bold: true,
+                  color: COLOR.navy,
+                  characterSpacing: 0.8,
+                },
+                ...lines.map((line, i) => ({
+                  text: typeof line === 'string' ? line : line.text,
+                  bold: typeof line !== 'string' && line.bold,
+                  fontSize: i === 0 && typeof line !== 'string' && line.bold ? 9.5 : 8,
+                  color: typeof line !== 'string' && line.bold ? COLOR.text : COLOR.muted,
+                  margin: [0, i === 0 ? 5 : 2, 0, 0],
+                })),
+                { text: `Generated: ${generated}`, fontSize: 8, color: COLOR.muted, margin: [0, 2, 0, 0] },
+              ],
+            },
+          ],
+        },
+        {
+          canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 0.75, lineColor: COLOR.navy }],
+          margin: [0, 8, 0, 0],
+        },
+      ],
+    };
+  };
 }
 
 function footer(branding) {
   return (currentPage, pageCount, pageSize) => ({
-    margin: [MARGIN_X, 14, MARGIN_X, 0],
+    margin: [MARGIN_X, 16, MARGIN_X, 0],
     stack: [
       {
         canvas: [
@@ -208,7 +328,7 @@ function footer(branding) {
         ],
       },
       {
-        margin: [0, 5, 0, 0],
+        margin: [0, 6, 0, 0],
         fontSize: 7.5,
         color: COLOR.muted,
         columns: [
@@ -220,19 +340,37 @@ function footer(branding) {
   });
 }
 
+/** Numbered, upper-case section heading with a rule under it (and the record count on the right). */
+function sectionHeading(title, number, countText, width) {
+  const label = `${number ? `${number}. ` : ''}${String(title).toUpperCase()}`;
+  return {
+    headlineLevel: 1,
+    margin: [0, 4, 0, 6],
+    stack: [
+      {
+        columns: [
+          { text: label, bold: true, fontSize: 10.5, color: COLOR.navy, characterSpacing: 0.6, width: '*' },
+          countText
+            ? { text: countText, fontSize: 7.5, color: COLOR.muted, width: 'auto', margin: [0, 2, 0, 0] }
+            : { text: '' },
+        ],
+      },
+      { canvas: [{ type: 'line', x1: 0, y1: 3, x2: width, y2: 3, lineWidth: 0.5, lineColor: COLOR.rule }] },
+    ],
+  };
+}
+
 /** Column widths that together fill the usable width, shared out by each column's longest value. */
-function columnWidths(columns, rows, usable) {
-  const weights = columns.map((c) => {
+function columnWidths(columns, texts, usable) {
+  const weights = columns.map((c, ci) => {
     let longest = prettyHeader(c.header).length + 1;
-    for (let i = 0; i < Math.min(rows.length, 500); i += 1) {
-      // A long value wraps, so beyond ~40 characters it earns no more width.
-      longest = Math.max(longest, cellText(c.value(rows[i])).length);
-    }
+    for (let i = 0; i < Math.min(texts.length, 500); i += 1) longest = Math.max(longest, texts[i][ci].length);
+    // A long value wraps, so beyond ~40 characters it earns no more width.
     return Math.min(Math.max(longest, 4), 40);
   });
   const room = usable - columns.length * (2 * CELL_PAD_X + 0.5) - 0.5;
   const total = weights.reduce((a, b) => a + b, 0);
-  const min = 26;
+  const min = 28;
   let widths = weights.map((w) => Math.max(min, (room * w) / total));
   const over = widths.reduce((a, b) => a + b, 0) - room;
   if (over > 0) {
@@ -243,109 +381,129 @@ function columnWidths(columns, rows, usable) {
   return widths.map((w) => Math.floor(w * 100) / 100);
 }
 
-/** Lines and padding for a data table: tinted title row, shaded header, zebra body, light grid. */
-function tableLayout(headerRows) {
+/** Light grid: thin grey lines, a navy rule under the header row, zebra body rows. */
+function gridLayout(headerRows, { zebra = true } = {}) {
   return {
-    hLineWidth: (i, node) => (i === 0 || i === node.table.body.length ? 0.75 : i === headerRows ? 1 : 0.5),
-    vLineWidth: (i, node) => (i === 0 || i === node.table.widths.length ? 0.75 : 0.5),
-    hLineColor: (i) => (i === headerRows ? COLOR.accent : COLOR.rule),
+    hLineWidth: (i) => (i === headerRows && headerRows ? 1 : 0.5),
+    vLineWidth: () => 0.5,
+    hLineColor: (i) => (i === headerRows && headerRows ? COLOR.navy : COLOR.rule),
     vLineColor: () => COLOR.rule,
     paddingLeft: () => CELL_PAD_X,
     paddingRight: () => CELL_PAD_X,
-    paddingTop: (i) => (i === 0 ? 5 : 3),
-    paddingBottom: (i) => (i === 0 ? 5 : 3),
-    fillColor: (i) => (i >= headerRows && (i - headerRows) % 2 === 1 ? COLOR.zebra : null),
+    paddingTop: () => 4,
+    paddingBottom: () => 4,
+    fillColor: (i) => (zebra && i >= headerRows && (i - headerRows) % 2 === 1 ? COLOR.zebra : null),
   };
 }
 
-/** The title row of a section: its name, and the record count on the right. */
-function titleRow(title, span, countText) {
+// A fresh node each time: pdfmake writes layout data into the nodes it draws.
+const emptyNote = () => ({ text: 'No records found.', italics: true, color: COLOR.muted, margin: [0, 0, 0, 14] });
+
+function dataSection({ title, columns, rows }, { usable, fontSize, number }) {
+  const countText = `${rows.length} record${rows.length === 1 ? '' : 's'}`;
+  const heading = sectionHeading(title || 'Records', number, countText, usable);
+  if (!columns.length || !rows.length) return [{ ...heading, headlineLevel: 2 }, emptyNote()];
+  const short = columns.length > 8;
+  const texts = rows.map((row) => columns.map((c) => displayText(c.value(row), { short })));
+  // A column whose filled cells are all numbers is centred, header included.
+  const centred = columns.map((_, ci) => {
+    const filled = texts.map((t) => t[ci]).filter(Boolean);
+    return filled.length > 0 && filled.every(isNumeric);
+  });
   return [
+    heading,
     {
-      colSpan: span,
-      fillColor: COLOR.accentSoft,
-      columns: [
-        { text: title, bold: true, fontSize: 10.5, color: COLOR.accent, width: '*' },
-        countText
-          ? { text: countText, fontSize: 8, color: COLOR.muted, width: 'auto', margin: [0, 2, 0, 0] }
-          : { text: '' },
-      ],
+      margin: [0, 0, 0, 14],
+      fontSize,
+      table: {
+        headerRows: 1,
+        keepWithHeaderRows: 1,
+        dontBreakRows: true,
+        widths: columnWidths(columns, texts, usable),
+        body: [
+          columns.map((c, ci) => ({
+            text: prettyHeader(c.header),
+            bold: true,
+            color: COLOR.navy,
+            fillColor: COLOR.headerFill,
+            alignment: centred[ci] ? 'center' : 'left',
+          })),
+          ...texts.map((cells) =>
+            cells.map((text, ci) => ({ text, alignment: centred[ci] ? 'center' : 'left', ...statusStyle(text) })),
+          ),
+        ],
+      },
+      layout: gridLayout(1),
     },
-    ...Array(span - 1).fill({}),
   ];
 }
 
-function dataSection({ title, columns, rows }, { usable, fontSize }) {
-  const label = title || 'Records';
-  const countText = `${rows.length} record${rows.length === 1 ? '' : 's'}`;
-  if (!columns.length || !rows.length) {
-    return {
-      margin: [0, 0, 0, 14],
-      table: {
-        widths: ['*'],
-        headerRows: 1,
-        body: [titleRow(label, 1, countText), [{ text: 'No records', italics: true, color: COLOR.muted }]],
-      },
-      layout: tableLayout(1),
-    };
-  }
-  return {
-    margin: [0, 0, 0, 14],
-    fontSize,
-    table: {
-      headerRows: 2,
-      keepWithHeaderRows: 1,
-      dontBreakRows: true,
-      widths: columnWidths(columns, rows, usable),
-      body: [
-        titleRow(label, columns.length, countText),
-        columns.map((c) => ({
-          text: prettyHeader(c.header),
-          bold: true,
-          color: COLOR.text,
-          fillColor: COLOR.headerFill,
-        })),
-        ...rows.map((row) => columns.map((c) => cellText(c.value(row)))),
-      ],
-    },
-    layout: tableLayout(2),
-  };
+/** Item/value pairs of a summary section, as display text. */
+function pairsOf({ columns, rows }) {
+  const [itemCol, valueCol] = columns;
+  return rows.map((r) => [prettyHeader(itemCol.value(r)), valueCol ? displayText(valueCol.value(r)) : '']);
 }
 
-/** Item/value rows (profile, summaries) as a details grid: two pairs to a row, full width. */
-function summarySection({ title, columns, rows }, { usable, fontSize }) {
-  const [itemCol, valueCol] = columns;
-  const pairs = rows.map((r) => [cellText(itemCol.value(r)), valueCol ? cellText(valueCol.value(r)) : '']);
-  if (!pairs.length) return dataSection({ title, columns, rows }, { usable, fontSize });
-  const body = [titleRow(title || 'Summary', 4)];
+/** Item/value rows (profile, overview) as a details grid: two pairs to a row, labels on a light fill. */
+function summarySection(section, { usable, fontSize, number }) {
+  const heading = sectionHeading(section.title || 'Summary', number, null, usable);
+  const pairs = pairsOf(section);
+  if (!pairs.length) return [{ ...heading, headlineLevel: 2 }, emptyNote()];
+  const body = [];
   for (let i = 0; i < pairs.length; i += 2) {
     const cells = [];
     for (const pair of [pairs[i], pairs[i + 1]]) {
-      if (pair) cells.push({ text: pair[0], color: COLOR.muted }, { text: pair[1], color: COLOR.text, bold: true });
-      else cells.push({ text: '' }, { text: '' });
+      if (pair) {
+        const value = pair[1] || 'Not available';
+        cells.push(
+          { text: pair[0], bold: true, color: COLOR.navy, fillColor: COLOR.labelFill },
+          { text: value, color: pair[1] ? COLOR.text : COLOR.muted, ...statusStyle(value) },
+        );
+      } else cells.push({ text: '', fillColor: COLOR.labelFill }, { text: '' });
     }
     body.push(cells);
   }
   const room = usable - 4 * (2 * CELL_PAD_X + 0.5) - 0.5;
-  const labelWidth = Math.min(130, room * 0.18);
+  const labelWidth = Math.min(110, room * 0.17);
   const valueWidth = room / 2 - labelWidth;
-  return {
-    margin: [0, 0, 0, 14],
-    fontSize,
-    table: {
-      headerRows: 1,
-      keepWithHeaderRows: 1,
-      dontBreakRows: true,
-      widths: [labelWidth, valueWidth, labelWidth, valueWidth],
-      body,
+  return [
+    heading,
+    {
+      margin: [0, 0, 0, 14],
+      fontSize,
+      table: { dontBreakRows: true, widths: [labelWidth, valueWidth, labelWidth, valueWidth], body },
+      layout: gridLayout(0, { zebra: false }),
     },
-    layout: {
-      ...tableLayout(1),
-      vLineWidth: (i, node) => (i === 0 || i === node.table.widths.length ? 0.75 : i === 2 ? 0.5 : 0),
-      hLineColor: (i) => (i === 1 ? COLOR.accent : COLOR.rule),
-      fillColor: (i) => (i >= 1 && (i - 1) % 2 === 1 ? COLOR.zebra : null),
+  ];
+}
+
+/** Item/value rows as one strip of figures: labels on a light header row, values centred below. */
+function statsSection(section, { usable, fontSize, number }) {
+  const heading = sectionHeading(section.title || 'Summary', number, null, usable);
+  const pairs = pairsOf(section);
+  if (!pairs.length) return [{ ...heading, headlineLevel: 2 }, emptyNote()];
+  return [
+    heading,
+    {
+      margin: [0, 0, 0, 14],
+      fontSize,
+      unbreakable: true,
+      table: {
+        widths: pairs.map(() => (usable - pairs.length * (2 * CELL_PAD_X + 0.5)) / pairs.length),
+        body: [
+          pairs.map(([label]) => ({
+            text: label,
+            bold: true,
+            color: COLOR.navy,
+            fillColor: COLOR.headerFill,
+            alignment: 'center',
+          })),
+          pairs.map(([, value]) => ({ text: value || '—', bold: true, fontSize: fontSize + 2, alignment: 'center' })),
+        ],
+      },
+      layout: { ...gridLayout(1, { zebra: false }), paddingTop: () => 6, paddingBottom: () => 6 },
     },
-  };
+  ];
 }
 
 function render(doc) {
@@ -361,47 +519,74 @@ function render(doc) {
 
 /**
  * @param {{
- *   title: string, subtitle?: string, organisationId?: number|string,
- *   sections: Array<{ title, columns: Array<{header, value}>, rows: Array<any>, summary?: boolean }>,
- *   intro?: Array<any>,
- * }} doc  `intro`: extra pdfmake content placed before the sections.
+ *   title: string,                       report type, e.g. 'Individual report' (shown upper-case)
+ *   lines?: Array<string|{text, bold}>,  what it is about, under the title (e.g. name | role, register no.)
+ *   subtitle?: string,                   shorthand for one plain line
+ *   organisationId?: number|string,
+ *   sections: Array<{ title, columns: Array<{header, value}>, rows: Array<any>, summary?: boolean, stats?: boolean }>,
+ *   intro?: Array<any>,                  extra pdfmake content placed before the sections
+ * }} doc
  * @returns {Promise<Buffer>}
  */
-async function buildPdf({ title, subtitle, sections, intro = [], organisationId }) {
+async function buildPdf({ title, lines, subtitle, sections, intro = [], organisationId }) {
   const branding = await loadBranding(organisationId);
-  const widest = Math.max(0, ...sections.filter((s) => !s.summary).map((s) => s.columns.length));
+  const widest = Math.max(0, ...sections.filter((s) => !s.summary && !s.stats).map((s) => s.columns.length));
   const page = pageFor(widest);
   const usable = page.width - 2 * MARGIN_X;
-  const generated = generatedAt();
+  const headLines = lines ?? (subtitle ? [subtitle] : []);
+  const numbered = sections.length > 1;
+  const content = [
+    ...intro,
+    ...sections.flatMap((s, i) => {
+      const opts = { usable, fontSize: page.fontSize, number: numbered ? i + 1 : null };
+      if (s.stats) return statsSection(s, opts);
+      if (s.summary) return summarySection(s, opts);
+      return dataSection(s, opts);
+    }),
+    {
+      unbreakable: true,
+      margin: [0, 4, 0, 0],
+      stack: [
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: usable, y2: 0, lineWidth: 0.5, lineColor: COLOR.rule }] },
+        { text: CLOSING_NOTE, italics: true, fontSize: 8, color: COLOR.muted, margin: [0, 6, 0, 0] },
+      ],
+    },
+  ];
+  const firstLine = headLines[0] && (typeof headLines[0] === 'string' ? headLines[0] : headLines[0].text);
   const build = (withLogo) => {
     const brand = withLogo ? branding : { ...branding, logo: null };
     return render({
       pageSize: page.pageSize,
       pageOrientation: page.pageOrientation,
       pageMargins: PAGE_MARGINS,
-      info: { title, author: branding.name, subject: subtitle || title, creator: 'Hostel Management' },
+      info: {
+        title: [title, firstLine].filter(Boolean).join(' — '),
+        author: branding.name,
+        subject: title,
+        creator: 'Hostel Management',
+      },
       defaultStyle: { font: 'Roboto', fontSize: page.fontSize, color: COLOR.text, lineHeight: 1.15 },
       ...(brand.logo ? { images: { logo: brand.logo } } : {}),
-      header: header(brand, { title, subtitle, generated }),
+      header: header(brand, { title, lines: headLines, generated: generatedAt() }),
       footer: footer(brand),
-      content: [
-        ...intro,
-        ...sections.map((s) =>
-          s.summary
-            ? summarySection(s, { usable, fontSize: page.fontSize })
-            : dataSection(s, { usable, fontSize: page.fontSize }),
-        ),
-      ],
+      // A section heading with too little room under it for its table starts the next page instead.
+      pageBreakBefore: (node) => {
+        if (!node.headlineLevel || !node.startPosition) return false;
+        const { pageInnerHeight, verticalRatio } = node.startPosition;
+        // Level 1 needs room for a header row and a first row; level 2 (an empty section) only for its note.
+        return pageInnerHeight * (1 - verticalRatio) < (node.headlineLevel === 1 ? 80 : 45);
+      },
+      content,
     });
   };
   if (!branding.logo) return build(false);
   try {
     return await build(true);
   } catch (err) {
-    // A logo pdfkit cannot read must not stop the export: fall back to the initials badge.
+    // A logo pdfkit cannot read must not stop the export: fall back to the initials mark.
     console.warn(`PDF logo for organisation ${organisationId} could not be embedded: ${err.message}`);
     return build(false);
   }
 }
 
-module.exports = { buildPdf, loadBranding, generatedAt, initials, pageFor };
+module.exports = { buildPdf, loadBranding, generatedAt, initials, pageFor, displayText, prettyHeader };

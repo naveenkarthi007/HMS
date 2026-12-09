@@ -46,8 +46,8 @@ async function exportCsv(req, res) {
   });
   const sideLabel = { male: "Boys' hostels", female: "Girls' hostels" }[side];
   await sendExport(res, ['mess-menu', side, result.month].join('-'), MESS_COLUMNS, rows, {
-    title: `Mess menu – ${monthLabel}`,
-    subtitle: sideLabel,
+    title: 'Mess menu',
+    lines: [monthLabel, sideLabel].filter(Boolean),
   });
 }
 

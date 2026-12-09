@@ -62,7 +62,6 @@ function NewComplaintModal({ open, onClose }) {
     formData.append('category', values.category);
     formData.append('title', values.title);
     formData.append('description', values.description);
-    formData.append('priority', 'medium');
     for (const file of files) {
       formData.append('attachments', file);
     }

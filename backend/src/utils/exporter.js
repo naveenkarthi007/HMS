@@ -179,7 +179,7 @@ function pickExport(req, allColumns, allRows) {
  * @param {string} name  file name stem, e.g. `students`
  * @param {Array<{ header: string, value: (row: any) => unknown }>} columns
  * @param {Array<any>} rows
- * @param {{ title?: string, subtitle?: string }} [pdf]  PDF heading; defaults to the name made readable
+ * @param {{ title?: string, subtitle?: string, lines?: string[] }} [pdf]  PDF heading; defaults to the name made readable
  */
 async function sendExport(res, name, allColumns, allRows, pdf = {}) {
   const req = res.req;
@@ -201,7 +201,9 @@ async function sendExport(res, name, allColumns, allRows, pdf = {}) {
   else if (format === 'xlsx') body = await buildWorkbook([{ title, columns, rows }]);
   else {
     body = await buildPdf({
-      title,
+      // Header: "COMPLAINTS REPORT", or the caller's own title (e.g. "Mess menu") and lines.
+      title: pdf.title || `${title} report`,
+      lines: pdf.lines,
       subtitle: pdf.subtitle,
       organisationId: req.user?.organisationId,
       sections: [{ title, columns, rows }],

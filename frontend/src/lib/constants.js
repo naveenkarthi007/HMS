@@ -1,5 +1,4 @@
 export const COMPLAINT_CATEGORIES = ['electrical', 'plumbing', 'cleaning', 'furniture', 'internet', 'mess', 'other'];
-export const COMPLAINT_PRIORITIES = ['low', 'medium', 'high'];
 export const COMPLAINT_STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 export const LEAVE_STATUSES = ['pending', 'approved', 'rejected'];
 export const ATTENDANCE_STATUSES = ['present', 'absent', 'on_leave'];
