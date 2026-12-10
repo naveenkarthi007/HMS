@@ -50,9 +50,9 @@ const COLOR = {
 
 const MARGIN_X = 40;
 const HEADER_TOP = 26;
-const LOGO_SIZE = 54;
+const LOGO_SIZE = 76;
 /** Top margin = header height; bottom margin = footer height. */
-const PAGE_MARGINS = [MARGIN_X, 128, MARGIN_X, 50];
+const PAGE_MARGINS = [MARGIN_X, 138, MARGIN_X, 50];
 const CELL_PAD_X = 5;
 const NBSP = String.fromCharCode(0xa0);
 const CLOSING_NOTE =
@@ -179,6 +179,16 @@ function generatedAt(now = new Date()) {
   );
 }
 
+/** The report date as 10.12.2026, in the app's time zone. */
+function reportDate(now = new Date()) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-IN', { timeZone: env.APP_TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric' })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.day}.${parts.month}.${parts.year}`;
+}
+
 /**
  * The organisation's name, details and logo. Only PNG and JPEG logos can be embedded (pdfmake);
  * without one (or with a WebP one) the header shows an initials mark in its place.
@@ -225,10 +235,10 @@ function logoBlock(branding) {
             text: initials(branding.name),
             color: COLOR.navy,
             bold: true,
-            fontSize: 18,
+            fontSize: 26,
             alignment: 'center',
             fillColor: COLOR.headerFill,
-            margin: [0, 13, 0, 13],
+            margin: [0, 19, 0, 19],
           },
         ],
       ],
@@ -245,65 +255,117 @@ function logoBlock(branding) {
 /** Built-in Times has Latin-1 only; other scripts use Roboto. */
 const serifSafe = (text) => /^[\x20-\x7E\xA0-\xFF]*$/.test(text);
 
-function header(branding, { title, lines, generated }) {
+/** Times-Bold glyph widths (per 1000 em, from the standard font metrics) for an upper-case name. */
+const TIMES_BOLD_WIDTHS = {
+  A: 722,
+  B: 667,
+  C: 722,
+  D: 722,
+  E: 667,
+  F: 611,
+  G: 778,
+  H: 778,
+  I: 389,
+  J: 500,
+  K: 778,
+  L: 667,
+  M: 944,
+  N: 722,
+  O: 778,
+  P: 611,
+  Q: 778,
+  R: 722,
+  S: 556,
+  T: 667,
+  U: 722,
+  V: 722,
+  W: 1000,
+  X: 722,
+  Y: 722,
+  Z: 667,
+  ' ': 250,
+  '.': 250,
+  ',': 250,
+  '-': 333,
+  "'": 333,
+  '&': 833,
+  '(': 333,
+  ')': 333,
+  '/': 278,
+};
+const textWidth = (text, size, serif) =>
+  [...text].reduce((w, ch) => w + (serif ? (TIMES_BOLD_WIDTHS[ch] ?? (/[0-9]/.test(ch) ? 500 : 722)) : 680), 0) *
+  (size / 1000);
+
+/** Lines a name wraps to at this size (word by word, as pdfmake wraps it). */
+function wrapCount(text, size, serif, width) {
+  let lines = 1;
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && textWidth(next, size, serif) > width) {
+      lines += 1;
+      line = word;
+    } else line = next;
+  }
+  return lines;
+}
+
+const NAME_MAX = 26;
+
+/**
+ * Largest size (26 down to 12 pt) that keeps the organisation name on one straight line; a name too long
+ * for that wraps at 12 pt rather than being cut off.
+ */
+function nameFit(text, serif, width) {
+  for (let size = NAME_MAX; size >= 12; size -= 0.25) {
+    if (textWidth(text, size, serif) <= width) return { text, size, lines: 1 };
+  }
+  return { text, size: 12, lines: wrapCount(text, 12, serif, width) };
+}
+
+/** Space between the logo and the organisation name. */
+const NAME_GAP = 12;
+
+function header(branding, { generated }) {
   const orgName = branding.name.toUpperCase();
+  const serif = serifSafe(orgName);
   return (currentPage, pageCount, pageSize) => {
     const width = pageSize.width - 2 * MARGIN_X;
+    // Room for the name: the page less the logo and the gap after it (1 pt spare for rounding).
+    const fit = nameFit(orgName, serif, width - LOGO_SIZE - NAME_GAP - 1);
     return {
       margin: [MARGIN_X, HEADER_TOP, MARGIN_X, 0],
       stack: [
-        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 2.5, lineColor: COLOR.navy }] },
         {
           margin: [0, 10, 0, 0],
           columns: [
             logoBlock(branding),
             {
               width: '*',
-              margin: [12, 0, 12, 0],
+              margin: [NAME_GAP, 0, 0, 0],
               stack: [
                 {
-                  text: orgName,
-                  font: serifSafe(orgName) ? 'Times' : 'Roboto',
-                  fontSize: 17,
+                  text: fit.text,
+                  font: serif ? 'Times' : 'Roboto',
+                  fontSize: fit.size,
                   bold: true,
                   color: COLOR.navy,
                   lineHeight: 1,
-                  maxHeight: 40,
+                  // Centred on the logo's height.
+                  margin: [0, Math.max(0, (LOGO_SIZE - fit.lines * fit.size * 1.15) / 2), 0, 0],
                 },
-                branding.address
-                  ? { text: branding.address, fontSize: 8, color: COLOR.muted, margin: [0, 4, 0, 0] }
-                  : { text: '' },
-                branding.contact.length
-                  ? { text: branding.contact.join('  |  '), fontSize: 8, color: COLOR.muted, margin: [0, 2, 0, 0] }
-                  : { text: '' },
-              ],
-            },
-            {
-              width: Math.min(280, width * 0.42),
-              alignment: 'right',
-              stack: [
-                {
-                  text: String(title).toUpperCase(),
-                  fontSize: 10.5,
-                  bold: true,
-                  color: COLOR.navy,
-                  characterSpacing: 0.8,
-                },
-                ...lines.map((line, i) => ({
-                  text: typeof line === 'string' ? line : line.text,
-                  bold: typeof line !== 'string' && line.bold,
-                  fontSize: i === 0 && typeof line !== 'string' && line.bold ? 9.5 : 8,
-                  color: typeof line !== 'string' && line.bold ? COLOR.text : COLOR.muted,
-                  margin: [0, i === 0 ? 5 : 2, 0, 0],
-                })),
-                { text: `Generated: ${generated}`, fontSize: 8, color: COLOR.muted, margin: [0, 2, 0, 0] },
               ],
             },
           ],
         },
+        // The date sits at the right, below the logo row.
         {
-          canvas: [{ type: 'line', x1: 0, y1: 0, x2: width, y2: 0, lineWidth: 0.75, lineColor: COLOR.navy }],
-          margin: [0, 8, 0, 0],
+          text: `Report on : ${generated}`,
+          fontSize: 9,
+          color: COLOR.muted,
+          alignment: 'right',
+          margin: [0, 4, 0, 0],
         },
       ],
     };
@@ -311,22 +373,9 @@ function header(branding, { title, lines, generated }) {
 }
 
 function footer(branding) {
-  return (currentPage, pageCount, pageSize) => ({
+  return (currentPage, pageCount) => ({
     margin: [MARGIN_X, 16, MARGIN_X, 0],
     stack: [
-      {
-        canvas: [
-          {
-            type: 'line',
-            x1: 0,
-            y1: 0,
-            x2: pageSize.width - 2 * MARGIN_X,
-            y2: 0,
-            lineWidth: 0.5,
-            lineColor: COLOR.rule,
-          },
-        ],
-      },
       {
         margin: [0, 6, 0, 0],
         fontSize: 7.5,
@@ -341,7 +390,7 @@ function footer(branding) {
 }
 
 /** Numbered, upper-case section heading with a rule under it (and the record count on the right). */
-function sectionHeading(title, number, countText, width) {
+function sectionHeading(title, number, countText) {
   const label = `${number ? `${number}. ` : ''}${String(title).toUpperCase()}`;
   return {
     headlineLevel: 1,
@@ -355,7 +404,6 @@ function sectionHeading(title, number, countText, width) {
             : { text: '' },
         ],
       },
-      { canvas: [{ type: 'line', x1: 0, y1: 3, x2: width, y2: 3, lineWidth: 0.5, lineColor: COLOR.rule }] },
     ],
   };
 }
@@ -401,7 +449,7 @@ const emptyNote = () => ({ text: 'No records found.', italics: true, color: COLO
 
 function dataSection({ title, columns, rows }, { usable, fontSize, number }) {
   const countText = `${rows.length} record${rows.length === 1 ? '' : 's'}`;
-  const heading = sectionHeading(title || 'Records', number, countText, usable);
+  const heading = sectionHeading(title || 'Records', number, countText);
   if (!columns.length || !rows.length) return [{ ...heading, headlineLevel: 2 }, emptyNote()];
   const short = columns.length > 8;
   const texts = rows.map((row) => columns.map((c) => displayText(c.value(row), { short })));
@@ -446,7 +494,7 @@ function pairsOf({ columns, rows }) {
 
 /** Item/value rows (profile, overview) as a details grid: two pairs to a row, labels on a light fill. */
 function summarySection(section, { usable, fontSize, number }) {
-  const heading = sectionHeading(section.title || 'Summary', number, null, usable);
+  const heading = sectionHeading(section.title || 'Summary', number, null);
   const pairs = pairsOf(section);
   if (!pairs.length) return [{ ...heading, headlineLevel: 2 }, emptyNote()];
   const body = [];
@@ -479,7 +527,7 @@ function summarySection(section, { usable, fontSize, number }) {
 
 /** Item/value rows as one strip of figures: labels on a light header row, values centred below. */
 function statsSection(section, { usable, fontSize, number }) {
-  const heading = sectionHeading(section.title || 'Summary', number, null, usable);
+  const heading = sectionHeading(section.title || 'Summary', number, null);
   const pairs = pairsOf(section);
   if (!pairs.length) return [{ ...heading, headlineLevel: 2 }, emptyNote()];
   return [
@@ -546,10 +594,7 @@ async function buildPdf({ title, lines, subtitle, sections, intro = [], organisa
     {
       unbreakable: true,
       margin: [0, 4, 0, 0],
-      stack: [
-        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: usable, y2: 0, lineWidth: 0.5, lineColor: COLOR.rule }] },
-        { text: CLOSING_NOTE, italics: true, fontSize: 8, color: COLOR.muted, margin: [0, 6, 0, 0] },
-      ],
+      stack: [{ text: CLOSING_NOTE, italics: true, fontSize: 8, color: COLOR.muted, margin: [0, 6, 0, 0] }],
     },
   ];
   const firstLine = headLines[0] && (typeof headLines[0] === 'string' ? headLines[0] : headLines[0].text);
@@ -567,7 +612,7 @@ async function buildPdf({ title, lines, subtitle, sections, intro = [], organisa
       },
       defaultStyle: { font: 'Roboto', fontSize: page.fontSize, color: COLOR.text, lineHeight: 1.15 },
       ...(brand.logo ? { images: { logo: brand.logo } } : {}),
-      header: header(brand, { title, lines: headLines, generated: generatedAt() }),
+      header: header(brand, { generated: reportDate() }),
       footer: footer(brand),
       // A section heading with too little room under it for its table starts the next page instead.
       pageBreakBefore: (node) => {
@@ -589,4 +634,4 @@ async function buildPdf({ title, lines, subtitle, sections, intro = [], organisa
   }
 }
 
-module.exports = { buildPdf, loadBranding, generatedAt, initials, pageFor, displayText, prettyHeader };
+module.exports = { buildPdf, loadBranding, generatedAt, reportDate, initials, pageFor, displayText, prettyHeader };
