@@ -6,6 +6,10 @@
  *
  * Running it again adds nothing: existing accounts are kept, and an organisation that already has visits is
  * skipped. Photos are drawn placeholders. Times are relative to now.
+ *
+ *   npm run seed:visitors -- --more
+ *
+ * adds another batch timed around now, for housed students who have no visits yet.
  */
 const zlib = require('zlib');
 const bcrypt = require('bcrypt');
@@ -222,13 +226,14 @@ function visitRow({ org, student, visitor, visit, purpose, wardenId, guardId, in
   };
 }
 
-async function forOrganisation(knex, org, passwordHash, now) {
+async function forOrganisation(knex, org, passwordHash, now, more) {
   const admin = await knex('users').where({ organisation_id: org.id, role: 'org_admin' }).orderBy('id').first('email');
   if (!admin) return `${org.code}: no org admin, skipped`;
   const domain = admin.email.split('@')[1];
   const guards = await securityAccounts(knex, org, domain, passwordHash);
   if (!guards.length) return `${org.code}: could not create a Security account, skipped`;
-  if (await knex('visitor_requests').where({ organisation_id: org.id }).first('id')) {
+  const visited = await knex('visitor_requests').where({ organisation_id: org.id }).pluck('student_id');
+  if (visited.length && !more) {
     return `${org.code}: ${guards.length} Security accounts; it already has visits, none added`;
   }
 
@@ -238,9 +243,10 @@ async function forOrganisation(knex, org, passwordHash, now) {
     wardens[gender] = warden?.id ?? null;
   }
 
-  const boys = (await housed(knex, org.id, 'male')).slice(0, 6);
+  const fresh = async (gender) => (await housed(knex, org.id, gender)).filter((s) => !visited.includes(s.id));
+  const boys = (await fresh('male')).slice(0, 6);
   const girls = [];
-  for (const student of await housed(knex, org.id, 'female')) {
+  for (const student of await fresh('female')) {
     if (girls.length === 4) break;
     const withCard = await cardFor(knex, org, student, girls.length);
     if (withCard) girls.push(withCard);
@@ -295,13 +301,13 @@ async function forOrganisation(knex, org, passwordHash, now) {
   return `${org.code}: ${guards.length} Security accounts (security@${domain}, security2@${domain}), ${girls.length} smart cards, ${rows.length} visits`;
 }
 
-async function addVisitorDemo(knex) {
+async function addVisitorDemo(knex, { more = false } = {}) {
   if (env.NODE_ENV === 'production') throw new Error('Dummy data must not be added to a production database');
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, env.BCRYPT_ROUNDS);
   const now = Date.now();
   const lines = [];
   for (const org of await knex('organisations').select('id', 'code').orderBy('id')) {
-    lines.push(await knex.transaction((trx) => forOrganisation(trx, org, passwordHash, now)));
+    lines.push(await knex.transaction((trx) => forOrganisation(trx, org, passwordHash, now, more)));
   }
   return lines;
 }
@@ -310,7 +316,7 @@ module.exports = { addVisitorDemo };
 
 if (require.main === module) {
   const knex = require('knex')(require('../../knexfile')[env.NODE_ENV]);
-  addVisitorDemo(knex)
+  addVisitorDemo(knex, { more: process.argv.includes('--more') })
     .then((lines) => lines.forEach((line) => console.log(`[demo] ${line}`)))
     .catch((err) => {
       console.error(err.message);
