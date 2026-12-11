@@ -133,6 +133,10 @@ async function securityAccounts(knex, org, domain, passwordHash) {
   const accounts = [
     { email: `security@${domain}`, name: `${org.code} Security`, suffix: 1 },
     { email: `security2@${domain}`, name: `${org.code} Security (Night)`, suffix: 2 },
+    { email: `security3@${domain}`, name: 'Murugan Selvam', suffix: 3 },
+    { email: `security4@${domain}`, name: 'Rajesh Kumar', suffix: 4 },
+    { email: `security5@${domain}`, name: 'Saroja Devi', suffix: 5 },
+    { email: `security6@${domain}`, name: 'Anthony Raj', suffix: 6 },
   ];
   for (const account of accounts) {
     const row = {
@@ -298,7 +302,7 @@ async function forOrganisation(knex, org, passwordHash, now, more) {
     });
   }
   if (rows.length) await knex('visitor_requests').insert(rows);
-  return `${org.code}: ${guards.length} Security accounts (security@${domain}, security2@${domain}), ${girls.length} smart cards, ${rows.length} visits`;
+  return `${org.code}: ${guards.length} Security accounts (security@${domain} to security${guards.length}@${domain}), ${girls.length} smart cards, ${rows.length} visits`;
 }
 
 async function addVisitorDemo(knex, { more = false } = {}) {
