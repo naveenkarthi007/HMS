@@ -28,7 +28,8 @@ const SELECT = `
          (SELECT COUNT(*) FROM students s WHERE s.organisation_id = o.id) AS studentCount,
          (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'org_admin') AS adminCount,
          (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'mess_manager') AS messManagerCount,
-         (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'caretaker') AS caretakerCount
+         (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'caretaker') AS caretakerCount,
+         (SELECT COUNT(*) FROM users u WHERE u.organisation_id = o.id AND u.role = 'security') AS securityCount
     FROM organisations o`;
 
 /** `{ warden: { male: true, female: false }, ... }` from the switch columns of an organisation row. */
@@ -188,7 +189,7 @@ async function signOutDisabledRoles(organisationId, before, changes = {}) {
 
 async function remove(user, id) {
   const org = await getById(id);
-  const staffCount = org.adminCount + org.messManagerCount + org.caretakerCount;
+  const staffCount = org.adminCount + org.messManagerCount + org.caretakerCount + org.securityCount;
   if (org.hostelCount > 0 || org.studentCount > 0 || staffCount > 0) {
     throw AppError.conflict('Organisation still has hostels, students or staff. Deactivate it instead.');
   }

@@ -14,6 +14,7 @@
     "migrate": "knex migrate:latest",
     "migrate:rollback": "knex migrate:rollback --all",
     "seed": "knex seed:run",
+    "seed:visitors": "node src/db/demoVisitors.js",
     "db:setup": "npm run db:create && npm run migrate && npm run seed",
     "db:reset": "npm run db:create && npm run migrate:rollback && npm run migrate && npm run seed",
     "lint": "eslint .",
@@ -44,6 +45,15 @@
     "globals": "^15.14.0",
     "nodemon": "^3.1.9",
     "prettier": "^3.4.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    },
+    "archiver-utils": {
+      "glob": "^14.0.6"
+    }
   },
   "nodemonConfig": {
     "watch": [

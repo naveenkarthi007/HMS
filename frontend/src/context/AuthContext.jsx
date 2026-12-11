@@ -14,6 +14,7 @@ export const ROLE_HOME = {
   warden: '/warden/dashboard',
   mess_manager: '/mess-manager/dashboard',
   caretaker: '/caretaker/dashboard',
+  security: '/security/visitors',
   student: '/student/home',
 };
 

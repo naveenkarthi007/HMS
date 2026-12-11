@@ -67,4 +67,15 @@ const listStaffSchema = listQuery.extend({
   hostelGender: emptyToUndefined(hostelGender.optional()),
 });
 
-module.exports = { createStaffSchema, updateStaffSchema, listStaffSchema };
+/** Security is one common role: no hostel side, no assignments. */
+const SIDELESS = { hostelGender: true, assignments: true };
+const createSecuritySchema = createStaffSchema.omit(SIDELESS);
+const updateSecuritySchema = updateStaffSchema.omit(SIDELESS);
+
+module.exports = {
+  createStaffSchema,
+  updateStaffSchema,
+  listStaffSchema,
+  createSecuritySchema,
+  updateSecuritySchema,
+};

@@ -9,7 +9,7 @@
 const rateLimit = require('express-rate-limit');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
-const { sha256 } = require('../modules/auth/tokens');
+const { sha256, openToken } = require('../modules/auth/tokens');
 const { securityLog } = require('../utils/securityLog');
 
 const MINUTE = 60 * 1000;
@@ -19,7 +19,8 @@ const MINUTE = 60 * 1000;
  * cookie (expired is fine) identifies the user; otherwise the client IP is used.
  */
 function identifyRequester(req, res, next) {
-  const tryToken = (token, secret) => {
+  const tryToken = (rawToken, secret) => {
+    const token = rawToken && openToken(rawToken);
     if (!token) return null;
     try {
       const payload = jwt.verify(token, secret, { algorithms: ['HS256'], ignoreExpiration: true });
@@ -99,8 +100,14 @@ const importLimiter = createLimiter({ name: 'import', windowMs: 15 * MINUTE, lim
 /** CSV exports per user. */
 const exportLimiter = createLimiter({ name: 'export', windowMs: 15 * MINUTE, limit: 60 });
 
-/** Applies the import/export limiters to every module's `POST …/import` and `GET …/export` routes. */
+/** File uploads per user: each can hold many megabytes in memory and in the database. */
+const uploadLimiter = createLimiter({ name: 'upload', windowMs: 15 * MINUTE, limit: 30 });
+
+const UPLOAD_PATHS = /^\/(complaints|smart-cards\/requests|meetings\/\d+\/photos)\/?$/;
+
+/** Applies the import/export limiters to every `POST …/import` and `GET …/export`, and the upload limiter. */
 function bulkLimits(req, res, next) {
+  if (req.method === 'POST' && UPLOAD_PATHS.test(req.path)) return uploadLimiter(req, res, next);
   if (req.method === 'POST' && /\/import\/?$/.test(req.path)) return importLimiter(req, res, next);
   if (req.method === 'GET' && /\/export\/?$/.test(req.path)) return exportLimiter(req, res, next);
   return next();

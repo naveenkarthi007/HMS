@@ -16,7 +16,9 @@ const schema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-const DEMO_PASSWORD = 'Password@123';
+/** Listed only in development builds, or when a demo deployment is built with VITE_SHOW_DEMO_ACCOUNTS=true. */
+const SHOW_DEMO_ACCOUNTS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true';
+const DEMO_PASSWORD = SHOW_DEMO_ACCOUNTS ? 'Password@123' : '';
 const DEMO_ACCOUNTS = [
   { label: 'Super admin', email: 'super@hms.dev' },
   { label: 'Org admin', email: 'admin@git.edu' },
@@ -28,6 +30,7 @@ const DEMO_ACCOUNTS = [
   { label: 'Mess manager (girls)', email: 'mess.manager.girls@git.edu' },
   { label: 'Caretaker (girls)', email: 'caretaker@git.edu' },
   { label: 'Caretaker (boys)', email: 'caretaker.boys@git.edu' },
+  { label: 'Security', email: 'security@git.edu' },
   { label: 'Student (male)', email: 'student01@git.edu' },
   { label: 'Student (female)', email: 'student1501@git.edu' },
   { label: 'Invalid email format', email: 'invalid-email' },
@@ -118,24 +121,26 @@ export default function LoginPage() {
             </form>
           </div>
 
-          <div className="card mt-4 p-5">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
-              Demo accounts · password {DEMO_PASSWORD}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((account) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  onClick={() => fillDemo(account.email)}
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-left text-xs transition hover:border-primary-300 hover:bg-primary-50"
-                >
-                  <span className="block font-medium text-gray-900">{account.label}</span>
-                  <span className="block truncate text-gray-500">{account.email}</span>
-                </button>
-              ))}
+          {SHOW_DEMO_ACCOUNTS && (
+            <div className="card mt-4 p-5">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                Demo accounts · password {DEMO_PASSWORD}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.email}
+                    type="button"
+                    onClick={() => fillDemo(account.email)}
+                    className="rounded-lg border border-gray-200 px-3 py-2 text-left text-xs transition hover:border-primary-300 hover:bg-primary-50"
+                  >
+                    <span className="block font-medium text-gray-900">{account.label}</span>
+                    <span className="block truncate text-gray-500">{account.email}</span>
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

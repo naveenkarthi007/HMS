@@ -40,7 +40,11 @@ function createController(service, exportName) {
     },
     async exportCsv(req, res) {
       const { rows } = await service.list(req.user, { ...req.query, exportAll: true });
-      await sendExport(res, exportName, exportName === 'caretakers' ? CARETAKER_COLUMNS : STAFF_COLUMNS, rows);
+      const columns =
+        exportName === 'caretakers'
+          ? CARETAKER_COLUMNS
+          : STAFF_COLUMNS.filter((c) => exportName !== 'security-staff' || c.header !== 'hostel_side');
+      await sendExport(res, exportName, columns, rows);
     },
   };
 }

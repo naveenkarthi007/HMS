@@ -50,6 +50,7 @@ export const ROLE_LABELS = {
   warden: 'Warden',
   mess_manager: 'Mess Manager',
   caretaker: 'Caretaker',
+  security: 'Security',
   student: 'Student',
 };
 

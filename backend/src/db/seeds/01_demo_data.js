@@ -4,6 +4,7 @@
  * - 2 mess managers and 2 caretakers, one per hostel side (both roles enabled for boys' and girls' hostels in
  *   every organisation except the last one, which shows the "role disabled" state); caretakers are assigned
  *   to a whole hostel, a floor or single rooms
+ * - 1 Security account (security@<domain>)
  * - 6 hostels (3 boys + 3 girls), 120 rooms per hostel (720 rooms per org = 3,600 total)
  * - 3,000 students per org (1,500 male + 1,500 female = 15,000 students total)
  * - 2,000 active allocations per org (10,000 total active allocations) + vacated history
@@ -19,6 +20,9 @@ const DEMO_PASSWORD = 'Password@123';
 
 const TABLES = [
   'audit_logs',
+  'visitor_requests',
+  'smart_card_people',
+  'smart_card_requests',
   'notice_target_values',
   'mess_menus',
   'outing_requests',
@@ -275,6 +279,20 @@ exports.seed = async function seed(knex) {
         role: 'girls_hostel_manager',
         gender: 'female',
         phone: `+91 9150${orgIndex}0 00002`,
+        is_active: 1,
+      }),
+    );
+
+    // One common Security account for the gate of both boys' and girls' hostels.
+    await knex('users').insert(
+      protectUser({
+        organisation_id: organisationId,
+        name: `${org.code} Security`,
+        email: `security@${org.domain}`,
+        password_hash: passwordHash,
+        role: 'security',
+        gender: null,
+        phone: `+91 9180${orgIndex}0 00001`,
         is_active: 1,
       }),
     );

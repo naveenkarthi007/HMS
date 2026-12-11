@@ -15,6 +15,9 @@ const MESS_MANAGER = 'mess_manager';
 const CARETAKER = 'caretaker';
 const SUPPORT_ROLES = [MESS_MANAGER, CARETAKER];
 
+/** Gate staff of an organisation: one common role for boys' and girls' hostels, with no side or switch. */
+const SECURITY = 'security';
+
 const SIDES = ['male', 'female'];
 
 /**
@@ -91,6 +94,7 @@ module.exports = {
   MESS_MANAGER,
   CARETAKER,
   SUPPORT_ROLES,
+  SECURITY,
   SIDES,
   ROLE_SIDE_COLUMNS,
   TOGGLE_ROLES,

@@ -1,7 +1,7 @@
 const { pool, withTransaction } = require('../../config/db');
 const AppError = require('../../utils/AppError');
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
-const { getManagedGender } = require('../../utils/roles');
+const { getManagedGender, SUPPORT_ROLES } = require('../../utils/roles');
 const { logAudit } = require('../audit/service');
 const { messImportRow } = require('./validation');
 
@@ -14,7 +14,9 @@ function monthRange(month) {
 /** Sides (boys / girls) whose mess menu this user can view or edit. */
 function accessibleSides(user) {
   const managed = getManagedGender(user);
-  return managed ? [managed] : ['male', 'female'];
+  if (managed) return [managed];
+  // Side-bound staff without a side get nothing rather than everything.
+  return SUPPORT_ROLES.includes(user.role) ? [] : ['male', 'female'];
 }
 
 /** The hostel a student currently lives in (from the active allocation), or null. */

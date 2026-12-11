@@ -17,7 +17,9 @@ import {
   Megaphone,
   MessageSquareWarning,
   ShieldCheck,
+  Shield,
   User,
+  UserCheck,
   UserCog,
   Users,
   UtensilsCrossed,
@@ -40,8 +42,10 @@ const ORG_ADMIN_NAV = [
   },
   { to: '/admin/mess-managers', label: 'Mess managers', icon: ChefHat, role: 'mess_manager' },
   { to: '/admin/caretakers', label: 'Caretakers', icon: Wrench, role: 'caretaker' },
+  { to: '/admin/security-staff', label: 'Security staff', icon: Shield },
   { to: '/admin/mess', label: 'Mess menu', icon: UtensilsCrossed },
   { to: '/admin/outings', label: 'Outings', icon: Footprints },
+  { to: '/admin/visitors', label: 'Visitors', icon: UserCheck },
   { to: '/admin/leaves', label: 'Leaves', icon: CalendarDays },
   { to: '/admin/complaints', label: 'Complaints', icon: MessageSquareWarning },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
@@ -51,7 +55,12 @@ const ORG_ADMIN_NAV = [
 ];
 
 /** Staff-management pages only the org admin opens. */
-const ORG_ADMIN_ONLY = ['/admin/hostel-managers', '/admin/mess-managers', '/admin/caretakers'];
+const ORG_ADMIN_ONLY = [
+  '/admin/hostel-managers',
+  '/admin/mess-managers',
+  '/admin/caretakers',
+  '/admin/security-staff',
+];
 const MANAGER_NAV = ORG_ADMIN_NAV.filter((item) => !ORG_ADMIN_ONLY.includes(item.to));
 
 /** Sidebar menu per role. */
@@ -71,6 +80,7 @@ export const NAVIGATION = {
     { to: '/warden/students', label: 'Students', icon: Users },
     { to: '/warden/attendance', label: 'Attendance', icon: CalendarCheck },
     { to: '/warden/outings', label: 'Outings', icon: Footprints },
+    { to: '/warden/visitors', label: 'Visitors', icon: UserCheck },
     { to: '/warden/leaves', label: 'Leaves', icon: CalendarDays },
     { to: '/warden/complaints', label: 'Complaints', icon: MessageSquareWarning },
     { to: '/warden/mess', label: 'Mess menu', icon: UtensilsCrossed },
@@ -89,11 +99,13 @@ export const NAVIGATION = {
     { to: '/caretaker/complaints', label: 'Complaints', icon: MessageSquareWarning },
     { to: '/caretaker/meetings', label: 'Meetings', icon: CalendarClock },
   ],
+  security: [{ to: '/security/visitors', label: 'Visitors', icon: UserCheck }],
   student: [
     { to: '/student/home', label: 'My Room', icon: Home },
     { to: '/student/booking', label: 'Hostel booking', icon: ClipboardCheck },
     { to: '/student/mess', label: 'Mess menu', icon: UtensilsCrossed },
     { to: '/student/outings', label: 'Outings', icon: Footprints },
+    { to: '/student/visitors', label: 'Visitors', icon: UserCheck },
     { to: '/student/leaves', label: 'Leaves', icon: CalendarDays },
     { to: '/student/complaints', label: 'Complaints', icon: MessageSquareWarning },
     { to: '/student/attendance', label: 'Attendance', icon: ClipboardList },

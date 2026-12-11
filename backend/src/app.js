@@ -9,6 +9,7 @@ const env = require('./config/env');
 const { pool } = require('./config/db');
 const { errorHandler, notFoundHandler } = require('./middleware/errorHandler');
 const { csrfProtection } = require('./middleware/csrf');
+const authenticate = require('./middleware/authenticate');
 const { identifyRequester, apiLimiter, bulkLimits } = require('./middleware/rateLimits');
 const asyncHandler = require('./utils/asyncHandler');
 const { securityLog } = require('./utils/securityLog');
@@ -20,7 +21,7 @@ const hostelRoutes = require('./modules/hostels/routes');
 const roomRoutes = require('./modules/rooms/routes');
 const wardenRoutes = require('./modules/wardens/routes');
 const hostelManagerRoutes = require('./modules/hostel-managers/routes');
-const { messManagerRoutes, caretakerRoutes } = require('./modules/support-staff/routes');
+const { messManagerRoutes, caretakerRoutes, securityStaffRoutes } = require('./modules/support-staff/routes');
 const studentRoutes = require('./modules/students/routes');
 const allocationRoutes = require('./modules/allocations/routes');
 const complaintRoutes = require('./modules/complaints/routes');
@@ -35,6 +36,8 @@ const applicationRoutes = require('./modules/applications/routes');
 const outingRoutes = require('./modules/outings/routes');
 const auditRoutes = require('./modules/audit/routes');
 const brandingRoutes = require('./modules/branding/routes');
+const smartCardRoutes = require('./modules/smart-cards/routes');
+const visitorRoutes = require('./modules/visitors/routes');
 
 /** The API is served at /api/v1 and, behind the production reverse proxy, at /hostel/api/v1. */
 const API_PREFIXES = ['/api/v1', '/hostel/api/v1'];
@@ -103,15 +106,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// JSON bodies only. CSV imports and logo uploads get larger limits; everything else stays small.
-const smallJson = express.json({ limit: '256kb' });
-const largeJson = express.json({ limit: '2mb' });
-const logoJson = express.json({ limit: '15mb' });
-app.use((req, res, next) => {
-  if (/\/logo\/?$/.test(req.path)) return logoJson(req, res, next);
-  if (/\/import\/?$/.test(req.path)) return largeJson(req, res, next);
-  return smallJson(req, res, next);
-});
 app.use(cookieParser());
 app.use((req, res, next) => {
   if (req.cookies) {
@@ -141,6 +135,19 @@ api.use(identifyRequester);
 api.use(apiLimiter);
 api.use(csrfProtection);
 api.use(bulkLimits);
+
+// JSON bodies only, parsed after the rate limits. CSV imports and logo uploads may be larger, but only
+// for someone who is signed in: anonymous callers are held to the small limit everywhere.
+const smallJson = express.json({ limit: '256kb' });
+const largeJson = express.json({ limit: '2mb' });
+const logoJson = express.json({ limit: '15mb' });
+api.use(
+  asyncHandler(async (req, res, next) => {
+    const large = (/\/logo\/?$/.test(req.path) && logoJson) || (/\/import\/?$/.test(req.path) && largeJson);
+    const parser = large && (await authenticate.resolveUser(req)).user ? large : smallJson;
+    parser(req, res, next);
+  }),
+);
 
 api.get(
   '/health',
@@ -172,6 +179,9 @@ api.use('/applications', applicationRoutes);
 api.use('/outings', outingRoutes);
 api.use('/audit-logs', auditRoutes);
 api.use('/branding', brandingRoutes);
+api.use('/security-staff', securityStaffRoutes);
+api.use('/smart-cards', smartCardRoutes);
+api.use('/visitors', visitorRoutes);
 
 app.use(API_PREFIXES, api);
 

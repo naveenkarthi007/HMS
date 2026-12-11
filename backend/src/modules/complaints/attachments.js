@@ -50,6 +50,10 @@ const upload = multer({
   limits: {
     fileSize: MAX_ATTACHMENT_BYTES,
     files: MAX_ATTACHMENTS,
+    // Only three short text fields come with the files; without these limits they are unbounded.
+    fields: 10,
+    fieldSize: 16 * 1024,
+    parts: MAX_ATTACHMENTS + 10,
   },
 }).array('attachments', MAX_ATTACHMENTS);
 

@@ -19,6 +19,7 @@ const { revokeUserSessions } = require('../auth/sessions');
 const ROLE_INFO = {
   mess_manager: { label: 'Mess manager', entity: 'mess_managers' },
   caretaker: { label: 'Caretaker', entity: 'caretakers' },
+  security: { label: 'Security account', entity: 'security_staff' },
 };
 
 const SORTS = {
@@ -203,7 +204,8 @@ function createService(role) {
       `${SELECT} ${where.toSql()} ORDER BY ${getSort(query.sort, SORTS, 'u.name ASC')} LIMIT ? OFFSET ?`,
       [...where.params, pagination.limit, pagination.offset],
     );
-    const enabledSides = (await roleSidesOf(user.organisationId))[role];
+    // Roles without switches (Security) are always on.
+    const enabledSides = (await roleSidesOf(user.organisationId))[role] ?? ['male', 'female'];
     return {
       rows: await withAssignments(rows),
       total,
@@ -241,7 +243,7 @@ function createService(role) {
             hash,
             role,
             body.gender ?? null,
-            body.hostelGender,
+            body.hostelGender ?? null,
             phone.phone,
             phone.phone_hash,
           ],

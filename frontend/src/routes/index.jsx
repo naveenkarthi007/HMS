@@ -56,6 +56,12 @@ import StudentMessPage from '../pages/student/StudentMessPage';
 import HostelBookingPage from '../pages/student/HostelBookingPage';
 import MyOutingsPage from '../pages/student/MyOutingsPage';
 
+import VisitorsLayout from '../pages/visitors/VisitorsLayout';
+import VisitorsPage from '../pages/visitors/VisitorsPage';
+import MyVisitorsPage from '../pages/visitors/MyVisitorsPage';
+import SmartCardPage from '../pages/visitors/SmartCardPage';
+import SmartCardApprovalsPage from '../pages/visitors/SmartCardApprovalsPage';
+
 function HomeRedirect() {
   const { user } = useAuth();
   return <Navigate to={ROLE_HOME[user?.role] || '/login'} replace />;
@@ -88,6 +94,7 @@ export default function AppRoutes() {
                 element={<SupportStaffPage key="mess_manager" role="mess_manager" />}
               />
             </Route>
+            <Route path="/admin/security-staff" element={<SupportStaffPage key="security" role="security" />} />
             <Route element={<RoleEnabledRoute role="caretaker" />}>
               <Route path="/admin/caretakers" element={<SupportStaffPage key="caretaker" role="caretaker" />} />
             </Route>
@@ -95,6 +102,10 @@ export default function AppRoutes() {
 
           <Route element={<RoleRoute roles={['org_admin', 'boys_hostel_manager', 'girls_hostel_manager']} />}>
             <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+            <Route path="/admin/visitors" element={<VisitorsLayout />}>
+              <Route index element={<VisitorsPage />} />
+              <Route path="smart-cards" element={<SmartCardApprovalsPage />} />
+            </Route>
             <Route path="/admin/dashboard/details" element={<DashboardDetailPage />} />
             <Route path="/admin/hostels" element={<HostelsPage />} />
             <Route path="/admin/rooms" element={<RoomsPage />} />
@@ -118,6 +129,11 @@ export default function AppRoutes() {
 
           <Route element={<RoleRoute roles={['warden']} />}>
             <Route path="/warden/dashboard" element={<WardenDashboardPage />} />
+            <Route path="/warden/visitors" element={<VisitorsLayout />}>
+              <Route index element={<VisitorsPage key="requests" requests />} />
+              <Route path="log" element={<VisitorsPage key="log" />} />
+              <Route path="smart-cards" element={<SmartCardApprovalsPage />} />
+            </Route>
             <Route path="/warden/dashboard/details" element={<DashboardDetailPage />} />
             <Route path="/warden/students" element={<WardenStudentsPage />} />
             <Route path="/warden/attendance" element={<WardenAttendancePage />} />
@@ -148,7 +164,18 @@ export default function AppRoutes() {
             <Route path="/caretaker/meetings/:id" element={<MeetingDetailsPage />} />
           </Route>
 
+          <Route element={<RoleRoute roles={['security']} />}>
+            <Route path="/security/visitors" element={<VisitorsLayout />}>
+              <Route index element={<VisitorsPage key="today" today />} />
+              <Route path="log" element={<VisitorsPage key="log" />} />
+            </Route>
+          </Route>
+
           <Route element={<RoleRoute roles={['student']} />}>
+            <Route path="/student/visitors" element={<VisitorsLayout />}>
+              <Route index element={<MyVisitorsPage />} />
+              <Route path="smart-card" element={<SmartCardPage />} />
+            </Route>
             <Route path="/student/home" element={<StudentHomePage />} />
             <Route path="/student/complaints" element={<MyComplaintsPage />} />
             <Route path="/student/leaves" element={<MyLeavesPage />} />

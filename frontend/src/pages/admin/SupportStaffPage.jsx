@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { ChefHat, Pencil, Plus, Trash2, Wrench } from 'lucide-react';
+import { ChefHat, Pencil, Plus, Shield, Trash2, Wrench } from 'lucide-react';
 import {
   useCreateSupportStaff,
   useDeleteSupportStaff,
@@ -30,7 +30,7 @@ import HostelAssignmentsEditor, {
   editorStateToAssignments,
 } from '../../components/assignments/HostelAssignmentsEditor';
 
-/** Per-role wording; both roles share one page and one API shape. */
+/** Per-role wording; the roles share one page and one API shape. */
 const ROLE_PAGES = {
   mess_manager: {
     title: 'Mess managers',
@@ -46,6 +46,15 @@ const ROLE_PAGES = {
     icon: Wrench,
     description:
       'Caretakers look after the hostels, floors or rooms assigned to them: they view those rooms and students and handle their complaints.',
+  },
+  security: {
+    title: 'Security staff',
+    singular: 'security account',
+    path: '/security-staff',
+    icon: Shield,
+    // One common role for the gate: no boys’ or girls’ side.
+    sideless: true,
+    description: 'Security checks visitors in and out at the gate, for both boys’ and girls’ hostels.',
   },
 };
 
@@ -98,7 +107,11 @@ function StaffFormModal({ role, open, onClose, staff, enabledSides }) {
     setError,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(isEdit ? editSchema : createSchema) });
+  } = useForm({
+    resolver: zodResolver(
+      page.sideless ? (isEdit ? editSchema : createSchema).omit({ hostelGender: true }) : isEdit ? editSchema : createSchema,
+    ),
+  });
   const selectedSide = watch('hostelGender');
   // Sides switched on by the super admin; an existing user keeps showing their own side.
   const sideOptions = SIDE_OPTIONS.filter((o) => enabledSides.includes(o.value) || o.value === staff?.hostelGender);
@@ -128,6 +141,7 @@ function StaffFormModal({ role, open, onClose, staff, enabledSides }) {
       return;
     }
     const body = emptyToNull(values);
+    if (page.sideless) delete body.hostelGender;
     if (isCaretaker) body.assignments = editorStateToAssignments(assignmentState);
     try {
       if (isEdit) {
@@ -165,6 +179,7 @@ function StaffFormModal({ role, open, onClose, staff, enabledSides }) {
       <form id="support-staff-form" onSubmit={onSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
         <Input label="Full name" required error={errors.name?.message} {...register('name')} />
         {!isEdit && <Input label="Email" type="email" required error={errors.email?.message} {...register('email')} />}
+        {!page.sideless && (
         <Select
           label="Hostel side"
           required
@@ -179,6 +194,7 @@ function StaffFormModal({ role, open, onClose, staff, enabledSides }) {
           // Hostels of the other side cannot stay assigned: moving a caretaker clears the picks.
           {...register('hostelGender', { onChange: () => setAssignmentState({}) })}
         />
+        )}
         <Select
           label="Gender"
           placeholder="Not specified"
@@ -225,7 +241,7 @@ function StaffFormModal({ role, open, onClose, staff, enabledSides }) {
   );
 }
 
-/** Org admin page listing the users of one side-bound staff role (`mess_manager` or `caretaker`). */
+/** Org admin page listing the users of one staff role (`mess_manager`, `caretaker` or `security`). */
 export default function SupportStaffPage({ role }) {
   const page = ROLE_PAGES[role];
   const { canManageManagers, enabledRoles, roleSides } = useAccess();
@@ -237,11 +253,12 @@ export default function SupportStaffPage({ role }) {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   // The list response is the freshest source; the session copy is the fallback while it loads.
-  const roleEnabled = data?.meta?.roleEnabled ?? enabledRoles.includes(role);
+  // Security has no on/off switch.
+  const roleEnabled = page.sideless || (data?.meta?.roleEnabled ?? enabledRoles.includes(role));
   const enabledSides = data?.meta?.enabledSides ?? roleSides[role] ?? [];
   const isCaretaker = role === 'caretaker';
 
-  const columns = [
+  const allColumns = [
     {
       key: 'name',
       header: capitalise(page.singular),
@@ -309,6 +326,10 @@ export default function SupportStaffPage({ role }) {
     },
   ];
 
+  const columns = allColumns.filter(
+    (c) => (canManageManagers || c.key !== 'actions') && !(page.sideless && c.key === 'hostelGender'),
+  );
+
   return (
     <div>
       <PageHeader
@@ -345,7 +366,7 @@ export default function SupportStaffPage({ role }) {
           {page.title.toLowerCase()} cannot sign in and new ones cannot be added.
         </div>
       )}
-      {roleEnabled && enabledSides.length === 1 && (
+      {!page.sideless && roleEnabled && enabledSides.length === 1 && (
         <div
           className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
           role="status"
@@ -362,12 +383,14 @@ export default function SupportStaffPage({ role }) {
           resetFilters={resetFilters}
           searchPlaceholder="Name, email, phone"
         >
-          <FilterSelect
-            value={filters.hostelGender}
-            onChange={(side) => setFilters({ hostelGender: side })}
-            allLabel="Both sides"
-            options={SIDE_OPTIONS}
-          />
+          {!page.sideless && (
+            <FilterSelect
+              value={filters.hostelGender}
+              onChange={(side) => setFilters({ hostelGender: side })}
+              allLabel="Both sides"
+              options={SIDE_OPTIONS}
+            />
+          )}
           <FilterSelect
             value={filters.status}
             onChange={(status) => setFilters({ status })}
@@ -380,7 +403,7 @@ export default function SupportStaffPage({ role }) {
         </FilterBar>
         <Table
           selection={selection}
-          columns={canManageManagers ? columns : columns.filter((c) => c.key !== 'actions')}
+          columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}
           emptyIcon={page.icon}

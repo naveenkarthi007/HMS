@@ -12,4 +12,5 @@ const staffApi = (path) => ({
 export const supportStaffApi = {
   mess_manager: staffApi('/mess-managers'),
   caretaker: staffApi('/caretakers'),
+  security: staffApi('/security-staff'),
 };

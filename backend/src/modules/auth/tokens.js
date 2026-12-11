@@ -15,6 +15,19 @@ const ALGORITHM = 'HS256';
 
 const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
 
+/**
+ * Tokens are issued encrypted, so every place that reads one has to open it first.
+ * Returns the plain JWT, or null when it cannot be decrypted.
+ */
+function openToken(rawToken) {
+  if (!isEncrypted(rawToken)) return rawToken;
+  try {
+    return decrypt(rawToken);
+  } catch {
+    return null;
+  }
+}
+
 function signAccessToken(userId, sessionId) {
   const expiresInSeconds = env.ACCESS_TOKEN_TTL_MINUTES * 60;
   const token = jwt.sign({ sid: sessionId, typ: 'access' }, env.JWT_ACCESS_SECRET, {
@@ -29,14 +42,8 @@ function signAccessToken(userId, sessionId) {
 
 /** Returns `{ userId, sessionId }` or throws (expired, bad signature, wrong type...). */
 function verifyAccessToken(rawToken) {
-  let token = rawToken;
-  if (isEncrypted(rawToken)) {
-    try {
-      token = decrypt(rawToken);
-    } catch {
-      throw new jwt.JsonWebTokenError('invalid encrypted token');
-    }
-  }
+  const token = openToken(rawToken);
+  if (!token) throw new jwt.JsonWebTokenError('invalid encrypted token');
   const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
     algorithms: [ALGORITHM],
     issuer: ISSUER,
@@ -60,14 +67,8 @@ function signRefreshToken(userId, sessionId, expiresInSeconds) {
 }
 
 function verifyRefreshToken(rawToken) {
-  let token = rawToken;
-  if (isEncrypted(rawToken)) {
-    try {
-      token = decrypt(rawToken);
-    } catch {
-      throw new jwt.JsonWebTokenError('invalid encrypted token');
-    }
-  }
+  const token = openToken(rawToken);
+  if (!token) throw new jwt.JsonWebTokenError('invalid encrypted token');
   const payload = jwt.verify(token, env.JWT_REFRESH_SECRET, {
     algorithms: [ALGORITHM],
     issuer: ISSUER,
@@ -83,7 +84,8 @@ function verifyRefreshToken(rawToken) {
  * Session id from a genuinely signed token of the given kind, even when it has expired
  * (used to sign out a session whose tokens already timed out). Returns null otherwise.
  */
-function readSessionId(token, kind) {
+function readSessionId(rawToken, kind) {
+  const token = rawToken && openToken(rawToken);
   if (!token) return null;
   try {
     const payload = jwt.verify(token, kind === 'refresh' ? env.JWT_REFRESH_SECRET : env.JWT_ACCESS_SECRET, {
@@ -98,4 +100,12 @@ function readSessionId(token, kind) {
   }
 }
 
-module.exports = { sha256, signAccessToken, verifyAccessToken, signRefreshToken, verifyRefreshToken, readSessionId };
+module.exports = {
+  sha256,
+  openToken,
+  signAccessToken,
+  verifyAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+  readSessionId,
+};
