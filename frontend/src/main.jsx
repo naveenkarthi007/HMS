@@ -9,6 +9,7 @@ import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { PlatformViewProvider } from './context/PlatformViewContext';
 import { getErrorMessage } from './api/client';
+import LiveUpdates from './live/LiveUpdates';
 
 // Older versions kept a session marker, the platform-view organisation and the sidebar state in
 // localStorage. Nothing is stored in the browser any more; remove what those versions left behind.
@@ -60,6 +61,7 @@ createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={queryClient}>
         <PlatformViewProvider>
           <AuthProvider>
+            <LiveUpdates />
             <App />
             <Toaster
               position="top-center"

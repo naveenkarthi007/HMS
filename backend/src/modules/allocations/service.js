@@ -66,6 +66,16 @@ async function getById(user, id, conn = pool) {
   return rows[0];
 }
 
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const scope = roomScope(user, 'r', 'h');
+  const [rows] = await pool.query(`SELECT a.id AS id ${FROM} WHERE a.id IN (?) AND ${scope.sql}`, [
+    ids,
+    ...scope.params,
+  ]);
+  return rows.map((r) => r.id);
+}
+
 /**
  * Allocates a bed on a connection that is already inside a transaction (used by POST /allocations
  * and by approving a hostel application). Locks the student and the room rows (SELECT ... FOR UPDATE)
@@ -281,4 +291,4 @@ async function importCsv(user, { csv }) {
   return { imported: rows.length };
 }
 
-module.exports = { list, getById, create, vacate, allocateInTransaction, importCsv };
+module.exports = { list, getById, visibleIds, create, vacate, allocateInTransaction, importCsv };

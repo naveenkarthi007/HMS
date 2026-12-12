@@ -143,6 +143,7 @@ async function importCsv(user, { csv }) {
         action: 'import',
         entity: 'mess_menus',
         meta: { count: rows.length },
+        live: { genders: [...new Set(rows.map((r) => r.gender))] },
       },
       conn,
     );
@@ -150,4 +151,4 @@ async function importCsv(user, { csv }) {
   return { imported: rows.length };
 }
 
-module.exports = { month, upsert, remove, importCsv };
+module.exports = { accessibleSides, month, upsert, remove, importCsv };

@@ -4,6 +4,7 @@ const { getPagination, likeParam, Where } = require('../../utils/pagination');
 const { MANAGER_GENDER, CARETAKER, roleSide, isRoleSideEnabled } = require('../../utils/roles');
 const { organisationSwitches } = require('../../utils/roleSwitches');
 const { logAudit } = require('../audit/service');
+const { recipientsBefore } = require('../../live/events');
 const { wardenRoomMatchSql } = require('../hostels/service');
 const { codeColumns } = require('./codes');
 const { STAFF_AUDIENCE_ROLES } = require('./validation');
@@ -397,6 +398,13 @@ async function getById(user, id) {
 
 /* ---------------------------------------------------------------- who an organiser may invite */
 
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = (await visibilityWhere(user)).add('m.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT m.id ${FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
+}
+
 function refuse(message) {
   return AppError.badRequest(message, { audience: message });
 }
@@ -620,6 +628,7 @@ async function update(user, id, body) {
   const scope = assertOrganiser(user);
   if (body.startsAt !== sqlDateTime(meeting.startsAt)) assertNotPast(body.startsAt);
   const audience = await resolveAudience(user, scope, body.audience);
+  const previous = await recipientsBefore(user.organisationId, 'meeting', id);
   await withTransaction(async (conn) => {
     await conn.query(
       `UPDATE meetings SET title = ?, agenda = ?, location = ?, starts_at = ?, ends_at = ?
@@ -629,7 +638,14 @@ async function update(user, id, body) {
     await saveCodes(conn, id, body);
     await saveAudience(conn, user.organisationId, id, audience);
     await logAudit(
-      { organisationId: user.organisationId, userId: user.id, action: 'update', entity: 'meetings', entityId: id },
+      {
+        organisationId: user.organisationId,
+        userId: user.id,
+        action: 'update',
+        entity: 'meetings',
+        entityId: id,
+        live: { previous },
+      },
       conn,
     );
   });
@@ -638,6 +654,7 @@ async function update(user, id, body) {
 
 async function cancel(user, id) {
   await loadForChange(user, id, 'cancel');
+  const previous = await recipientsBefore(user.organisationId, 'meeting', id);
   await pool.query(
     'UPDATE meetings SET is_cancelled = 1, cancelled_at = UTC_TIMESTAMP() WHERE id = ? AND organisation_id = ?',
     [id, user.organisationId],
@@ -648,6 +665,7 @@ async function cancel(user, id) {
     action: 'cancel',
     entity: 'meetings',
     entityId: id,
+    live: { previous },
   });
   return getById(user, id);
 }
@@ -724,6 +742,7 @@ async function invitees(user, { search, limit = 20 }) {
 module.exports = {
   list,
   getById,
+  visibleIds,
   create,
   update,
   cancel,

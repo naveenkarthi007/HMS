@@ -111,9 +111,24 @@ export function refreshSession() {
   return refreshPromise;
 }
 
+const accessTokenExpiring = () =>
+  Boolean(accessTokenExpiresAt) && Date.now() > accessTokenExpiresAt - REFRESH_MARGIN_MS;
+
+/**
+ * For background work (live updates): makes sure the sign-in cookie is valid, refreshing it when needed.
+ * It asks `/auth/session` first, because `refreshSession` signs the user out when it fails for any reason and
+ * a network outage while nobody is clicking must not do that. Throws when the API cannot be reached.
+ */
+export async function confirmSession({ force = false } = {}) {
+  if (!force && !accessTokenExpiring()) return;
+  const current = await fetchSession();
+  if (current.authenticated && !accessTokenExpiring()) sessionClock.set(current.accessTokenExpiresAt);
+  else await refreshSession();
+}
+
 api.interceptors.request.use(async (config) => {
   // Proactive refresh: avoid sending a request with an access token we know has expired.
-  if (!isAuthUrl(config.url) && accessTokenExpiresAt && Date.now() > accessTokenExpiresAt - REFRESH_MARGIN_MS) {
+  if (!isAuthUrl(config.url) && accessTokenExpiring()) {
     await refreshSession();
   }
   if (platformOrganisationId && !appPath().startsWith('/super')) {

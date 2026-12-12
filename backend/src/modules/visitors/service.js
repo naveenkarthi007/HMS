@@ -138,6 +138,13 @@ const audit = (user, action, id, conn, meta) =>
 
 const fieldError = (field, message) => AppError.badRequest(message, { [field]: message });
 
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = scopeWhere(user).add('v.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT v.id ${FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
+}
+
 async function create(user, body) {
   const now = Date.now();
   // A few minutes of slack for "arriving now".
@@ -315,4 +322,4 @@ async function searchStudents(user, search) {
   );
 }
 
-module.exports = { list, getById, create, review, cancel, checkIn, checkOut, searchStudents };
+module.exports = { list, getById, visibleIds, create, review, cancel, checkIn, checkOut, searchStudents };

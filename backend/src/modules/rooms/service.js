@@ -3,6 +3,7 @@ const AppError = require('../../utils/AppError');
 const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
 const { logAudit } = require('../audit/service');
+const { recipientsBefore } = require('../../live/events');
 const { hostelScope, roomScope, assertAccessible } = require('../hostels/service');
 const { roomImportRow, capacityMatchesType, capacityMessage } = require('./validation');
 
@@ -65,6 +66,17 @@ async function getById(user, id) {
     [id],
   );
   return { ...rows[0], residents };
+}
+
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const scope = roomScope(user, 'v', 'h');
+  const [rows] = await pool.query(
+    `SELECT v.room_id AS id FROM v_room_occupancy v JOIN hostels h ON h.id = v.hostel_id
+      WHERE v.room_id IN (?) AND ${scope.sql}`,
+    [ids, ...scope.params],
+  );
+  return rows.map((r) => r.id);
 }
 
 async function create(user, body) {
@@ -133,6 +145,7 @@ async function update(user, id, body) {
     }
   }
   if (sets.length) {
+    const previous = await recipientsBefore(user.organisationId, 'room', id);
     await pool.query(`UPDATE rooms SET ${sets.join(', ')} WHERE id = ?`, [...params, id]).catch((err) => {
       if (err.code === 'ER_DUP_ENTRY') {
         throw AppError.conflict('This room number already exists in the hostel', {
@@ -148,6 +161,7 @@ async function update(user, id, body) {
       entity: 'rooms',
       entityId: id,
       meta: body,
+      live: { previous },
     });
   }
   return getById(user, id);
@@ -161,6 +175,7 @@ async function remove(user, id) {
       'This room has allocation history and cannot be deleted. Put it under maintenance instead.',
     );
   }
+  const previous = await recipientsBefore(user.organisationId, 'room', id);
   await pool.query('DELETE FROM rooms WHERE id = ?', [id]);
   await logAudit({
     organisationId: user.organisationId,
@@ -169,6 +184,7 @@ async function remove(user, id) {
     entity: 'rooms',
     entityId: id,
     meta: { roomNumber: room.roomNumber, hostelId: room.hostelId },
+    live: { previous },
   });
 }
 
@@ -217,4 +233,4 @@ async function importCsv(user, { csv }) {
   return { imported: rows.length };
 }
 
-module.exports = { list, getById, create, update, remove, importCsv };
+module.exports = { list, getById, visibleIds, create, update, remove, importCsv };

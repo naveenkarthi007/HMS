@@ -145,6 +145,13 @@ async function getRequest(user, id) {
   return { ...request, people, current, canReview: steps.includes(request.status) };
 }
 
+/** Which of these submissions a staff member may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = staffScope(user).add('q.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT q.id ${REQUEST_FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
+}
+
 /** The signed-in student's card, her open submission and the last rejection. */
 async function mine(user) {
   const student = await studentOf(user);
@@ -357,6 +364,7 @@ module.exports = {
   submit,
   listRequests,
   getRequest,
+  visibleIds,
   review,
   cardOfStudent,
   currentPeople,

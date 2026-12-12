@@ -1,11 +1,18 @@
 const { pool } = require('../../config/db');
 const { getPagination, likeParam, Where } = require('../../utils/pagination');
+const { publishAudit } = require('../../live/events');
 
 /**
  * Writes an audit log row. Pass `conn` to include it in an open transaction.
  * Audit failures are logged but never break the business operation when used outside a transaction.
+ * The same entry tells open browsers that something changed (live/events.js), after the commit. `live` holds
+ * what only the live update needs: { previous, studentIds, genders }.
  */
-async function logAudit({ organisationId = null, userId = null, action, entity, entityId = null, meta = null }, conn) {
+async function logAudit(
+  { organisationId = null, userId = null, action, entity, entityId = null, meta = null, live },
+  conn,
+) {
+  publishAudit({ organisationId, userId, action, entity, entityId, meta, live }, conn);
   const sql =
     'INSERT INTO audit_logs (organisation_id, user_id, action, entity, entity_id, meta) VALUES (?, ?, ?, ?, ?, ?)';
   const params = [organisationId, userId, action, entity, entityId, meta ? JSON.stringify(meta) : null];

@@ -3,6 +3,7 @@ const AppError = require('../../utils/AppError');
 const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
 const { getManagedGender } = require('../../utils/roles');
 const { logAudit } = require('../audit/service');
+const { recipientsBefore } = require('../../live/events');
 
 const SORTS = { createdAt: 'n.created_at', title: 'n.title', expiresAt: 'n.expires_at', startsAt: 'n.starts_at' };
 
@@ -122,6 +123,13 @@ async function getById(user, id) {
   return normalise(rows[0]);
 }
 
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = (await scopeWhere(user)).add('n.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT n.id ${FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
+}
+
 /** Checks "Send To" against the user's hostels and returns the normalised target. */
 async function resolveTarget(user, body) {
   const { targetType, audienceGender } = body;
@@ -227,6 +235,7 @@ async function assertCanModify(user, id) {
 async function update(user, id, body) {
   await assertCanModify(user, id);
   const { hostelId, targetValues } = await resolveTarget(user, body);
+  const previous = await recipientsBefore(user.organisationId, 'notice', id);
   await withTransaction(async (conn) => {
     await conn.query(
       `UPDATE notices
@@ -249,7 +258,14 @@ async function update(user, id, body) {
     );
     await saveTargetValues(conn, id, user.organisationId, targetValues);
     await logAudit(
-      { organisationId: user.organisationId, userId: user.id, action: 'update', entity: 'notices', entityId: id },
+      {
+        organisationId: user.organisationId,
+        userId: user.id,
+        action: 'update',
+        entity: 'notices',
+        entityId: id,
+        live: { previous },
+      },
       conn,
     );
   });
@@ -258,6 +274,7 @@ async function update(user, id, body) {
 
 async function remove(user, id) {
   await assertCanModify(user, id);
+  const previous = await recipientsBefore(user.organisationId, 'notice', id);
   await pool.query('DELETE FROM notices WHERE id = ? AND organisation_id = ?', [id, user.organisationId]);
   await logAudit({
     organisationId: user.organisationId,
@@ -265,7 +282,8 @@ async function remove(user, id) {
     action: 'delete',
     entity: 'notices',
     entityId: id,
+    live: { previous },
   });
 }
 
-module.exports = { list, getById, create, update, remove };
+module.exports = { list, getById, visibleIds, create, update, remove };

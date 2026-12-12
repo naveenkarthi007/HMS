@@ -180,6 +180,20 @@ Base path: **`/api/v1`** (behind the production proxy, and in the Vite dev serve
 
 **Notices "Send To".** `targetType` is `all`, `hostel` (one hostel), `floor` (one hostel + floors 0–5, 0 = ground) or `year` (years 1–5, optionally one hostel). Optional `startsAt` / `expiresAt` are ISO date-times; students only see notices that are live, match their gender, hostel, floor and year.
 
+### Live updates (WebSocket)
+
+Open screens refresh by themselves when something changes. The browser keeps one WebSocket to **`/hostel/api/v1/live`** (also `/api/v1/live`).
+
+- **Messages** are only `{ "type": "leave", "id": 12 }` (`id` is `null` for several records or none). The browser then refetches through the normal API, so no record data travels on the socket. Types: `leave`, `outing`, `visitor`, `complaint`, `application`, `booking`, `allocation`, `room`, `smart-card`, `notice`, `meeting`, `attendance`, `mess`.
+- **Sign-in** is the normal access cookie; the `Origin` must be this site or listed in `CORS_ORIGINS`. The server closes the socket on logout, deactivation, a revoked session, or a switched-off role or organisation.
+- **Recipients** are checked for every change with the same scope rules as the REST lists (`backend/src/live/recipients.js`), and events are sent only after the database commit (`afterCommit` in `config/db.js`).
+- **New kinds of records**: changes are picked up from `logAudit`. Add the entity in `live/events.js`, its rule in `live/recipients.js` and its query keys in `frontend/src/live/LiveUpdates.jsx`.
+- **Not live**: edits to student, staff and hostel records, room imports, and the moment a scheduled notice starts. These appear on the next refetch.
+- **Without a connection** the app works as before and reconnects in the background.
+- **Reverse proxy**: it must pass WebSocket upgrades on `/hostel/api/`, keep the `Host` header, and allow at least 60 s of silence (the server pings every 25 s). Caddy and Cloudflare do this by default; `nginx.conf` has the needed headers.
+- **One API process**: like the rate limits, connections live in memory. Running several API instances needs a shared channel such as Redis pub/sub.
+- **Test** (scratch database only): `scripts/test-live.js`.
+
 ### CSV import format
 
 Required columns: `name, email, gender, register_no, department, year`. Optional: `phone, guardian_name, guardian_phone, address, date_of_birth` (`YYYY-MM-DD`). The whole file is validated first (including duplicates inside the file and against the database); rows are inserted in a single transaction only if every row is valid. A template can be downloaded from the import dialog.

@@ -5,31 +5,25 @@ const crypto = require('crypto');
 const env = require('../../config/env');
 const { pool } = require('../../config/db');
 const { toggleSelect, isUserRoleEnabled } = require('../../utils/roles');
+const { recheckSessions } = require('../../live/events');
 
 /** Active sessions kept per user; older ones are signed out when a new sign-in happens. */
 const MAX_SESSIONS_PER_USER = 10;
 
 const toMysqlDate = (date) => date.toISOString().slice(0, 19).replace('T', ' ');
 
-/**
- * The user behind a session, read fresh from the database on every request.
- * Returns `{ user }` or `{ reason }` when the session cannot be used.
- */
-async function loadSessionUser(sessionId, userId) {
-  const [rows] = await pool.query(
-    `SELECT s.id AS sessionId, s.expires_at AS sessionExpiresAt, s.revoked_at AS revokedAt,
+const SESSION_SELECT = `
+     SELECT s.id AS sessionId, s.expires_at AS sessionExpiresAt, s.revoked_at AS revokedAt,
             s.view_organisation_id AS viewOrganisationId,
             u.id, u.name, u.role, u.gender, u.hostel_gender, u.organisation_id AS organisationId, u.is_active AS isActive,
             u.must_change_password AS mustChangePassword, o.is_active AS organisationActive,
             ${toggleSelect('o')}
        FROM user_sessions s
        JOIN users u ON u.id = s.user_id
-       LEFT JOIN organisations o ON o.id = u.organisation_id
-      WHERE s.id = ? AND s.user_id = ?
-      LIMIT 1`,
-    [sessionId, userId],
-  );
-  const row = rows[0];
+       LEFT JOIN organisations o ON o.id = u.organisation_id`;
+
+/** `{ user }`, or `{ reason }` when the session behind this row cannot be used. */
+function sessionUser(row) {
   if (!row) return { reason: 'SESSION_NOT_FOUND' };
   if (row.revokedAt) return { reason: 'SESSION_REVOKED' };
   if (new Date(row.sessionExpiresAt).getTime() <= Date.now()) return { reason: 'SESSION_EXPIRED' };
@@ -51,6 +45,27 @@ async function loadSessionUser(sessionId, userId) {
   };
 }
 
+/**
+ * The user behind a session, read fresh from the database on every request.
+ * Returns `{ user }` or `{ reason }` when the session cannot be used.
+ */
+async function loadSessionUser(sessionId, userId) {
+  const [rows] = await pool.query(`${SESSION_SELECT} WHERE s.id = ? AND s.user_id = ? LIMIT 1`, [sessionId, userId]);
+  return sessionUser(rows[0]);
+}
+
+/** The same check for many sessions at once: Map(sessionId → user), holding only the usable ones. */
+async function loadSessionUsers(sessionIds) {
+  const users = new Map();
+  if (!sessionIds.length) return users;
+  const [rows] = await pool.query(`${SESSION_SELECT} WHERE s.id IN (?)`, [sessionIds]);
+  for (const row of rows) {
+    const { user } = sessionUser(row);
+    if (user) users.set(row.sessionId, user);
+  }
+  return users;
+}
+
 /** Creates a session row; signs out the oldest sessions beyond MAX_SESSIONS_PER_USER. */
 async function createSession(conn, userId) {
   const id = crypto.randomUUID();
@@ -60,15 +75,23 @@ async function createSession(conn, userId) {
     userId,
     toMysqlDate(expiresAt),
   ]);
-  await conn.query(
-    `UPDATE user_sessions s
-       JOIN (SELECT id FROM user_sessions
-              WHERE user_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
-              ORDER BY created_at DESC, id DESC
-              LIMIT 18446744073709551615 OFFSET ?) old ON old.id = s.id
-        SET s.revoked_at = CURRENT_TIMESTAMP, s.revoke_reason = 'session_limit'`,
+  // Read the ids first (a read takes no locks), then update only those rows by primary key. A single joined
+  // UPDATE may scan the whole table while it is small and deadlock with other users signing in.
+  const [old] = await conn.query(
+    `SELECT id FROM user_sessions
+      WHERE user_id = ? AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+      ORDER BY created_at DESC, id DESC
+      LIMIT 18446744073709551615 OFFSET ?`,
     [userId, MAX_SESSIONS_PER_USER],
   );
+  for (const row of old) {
+    await conn.query(
+      `UPDATE user_sessions SET revoked_at = CURRENT_TIMESTAMP, revoke_reason = 'session_limit'
+        WHERE id = ? AND revoked_at IS NULL`,
+      [row.id],
+    );
+  }
+  recheckSessions({ userId }, conn);
   return { id, expiresAt };
 }
 
@@ -83,6 +106,7 @@ async function revokeSession(sessionId, reason, conn = pool) {
     'UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE session_id = ? AND revoked_at IS NULL',
     [sessionId],
   );
+  recheckSessions({ sessionId }, conn);
 }
 
 /**
@@ -102,6 +126,7 @@ async function revokeUserSessions(userId, reason, { exceptSessionId = null, conn
     `UPDATE refresh_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL${tokenKeep}`,
     exceptSessionId ? [userId, exceptSessionId] : [userId],
   );
+  recheckSessions({ userId }, conn);
 }
 
 async function setViewOrganisation(sessionId, organisationId) {
@@ -127,6 +152,7 @@ module.exports = {
   MAX_SESSIONS_PER_USER,
   toMysqlDate,
   loadSessionUser,
+  loadSessionUsers,
   createSession,
   revokeSession,
   revokeUserSessions,

@@ -5,6 +5,7 @@ const AppError = require('../../utils/AppError');
 const { getPagination, getSort, likeParam, Where } = require('../../utils/pagination');
 const { parseImport, addRowError, checkDuplicates, failIfErrors } = require('../../utils/importer');
 const { logAudit } = require('../audit/service');
+const { recheckSessions } = require('../../live/events');
 const { revokeUserSessions } = require('../auth/sessions');
 const { phoneColumns, decryptFields, USER_CONTACT_FIELDS } = require('../../utils/personalData');
 const { organisationImportRow } = require('./validation');
@@ -153,6 +154,8 @@ async function update(user, id, body) {
   if (sets.length) {
     await pool.query(`UPDATE organisations SET ${sets.join(', ')} WHERE id = ?`, [...params, id]);
     await signOutDisabledRoles(id, before.roleToggles, body.roleToggles);
+    // Deactivating an organisation does not revoke its sessions (every request checks it): drop live sockets now.
+    recheckSessions({ organisationId: id });
     await logAudit({
       organisationId: id,
       userId: user.id,

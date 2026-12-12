@@ -166,6 +166,13 @@ async function options(user) {
   };
 }
 
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = scopeWhere(user).add('ap.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT ap.id ${FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
+}
+
 async function create(user, body) {
   const student = await loadStudent(user);
   if (!student.is_active) throw AppError.forbidden('Your account is inactive');
@@ -272,4 +279,4 @@ async function review(user, id, body) {
   return getById(user, id);
 }
 
-module.exports = { list, getById, options, create, cancel, review, getBookingStatus, setBookingStatus };
+module.exports = { list, getById, visibleIds, options, create, cancel, review, getBookingStatus, setBookingStatus };

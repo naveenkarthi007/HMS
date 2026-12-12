@@ -141,6 +141,13 @@ async function getById(user, id) {
   return rows[0];
 }
 
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = scopeWhere(user).add('c.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT c.id ${FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
+}
+
 async function getAttachment(user, complaintId, attachmentId) {
   await getById(user, complaintId);
   const [rows] = await pool.query(
@@ -354,4 +361,4 @@ async function update(user, id, body) {
   return getById(user, id);
 }
 
-module.exports = { list, getById, getAttachment, create, update };
+module.exports = { list, getById, visibleIds, getAttachment, create, update };

@@ -111,16 +111,44 @@ async function healthCheck() {
   }
 }
 
+/** Callbacks waiting for the COMMIT of an open `withTransaction` connection. */
+const commitCallbacks = new WeakMap();
+
+function runSafely(fn) {
+  try {
+    fn();
+  } catch (err) {
+    console.error('[db] after-commit callback failed:', err.message);
+  }
+}
+
+/**
+ * Runs `fn` once the transaction on `conn` has committed (never after a rollback), or at once when there is
+ * no transaction (no `conn`, or the pool itself). A failing callback never affects the request.
+ */
+function afterCommit(conn, fn) {
+  if (!conn || conn === pool) {
+    runSafely(fn);
+    return;
+  }
+  const callbacks = commitCallbacks.get(conn);
+  if (callbacks) callbacks.push(fn);
+  else console.error('[db] afterCommit needs a connection opened by withTransaction; callback skipped');
+}
+
 /**
  * Runs `fn` inside a transaction on a dedicated connection.
  * The connection is always released; a failed rollback never hides the original error.
  */
 async function withTransaction(fn) {
   const conn = await pool.getConnection();
+  const callbacks = [];
+  commitCallbacks.set(conn, callbacks);
   try {
     await conn.beginTransaction();
     const result = await fn(conn);
     await conn.commit();
+    callbacks.forEach(runSafely);
     return result;
   } catch (err) {
     try {
@@ -130,8 +158,9 @@ async function withTransaction(fn) {
     }
     throw err;
   } finally {
+    commitCallbacks.delete(conn);
     conn.release();
   }
 }
 
-module.exports = { pool, healthCheck, withTransaction, describeDbError, isDbUnavailableError };
+module.exports = { pool, healthCheck, withTransaction, afterCommit, describeDbError, isDbUnavailableError };

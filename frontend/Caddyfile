@@ -26,7 +26,8 @@
         -Server
     }
 
-    # API reverse proxy (the API answers with Cache-Control: no-store).
+    # API reverse proxy (the API answers with Cache-Control: no-store). WebSocket upgrades for live updates
+    # (/hostel/api/v1/live) are passed on automatically.
     handle /hostel/api/* {
         reverse_proxy backend:5000
     }

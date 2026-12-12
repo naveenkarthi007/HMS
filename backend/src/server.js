@@ -2,6 +2,7 @@ const env = require('./config/env');
 const { pool, healthCheck } = require('./config/db');
 const app = require('./app');
 const { cleanupExpired } = require('./modules/auth/sessions');
+const { attachLiveServer } = require('./live/server');
 
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
 
@@ -47,6 +48,7 @@ async function start() {
     process.exit(1);
   });
 
+  const live = attachLiveServer(server, app);
   const housekeeping = startHousekeeping();
 
   let stopping = false;
@@ -55,6 +57,7 @@ async function start() {
     stopping = true;
     console.log(`[api] ${signal} received, shutting down...`);
     clearInterval(housekeeping);
+    live.close();
     server.close(() => {
       pool.end().finally(() => process.exit(0));
     });

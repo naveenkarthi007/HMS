@@ -113,6 +113,13 @@ async function sheet(user, { hostelId, date, search }) {
   };
 }
 
+/** Whether the user may see attendance of any of these students (same scope as the list); used by live updates. */
+async function canSeeAnyOf(user, studentIds) {
+  const where = scopeWhere(user).add('s.id IN (?)', studentIds);
+  const [rows] = await pool.query(`SELECT 1 ${FROM} ${where.toSql()} LIMIT 1`, where.params);
+  return rows.length > 0;
+}
+
 async function mark(user, { hostelId, date, records }) {
   if (date > latestToday())
     throw AppError.badRequest('Attendance cannot be marked for a future date', { date: 'Choose today or earlier' });
@@ -153,6 +160,7 @@ async function mark(user, { hostelId, date, records }) {
         entity: 'attendance',
         entityId: hostelId,
         meta: { date, count: records.length },
+        live: { studentIds: ids },
       },
       conn,
     );
@@ -206,6 +214,7 @@ async function importCsv(user, { csv }) {
         action: 'import',
         entity: 'attendance',
         meta: { count: rows.length },
+        live: { studentIds: rows.map((r) => r.studentId) },
       },
       conn,
     );
@@ -213,4 +222,4 @@ async function importCsv(user, { csv }) {
   return { imported: rows.length };
 }
 
-module.exports = { list, sheet, mark, importCsv };
+module.exports = { list, sheet, canSeeAnyOf, mark, importCsv };

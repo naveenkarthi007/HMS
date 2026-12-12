@@ -75,6 +75,13 @@ async function getById(user, id, conn = pool) {
   return normalise(rows[0]);
 }
 
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = scopeWhere(user).add('o.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT o.id ${FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
+}
+
 async function create(user, body) {
   // Allow a few minutes of clock skew for "leaving now".
   const earliest = new Date(Date.now() - 15 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
@@ -168,4 +175,4 @@ const checkIn = (user, id) => transition(user, id, ['out'], 'returned', ', retur
 
 const cancel = (user, id) => transition(user, id, ['pending', 'approved'], 'cancelled');
 
-module.exports = { list, getById, create, review, checkOut, checkIn, cancel };
+module.exports = { list, getById, visibleIds, create, review, checkOut, checkIn, cancel };

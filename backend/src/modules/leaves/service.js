@@ -4,6 +4,7 @@ const { getPagination, getSort, likeParam, Where } = require('../../utils/pagina
 const { getManagedGender } = require('../../utils/roles');
 const { wardenRoomMatchSql } = require('../hostels/service');
 const { logAudit } = require('../audit/service');
+const { recipientsBefore } = require('../../live/events');
 
 const SORTS = { fromDate: 'l.from_date', toDate: 'l.to_date', createdAt: 'l.created_at', student: 'u.name' };
 
@@ -66,6 +67,13 @@ async function getById(user, id, conn = pool) {
   const [rows] = await conn.query(`${SELECT} ${where.toSql()}`, where.params);
   if (!rows[0]) throw AppError.notFound('Leave request not found');
   return rows[0];
+}
+
+/** Which of these records the user may see (same scope as the list); used by live updates. */
+async function visibleIds(user, ids) {
+  const where = scopeWhere(user).add('l.id IN (?)', ids);
+  const [rows] = await pool.query(`SELECT l.id ${FROM} ${where.toSql()}`, where.params);
+  return rows.map((r) => r.id);
 }
 
 async function create(user, body) {
@@ -138,6 +146,7 @@ async function review(user, id, { status, note }) {
 async function cancel(user, id) {
   const leave = await getById(user, id);
   if (leave.status !== 'pending') throw AppError.conflict('Only pending leave requests can be cancelled');
+  const previous = await recipientsBefore(user.organisationId, 'leave', id);
   await pool.query("DELETE FROM leave_requests WHERE id = ? AND status = 'pending'", [id]);
   await logAudit({
     organisationId: user.organisationId,
@@ -145,7 +154,8 @@ async function cancel(user, id) {
     action: 'cancel',
     entity: 'leave_requests',
     entityId: id,
+    live: { previous },
   });
 }
 
-module.exports = { list, getById, create, review, cancel };
+module.exports = { list, getById, visibleIds, create, review, cancel };
