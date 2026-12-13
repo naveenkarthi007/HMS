@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { roomsApi } from '../../api/rooms';
+import { studentsApi } from '../../api/students';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -77,25 +78,41 @@ const floorLabel = (n) => {
   return n < 0 ? floorName(n) : ordinal(n);
 };
 
-/** Floors that actually exist in a hostel (lowest to highest room floor); Ground to Fifth until one is chosen. */
+/** Floors that actually exist in the selected hostel's rooms. */
 function useHostelFloors(hostelId) {
   const enabled = Boolean(hostelId);
-  const edge = (sort) => roomsApi.list({ hostelId, sort, limit: 1 }).then((res) => res?.data?.[0]?.floor ?? null);
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['notice-floors', hostelId],
-    queryFn: async () => {
-      const [low, high] = await Promise.all([edge('floor'), edge('-floor')]);
-      return { low, high };
-    },
+    queryFn: () => roomsApi.list({ hostelId, limit: 100 }),
     enabled,
   });
-  return useMemo(() => {
-    if (!enabled || typeof data?.low !== 'number' || typeof data?.high !== 'number') return FLOORS;
-    return Array.from({ length: data.high - data.low + 1 }, (_, i) => data.low + i).map((value) => ({
-      value,
-      label: floorName(value),
-    }));
+  const items = useMemo(() => {
+    if (!enabled) return [];
+    const floors = [...new Set((data?.data ?? []).map((r) => r.floor).filter((f) => typeof f === 'number'))].sort(
+      (a, b) => a - b,
+    );
+    return floors.map((value) => ({ value, label: floorName(value) }));
   }, [enabled, data]);
+  return { items, loading: enabled && isLoading };
+}
+
+/** Student years that actually exist in the selected hostel (or all hostels). */
+function useHostelYears(hostelId, enabled) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['notice-years', hostelId || 'all'],
+    queryFn: () => studentsApi.list({ ...(hostelId ? { hostelId } : {}), limit: 100 }),
+    enabled,
+  });
+  const items = useMemo(() => {
+    const years = [
+      ...new Set((data?.data ?? []).map((s) => Number(s.year)).filter((y) => Number.isFinite(y) && y > 0)),
+    ].sort((a, b) => a - b);
+    return years.map((value) => ({
+      value,
+      label: YEARS.find((y) => y.value === value)?.label ?? `${ordinal(value)} Year`,
+    }));
+  }, [data]);
+  return { items, loading: enabled && isLoading };
 }
 
 /** Human summary of "Send To", e.g. "Aryabhata Hall · Ground, First floor". */
@@ -113,8 +130,10 @@ export function targetSummary(n) {
   }
 }
 
-function CheckboxGrid({ items, value, onChange }) {
-  const toggle = (v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v].sort());
+function CheckboxGrid({ items, value, onChange, emptyText, loading }) {
+  if (loading) return <p className="text-xs text-slate-400">Loading options...</p>;
+  if (!items.length) return <p className="text-xs text-slate-500">{emptyText}</p>;
+  const toggle = (v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v].sort((a, b) => a - b));
   return (
     <div className="grid grid-cols-2 gap-x-6 gap-y-3">
       {items.map((item) => (
@@ -149,7 +168,8 @@ function NoticeFormModal({ open, onClose, notice }) {
   } = useForm({ resolver: zodResolver(schema) });
   const targetType = useWatch({ control, name: 'targetType' });
   const selectedHostelId = useWatch({ control, name: 'hostelId' });
-  const floorItems = useHostelFloors(selectedHostelId);
+  const floors = useHostelFloors(targetType === 'floor' ? selectedHostelId : '');
+  const years = useHostelYears(selectedHostelId, open && targetType === 'year');
 
   // Wardens always address one of their own hostels.
   const targets = access.isWarden ? NOTICE_TARGETS.filter((t) => t.value !== 'all') : NOTICE_TARGETS;
@@ -259,7 +279,7 @@ function NoticeFormModal({ open, onClose, notice }) {
               placeholder={targetType === 'year' && !access.isWarden ? 'All hostels' : 'Select hostel'}
               options={hostelOptions}
               error={errors.hostelId?.message}
-              {...register('hostelId')}
+              {...register('hostelId', { onChange: () => setValue('targetValues', []) })}
             />
           )}
 
@@ -271,7 +291,15 @@ function NoticeFormModal({ open, onClose, notice }) {
                 name="targetValues"
                 render={({ field }) => (
                   <CheckboxGrid
-                    items={targetType === 'floor' ? floorItems : YEARS}
+                    items={targetType === 'floor' ? floors.items : years.items}
+                    loading={targetType === 'floor' ? floors.loading : years.loading}
+                    emptyText={
+                      targetType === 'floor'
+                        ? selectedHostelId
+                          ? 'No rooms or floors found in this hostel.'
+                          : 'Select a hostel above to load its floors.'
+                        : 'No student years found for this selection.'
+                    }
                     value={field.value}
                     onChange={field.onChange}
                   />

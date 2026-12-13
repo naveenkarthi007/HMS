@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,6 +13,8 @@ import {
   useStudents,
   useUpdateStudent,
 } from '../../hooks/useStudents';
+import { roomsApi } from '../../api/rooms';
+import { studentsApi } from '../../api/students';
 import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
@@ -43,7 +46,7 @@ const DEFAULTS = {
   status: '',
 };
 const YEAR_OPTIONS = [1, 2, 3, 4, 5].map((y) => ({ value: String(y), label: `Year ${y}` }));
-const FLOOR_OPTIONS = FLOORS.map((f) => ({ value: String(f.value), label: f.label }));
+const floorName = (n) => FLOORS.find((f) => f.value === n)?.label ?? (n < 0 ? `Basement ${-n}` : `Floor ${n}`);
 
 const baseSchema = {
   name: requiredText('Name'),
@@ -240,6 +243,38 @@ export default function StudentsPage() {
   const [deleting, setDeleting] = useState(null);
   const departmentOptions = (deptList || []).map((d) => ({ value: d, label: d }));
 
+  const { data: yearData } = useQuery({
+    queryKey: ['student-filter-years', filters.hostelId || 'all', effectiveGender || 'all'],
+    queryFn: () =>
+      studentsApi.list({
+        ...(filters.hostelId ? { hostelId: filters.hostelId } : {}),
+        ...(effectiveGender ? { gender: effectiveGender } : {}),
+        limit: 100,
+      }),
+  });
+  const yearOptions = useMemo(() => {
+    const years = [
+      ...new Set((yearData?.data ?? []).map((s) => Number(s.year)).filter((y) => Number.isFinite(y) && y > 0)),
+    ].sort((a, b) => a - b);
+    return years.map((y) => ({ value: String(y), label: `Year ${y}` }));
+  }, [yearData]);
+
+  const { data: floorData } = useQuery({
+    queryKey: ['student-filter-floors', filters.hostelId || 'all', effectiveGender || 'all'],
+    queryFn: () =>
+      roomsApi.list({
+        ...(filters.hostelId ? { hostelId: filters.hostelId } : {}),
+        ...(effectiveGender ? { gender: effectiveGender } : {}),
+        limit: 100,
+      }),
+  });
+  const floorOptions = useMemo(() => {
+    const floors = [
+      ...new Set((floorData?.data ?? []).map((r) => r.floor).filter((f) => typeof f === 'number')),
+    ].sort((a, b) => a - b);
+    return floors.map((f) => ({ value: String(f), label: floorName(f) }));
+  }, [floorData]);
+
   const columns = [
     {
       key: 'name',
@@ -391,7 +426,7 @@ export default function StudentsPage() {
             {!isSuperAdmin && (
               <FilterSelect
                 value={filters.hostelId}
-                onChange={(hostelId) => setFilters({ hostelId })}
+                onChange={(hostelId) => setFilters({ hostelId, floor: '' })}
                 allLabel="All hostels"
                 options={hostelOptions}
               />
@@ -406,13 +441,13 @@ export default function StudentsPage() {
               value={filters.year}
               onChange={(year) => setFilters({ year })}
               allLabel="All years"
-              options={YEAR_OPTIONS}
+              options={yearOptions}
             />
             <FilterSelect
               value={filters.floor}
               onChange={(floor) => setFilters({ floor })}
               allLabel="All floors"
-              options={FLOOR_OPTIONS}
+              options={floorOptions}
             />
             {(adminView || isSuperAdmin) && (
               <FilterSelect

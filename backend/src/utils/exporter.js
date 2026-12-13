@@ -205,8 +205,9 @@ async function sendExport(res, name, allColumns, allRows, pdf = {}) {
       title: pdf.title || `${title} report`,
       lines: pdf.lines,
       subtitle: pdf.subtitle,
+      hideClosingNote: pdf.hideClosingNote,
       organisationId: req.user?.organisationId,
-      sections: [{ title, columns, rows }],
+      sections: [{ title, columns, rows, hideCount: pdf.hideCount }],
     });
   }
   sendFile(res, { name, format, body, rowCount: rows.length });

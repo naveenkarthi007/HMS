@@ -32,8 +32,9 @@ const MESS_COLUMNS = [
 ];
 
 async function exportCsv(req, res) {
+  const format = requestedFormat(req);
   // Students may download only their hostel's menu, and only as a PDF.
-  if (req.user.role === 'student' && requestedFormat(req) !== 'pdf') {
+  if (req.user.role === 'student' && format !== 'pdf') {
     throw new AppError(403, 'FORBIDDEN', 'Students can download the mess menu as a PDF only');
   }
   const result = await service.month(req.user, req.query);
@@ -44,10 +45,14 @@ async function exportCsv(req, res) {
     year: 'numeric',
     timeZone: 'UTC',
   });
-  const sideLabel = { male: "Boys' hostels", female: "Girls' hostels" }[side];
-  await sendExport(res, ['mess-menu', side, result.month].join('-'), MESS_COLUMNS, rows, {
+  const isPdf = format === 'pdf';
+  const columns = isPdf ? MESS_COLUMNS.filter((c) => c.header !== 'gender' && c.header !== 'notes') : MESS_COLUMNS;
+  const sideLabel = isPdf ? null : { male: "Boys' hostels", female: "Girls' hostels" }[side];
+  await sendExport(res, ['mess-menu', side, result.month].join('-'), columns, rows, {
     title: 'Mess menu',
     lines: [monthLabel, sideLabel].filter(Boolean),
+    hideCount: isPdf,
+    hideClosingNote: isPdf,
   });
 }
 

@@ -447,8 +447,8 @@ function gridLayout(headerRows, { zebra = true } = {}) {
 // A fresh node each time: pdfmake writes layout data into the nodes it draws.
 const emptyNote = () => ({ text: 'No records found.', italics: true, color: COLOR.muted, margin: [0, 0, 0, 14] });
 
-function dataSection({ title, columns, rows }, { usable, fontSize, number }) {
-  const countText = `${rows.length} record${rows.length === 1 ? '' : 's'}`;
+function dataSection({ title, columns, rows, hideCount = false }, { usable, fontSize, number }) {
+  const countText = hideCount ? null : `${rows.length} record${rows.length === 1 ? '' : 's'}`;
   const heading = sectionHeading(title || 'Records', number, countText);
   if (!columns.length || !rows.length) return [{ ...heading, headlineLevel: 2 }, emptyNote()];
   const short = columns.length > 8;
@@ -576,7 +576,7 @@ function render(doc) {
  * }} doc
  * @returns {Promise<Buffer>}
  */
-async function buildPdf({ title, lines, subtitle, sections, intro = [], organisationId }) {
+async function buildPdf({ title, lines, subtitle, sections, intro = [], organisationId, hideClosingNote = false }) {
   const branding = await loadBranding(organisationId);
   const widest = Math.max(0, ...sections.filter((s) => !s.summary && !s.stats).map((s) => s.columns.length));
   const page = pageFor(widest);
@@ -591,11 +591,15 @@ async function buildPdf({ title, lines, subtitle, sections, intro = [], organisa
       if (s.summary) return summarySection(s, opts);
       return dataSection(s, opts);
     }),
-    {
-      unbreakable: true,
-      margin: [0, 4, 0, 0],
-      stack: [{ text: CLOSING_NOTE, italics: true, fontSize: 8, color: COLOR.muted, margin: [0, 6, 0, 0] }],
-    },
+    ...(hideClosingNote
+      ? []
+      : [
+          {
+            unbreakable: true,
+            margin: [0, 4, 0, 0],
+            stack: [{ text: CLOSING_NOTE, italics: true, fontSize: 8, color: COLOR.muted, margin: [0, 6, 0, 0] }],
+          },
+        ]),
   ];
   const firstLine = headLines[0] && (typeof headLines[0] === 'string' ? headLines[0] : headLines[0].text);
   const build = (withLogo) => {
