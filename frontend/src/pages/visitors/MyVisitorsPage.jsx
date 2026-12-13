@@ -6,8 +6,9 @@ import { useMyProfile } from '../../hooks/useStudents';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
+import Notice from '../../components/ui/Notice';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/Modal';
@@ -57,7 +58,7 @@ export default function MyVisitorsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="My visitors"
         description={
@@ -71,7 +72,8 @@ export default function MyVisitorsPage() {
           </Button>
         }
       />
-      <Card padded={false}>
+      {profile && !hasRoom && <Notice>You need a hostel room before you can receive visitors.</Notice>}
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -95,7 +97,7 @@ export default function MyVisitorsPage() {
           emptyDescription="Your requests will appear here."
         />
         <Pagination meta={data?.meta} onPageChange={(page) => setFilters({ page })} />
-      </Card>
+      </ListCard>
       <VisitorRequestModal open={open} onClose={() => setOpen(false)} gender={user.gender} />
       <ConfirmDialog
         open={Boolean(cancelling)}
@@ -113,6 +115,6 @@ export default function MyVisitorsPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

@@ -4,7 +4,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useReportPeople } from '../../hooks/useReports';
 import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Badge from '../../components/ui/Badge';
@@ -44,7 +44,7 @@ export default function ReportsPage() {
       header: 'Details',
       render: (p) =>
         p.role === 'student' ? (
-          <span className="text-xs text-gray-600">
+          <span className="block min-w-[13rem] text-xs text-gray-600">
             {p.registerNo}
             {p.year ? ` · Year ${p.year}` : ''}
             {p.department ? ` · ${p.department}` : ''}
@@ -62,7 +62,7 @@ export default function ReportsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Reports"
         description={
@@ -71,7 +71,7 @@ export default function ReportsPage() {
             : 'Full records of every student and staff member. Open a person to view or export their report.'
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -99,7 +99,7 @@ export default function ReportsPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

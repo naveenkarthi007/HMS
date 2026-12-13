@@ -6,7 +6,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -131,7 +131,7 @@ export default function VisitorsPage({ today = false, requests = false }) {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title={today ? 'Today’s visitors' : requests ? 'Visitor requests' : 'Visitor log'}
         description={
@@ -154,7 +154,7 @@ export default function VisitorsPage({ today = false, requests = false }) {
           </div>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -183,10 +183,10 @@ export default function VisitorsPage({ today = false, requests = false }) {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
       <VisitorRequestModal open={requestOpen} onClose={() => setRequestOpen(false)} bySecurity />
       <ReviewVisitModal review={review} onClose={() => setReview(null)} />
       <CheckInModal visit={checkingIn} onClose={() => setCheckingIn(null)} />
-    </div>
+    </ListPage>
   );
 }

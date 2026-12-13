@@ -322,6 +322,7 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate, onProblems }) {
               <input
                 type="text"
                 value={cfg.floorsText}
+                aria-label={`Floors in ${hostel.name}`}
                 onChange={(e) => onUpdate({ floorsText: e.target.value })}
                 placeholder="e.g. 1, 2"
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
@@ -356,6 +357,7 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate, onProblems }) {
               <input
                 type="text"
                 value={cfg.roomsText}
+                aria-label={`Room numbers or ranges in ${hostel.name}`}
                 onChange={(e) => onUpdate({ roomsText: e.target.value })}
                 placeholder="e.g. 100-110, 140-150 or 100, 112"
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
@@ -364,6 +366,7 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate, onProblems }) {
                 <input
                   type="text"
                   value={rangeStart}
+                  aria-label="Range from room"
                   onChange={(e) => setRangeStart(e.target.value)}
                   placeholder="From (e.g. 100)"
                   className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs focus:border-primary-500 focus:outline-none"
@@ -372,6 +375,7 @@ function HostelAssignmentCard({ hostel, cfg, onToggle, onUpdate, onProblems }) {
                 <input
                   type="text"
                   value={rangeEnd}
+                  aria-label="Range to room"
                   onChange={(e) => setRangeEnd(e.target.value)}
                   placeholder="To (e.g. 150)"
                   className="w-full rounded border border-gray-300 bg-white px-2 py-1 text-xs focus:border-primary-500 focus:outline-none"

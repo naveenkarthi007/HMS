@@ -28,7 +28,7 @@ export default function CaretakerDashboardPage() {
     },
     { key: 'hostelName', header: 'Hostel' },
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
-    { key: 'createdAt', header: 'Raised', render: (c) => formatDate(c.createdAt) },
+    { key: 'createdAt', header: 'Raised', className: 'whitespace-nowrap', render: (c) => formatDate(c.createdAt) },
   ];
 
   return (

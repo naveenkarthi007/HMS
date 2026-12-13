@@ -4,17 +4,11 @@ import { ChevronDown, KeyRound, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Use
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { usePlatformView } from '../../context/PlatformViewContext';
-import { ROLE_LABELS, initials, labelize } from '../../lib/format';
+import { ROLE_LABELS, initials } from '../../lib/format';
+import { pageTitle } from '../../routes/navigation';
 import ChangePasswordModal from './ChangePasswordModal';
 import OrgSwitcher from './OrgSwitcher';
 import OrgLogo from '../ui/OrgLogo';
-
-function routeTitle(pathname) {
-  const seg = pathname.split('/').filter(Boolean).pop();
-  if (!seg || seg === 'home') return 'Overview';
-  if (seg === 'outings') return 'Outing';
-  return labelize(seg.replace(/-/g, '_'));
-}
 
 export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
   const { user, logout } = useAuth();
@@ -70,10 +64,7 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
       </button>
 
       {(user?.organisation || org) && <OrgLogo org={user?.organisation || org} size="sm" className="lg:hidden" />}
-      <div className="hidden items-center text-[13px] sm:flex">
-        <span className="font-medium text-slate-800">{routeTitle(pathname)}</span>
-      </div>
-      <div className="min-w-0 flex-1" />
+      <h1 className="min-w-0 flex-1 truncate text-[13px] font-medium text-slate-800">{pageTitle(pathname)}</h1>
 
       {isSuper && <OrgSwitcher />}
 

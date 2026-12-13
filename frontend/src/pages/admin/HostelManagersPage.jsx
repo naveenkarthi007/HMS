@@ -13,7 +13,7 @@ import {
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -177,9 +177,14 @@ export default function HostelManagersPage() {
       render: (m) => <Badge tone={m.role === 'boys_hostel_manager' ? 'blue' : 'pink'}>{ROLE_LABELS[m.role]}</Badge>,
     },
     { key: 'gender', header: 'Scope', render: (m) => <GenderBadge gender={m.gender} /> },
-    { key: 'phone', header: 'Phone', render: (m) => m.phone || '—' },
+    { key: 'phone', header: 'Phone', className: 'whitespace-nowrap', render: (m) => m.phone || '—' },
     { key: 'isActive', header: 'Status', render: (m) => <StatusBadge status={m.isActive ? 'active' : 'inactive'} /> },
-    { key: 'lastLoginAt', header: 'Last sign-in', render: (m) => formatDateTime(m.lastLoginAt) },
+    {
+      key: 'lastLoginAt',
+      header: 'Last sign-in',
+      className: 'whitespace-nowrap',
+      render: (m) => formatDateTime(m.lastLoginAt),
+    },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -213,7 +218,7 @@ export default function HostelManagersPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Hostel managers"
         description="Boys and girls hostel managers administer all hostels and students of their assigned gender."
@@ -239,7 +244,7 @@ export default function HostelManagersPage() {
           </>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -275,7 +280,7 @@ export default function HostelManagersPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
 
       <ManagerFormModal open={formOpen} onClose={() => setFormOpen(false)} manager={editing} />
       <ConfirmDialog
@@ -294,6 +299,6 @@ export default function HostelManagersPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

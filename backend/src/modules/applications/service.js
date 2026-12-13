@@ -100,7 +100,7 @@ async function isBookingOpen(organisationId, gender) {
 
 /**
  * { male, female } for staff (a hostel manager only gets their own gender),
- * { open, gender, hasRoom } for a student.
+ * { open, gender, eligible, hasRoom } for a student (eligible: in the year that may book).
  */
 async function getBookingStatus(user) {
   if (user.role === 'super_admin' && !user.organisationId) {
@@ -109,7 +109,12 @@ async function getBookingStatus(user) {
   const flags = await bookingFlags(user.organisationId);
   if (user.role === 'student') {
     const student = await loadStudent(user);
-    return { gender: student.gender, open: flags[student.gender], hasRoom: Boolean(student.has_room) };
+    return {
+      gender: student.gender,
+      open: flags[student.gender],
+      eligible: student.year === ELIGIBLE_YEAR,
+      hasRoom: Boolean(student.has_room),
+    };
   }
   const managed = getManagedGender(user);
   return managed ? { [managed]: flags[managed] } : flags;

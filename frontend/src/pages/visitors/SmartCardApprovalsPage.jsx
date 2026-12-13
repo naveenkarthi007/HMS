@@ -5,7 +5,7 @@ import { getFieldErrors } from '../../api/client';
 import { useCardRequest, useCardRequests, useReviewCard } from '../../hooks/useVisitors';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -155,7 +155,7 @@ export default function SmartCardApprovalsPage() {
         <Badge tone={r.type === 'issue' ? 'indigo' : 'blue'}>{r.type === 'issue' ? 'New card' : 'Change'}</Badge>
       ),
     },
-    { key: 'createdAt', header: 'Sent', render: (r) => formatDateTime(r.createdAt) },
+    { key: 'createdAt', header: 'Sent', className: 'whitespace-nowrap', render: (r) => formatDateTime(r.createdAt) },
     { key: 'status', header: 'Status', render: (r) => <CardStatus status={r.status} /> },
     {
       key: 'actions',
@@ -170,12 +170,12 @@ export default function SmartCardApprovalsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Smart card approvals"
         description="Changes to girls’ smart cards: the warden approves first, then the girls’ hostel manager."
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -205,8 +205,8 @@ export default function SmartCardApprovalsPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
       <ReviewCardModal id={reviewing} onClose={() => setReviewing(null)} />
-    </div>
+    </ListPage>
   );
 }

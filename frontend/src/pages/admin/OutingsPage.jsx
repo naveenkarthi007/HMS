@@ -6,7 +6,7 @@ import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -207,7 +207,7 @@ export default function OutingsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Outings"
         description={
@@ -219,7 +219,7 @@ export default function OutingsPage() {
           <ImportExportActions exportSelectedIds={selection.list} exportPath="/outings/export" exportParams={filters} />
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
@@ -255,8 +255,8 @@ export default function OutingsPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
       <ReviewModal review={review} onClose={() => setReview(null)} />
-    </div>
+    </ListPage>
   );
 }

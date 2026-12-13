@@ -8,8 +8,9 @@ import { useCancelOuting, useCreateOuting, useOutings } from '../../hooks/useOut
 import { useMyProfile } from '../../hooks/useStudents';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
+import Notice from '../../components/ui/Notice';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
@@ -173,7 +174,7 @@ export default function MyOutingsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="My outings"
         description={
@@ -189,7 +190,8 @@ export default function MyOutingsPage() {
           </>
         }
       />
-      <Card padded={false}>
+      {profile && !hasRoom && <Notice>You need a hostel room before you can request an outing.</Notice>}
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -213,7 +215,7 @@ export default function MyOutingsPage() {
           emptyDescription="Your outing requests will appear here."
         />
         <Pagination meta={data?.meta} onPageChange={(page) => setFilters({ page })} />
-      </Card>
+      </ListCard>
       <NewOutingModal open={createOpen} onClose={() => setCreateOpen(false)} />
       <ConfirmDialog
         open={Boolean(cancelling)}
@@ -231,6 +233,6 @@ export default function MyOutingsPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

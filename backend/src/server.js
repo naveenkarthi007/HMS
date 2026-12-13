@@ -1,3 +1,4 @@
+require('./config/threads'); // first: sets the number of worker threads
 const env = require('./config/env');
 const { pool, healthCheck } = require('./config/db');
 const app = require('./app');
@@ -5,6 +6,8 @@ const { cleanupExpired } = require('./modules/auth/sessions');
 const { attachLiveServer } = require('./live/server');
 
 const CLEANUP_EVERY_MS = 60 * 60 * 1000;
+/** New connections that may wait to be accepted when very many people arrive at the same moment. */
+const LISTEN_BACKLOG = 4096;
 
 function startHousekeeping() {
   const run = () =>
@@ -28,7 +31,7 @@ async function start() {
     process.exit(1);
   }
 
-  const server = app.listen(env.PORT, () => {
+  const server = app.listen({ port: env.PORT, backlog: LISTEN_BACKLOG }, () => {
     console.log(`[api] Hostel Management API listening on port ${env.PORT} (${env.NODE_ENV})`);
   });
 

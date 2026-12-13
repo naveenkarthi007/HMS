@@ -71,11 +71,13 @@ export function LegendChips({ items }) {
 /** A glowing ring node with value label that sits on the curve. */
 function GlowDot({ cx, cy, stroke, value, index }) {
   if (cx === undefined || cy === undefined) return null;
+  // Area charts pass [baseline, value]; line charts pass the value itself.
+  const shown = Array.isArray(value) ? value[1] : value;
   return (
     <g key={index}>
       <circle cx={cx} cy={cy} r={10} fill={stroke} opacity={0.15} />
       <circle cx={cx} cy={cy} r={5} fill="#fff" stroke={stroke} strokeWidth={2.5} />
-      {value !== undefined && (
+      {shown !== undefined && (
         <text
           x={cx}
           y={cy - 13}
@@ -88,7 +90,7 @@ function GlowDot({ cx, cy, stroke, value, index }) {
           strokeWidth={3}
           strokeLinejoin="round"
         >
-          {value}
+          {shown}
         </text>
       )}
     </g>

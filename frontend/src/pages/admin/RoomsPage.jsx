@@ -9,7 +9,7 @@ import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -296,7 +296,7 @@ export default function RoomsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Rooms"
         description="Occupancy is calculated live from active allocations."
@@ -317,7 +317,7 @@ export default function RoomsPage() {
           </>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
@@ -362,7 +362,7 @@ export default function RoomsPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
 
       <RoomFormModal
         open={formOpen}
@@ -387,6 +387,6 @@ export default function RoomsPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

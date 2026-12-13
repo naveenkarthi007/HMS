@@ -6,6 +6,7 @@ import { useMySmartCard, useSubmitCard } from '../../hooks/useVisitors';
 import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
+import Notice from '../../components/ui/Notice';
 import Input, { Textarea } from '../../components/ui/Input';
 import { Spinner } from '../../components/ui/Spinner';
 import { CardPeople, SLOT_LABELS } from '../../components/smartcard/SmartCard';
@@ -265,6 +266,9 @@ export default function SmartCardPage() {
         }
       />
 
+      {card.issued && !waiting && !card.student.hostelName && (
+        <Notice>You need a hostel room before you can change your card.</Notice>
+      )}
       {waiting && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
           {waiting.type === 'issue' ? 'Your card application' : 'Your change'} is waiting for{' '}

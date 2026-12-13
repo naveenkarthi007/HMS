@@ -4,7 +4,7 @@ import { useAuditLogs } from '../../hooks/useAuditLogs';
 import { useOrganisations } from '../../hooks/useOrganisations';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -179,12 +179,12 @@ export default function AuditLogsPage() {
   ];
 
   return (
-    <div className="w-full min-w-0">
+    <ListPage>
       <PageHeader
         title="Audit logs"
         description="Clean database edit and activity trail across all organisations. Visible to Platform Administration only."
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -223,8 +223,8 @@ export default function AuditLogsPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
       <AuditDetailModal entry={selected} onClose={() => setSelected(null)} />
-    </div>
+    </ListPage>
   );
 }

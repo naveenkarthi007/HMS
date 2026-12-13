@@ -13,7 +13,7 @@ import { useRooms } from '../../hooks/useRooms';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -287,7 +287,7 @@ export default function ApplicationsPage() {
         </div>
       ),
     },
-    { key: 'createdAt', header: 'Applied', render: (a) => formatDate(a.createdAt) },
+    { key: 'createdAt', header: 'Applied', className: 'whitespace-nowrap', render: (a) => formatDate(a.createdAt) },
     {
       key: 'status',
       header: 'Status',
@@ -326,7 +326,7 @@ export default function ApplicationsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Hostel applications"
         description="First-year students apply for a hostel; approving allocates a bed of their gender."
@@ -341,7 +341,7 @@ export default function ApplicationsPage() {
           </>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
@@ -381,9 +381,9 @@ export default function ApplicationsPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
       <ApproveModal application={approving} onClose={() => setApproving(null)} />
       <RejectModal application={rejecting} onClose={() => setRejecting(null)} />
-    </div>
+    </ListPage>
   );
 }

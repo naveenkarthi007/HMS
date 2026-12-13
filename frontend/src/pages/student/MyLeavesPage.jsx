@@ -7,7 +7,7 @@ import { CalendarDays, Plus, XCircle } from 'lucide-react';
 import { useCancelLeave, useCreateLeave, useLeaves } from '../../hooks/useLeaves';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -162,7 +162,7 @@ export default function MyLeavesPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="My leave requests"
         description="Apply for leave and track approvals."
@@ -174,7 +174,7 @@ export default function MyLeavesPage() {
           </>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -198,7 +198,7 @@ export default function MyLeavesPage() {
           emptyDescription="Your leave requests will appear here."
         />
         <Pagination meta={data?.meta} onPageChange={(page) => setFilters({ page })} />
-      </Card>
+      </ListCard>
       <ApplyLeaveModal open={applyOpen} onClose={() => setApplyOpen(false)} />
       <ConfirmDialog
         open={Boolean(cancelling)}
@@ -220,6 +220,6 @@ export default function MyLeavesPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

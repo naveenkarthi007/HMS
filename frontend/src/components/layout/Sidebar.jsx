@@ -83,9 +83,8 @@ function Brand({ collapsed }) {
         <Building2 className="h-[18px] w-[18px]" />
       </div>
       {!collapsed && (
-        <div className="leading-tight">
-          <p className="text-sm font-bold tracking-tight text-slate-900">HostelOS</p>
-          <p className="text-[11px] font-medium text-slate-500">Management Suite</p>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-[13px] font-bold tracking-tight text-slate-900">Hostel Management System</p>
         </div>
       )}
     </div>
@@ -97,8 +96,11 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
   const { org } = usePlatformView();
   const isStudent = user?.role === 'student';
   const { data: bookingStatus } = useBookingStatus({ enabled: isStudent });
-  // Students see Hostel booking only while booking is open for their side and they have no room yet.
-  const bookingClosed = isStudent && bookingStatus && (bookingStatus.open === false || bookingStatus.hasRoom);
+  // Students see Hostel booking only while booking is open for their side and year, and they have no room yet.
+  const bookingClosed =
+    isStudent &&
+    bookingStatus &&
+    (bookingStatus.open === false || bookingStatus.eligible === false || bookingStatus.hasRoom);
 
   let sections = getNavigation(user?.role, org, user?.organisation?.enabledRoles);
   if (bookingClosed) {

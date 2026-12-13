@@ -5,6 +5,22 @@ export default function Card({ children, className = '', padded = true }) {
   return <div className={`card w-full min-w-0 ${padded ? 'p-4 sm:p-6' : ''} ${className}`}>{children}</div>;
 }
 
+/**
+ * A page that is one list: on desktop it fills the window, so only the table inside <ListCard> scrolls and the
+ * filters and pagination stay in view. On phones everything scrolls together.
+ */
+export function ListPage({ children }) {
+  return <div className="flex w-full min-w-0 flex-col lg:min-h-0 lg:flex-1">{children}</div>;
+}
+
+export function ListCard({ children }) {
+  return (
+    <Card padded={false} className="flex flex-col lg:min-h-0">
+      {children}
+    </Card>
+  );
+}
+
 export function CardHeader({ title, description, action, className = '' }) {
   return (
     <div className={`mb-4 flex flex-wrap items-start justify-between gap-3 ${className}`}>

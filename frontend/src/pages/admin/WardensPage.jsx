@@ -15,7 +15,7 @@ import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -261,7 +261,7 @@ export default function WardensPage() {
       ),
     },
     { key: 'gender', header: 'Gender', render: (w) => <GenderBadge gender={w.gender} /> },
-    { key: 'phone', header: 'Phone', render: (w) => w.phone || '—' },
+    { key: 'phone', header: 'Phone', className: 'whitespace-nowrap', render: (w) => w.phone || '—' },
     {
       key: 'hostelNames',
       header: 'Assigned scope',
@@ -293,7 +293,12 @@ export default function WardensPage() {
         ),
     },
     { key: 'isActive', header: 'Status', render: (w) => <StatusBadge status={w.isActive ? 'active' : 'inactive'} /> },
-    { key: 'lastLoginAt', header: 'Last sign-in', render: (w) => formatDateTime(w.lastLoginAt) },
+    {
+      key: 'lastLoginAt',
+      header: 'Last sign-in',
+      className: 'whitespace-nowrap',
+      render: (w) => formatDateTime(w.lastLoginAt),
+    },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -336,7 +341,7 @@ export default function WardensPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Wardens"
         description="Wardens manage the hostels they are assigned to."
@@ -363,7 +368,7 @@ export default function WardensPage() {
           </>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
@@ -399,7 +404,7 @@ export default function WardensPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
 
       <WardenFormModal open={formOpen} onClose={() => setFormOpen(false)} warden={editing} />
       <AssignHostelsModal warden={assigning} onClose={() => setAssigning(null)} />
@@ -419,6 +424,6 @@ export default function WardensPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

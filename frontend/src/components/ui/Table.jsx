@@ -24,6 +24,9 @@ export function useRowSelection(filters) {
 }
 
 /**
+ * Inside <ListPage><ListCard> the table scrolls on desktop so the pagination stays on screen; elsewhere, and on
+ * phones, it takes its full height and the page scrolls.
+ *
  * columns: [{ key, header, render?: (row) => node, className?, headerClassName? }]
  * selection (optional): `useRowSelection()` result; adds a tick-box column (used to export only ticked rows).
  */
@@ -38,7 +41,6 @@ export default function Table({
   emptyAction,
   skeletonRows = 6,
   onRowClick,
-  maxHeight,
   className = '',
   selection,
 }) {
@@ -46,12 +48,11 @@ export default function Table({
   const pageKeys = rows.map((r) => r[rowKey]);
   const ticked = selection ? pageKeys.filter((k) => selection.ids.has(k)).length : 0;
   const allTicked = ticked > 0 && ticked === pageKeys.length;
-  const span = columns.length + (selection ? 1 : 0);
   const tickBox = 'h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500';
 
   return (
     <div
-      className={`w-full min-w-0 max-w-full overflow-x-auto overflow-y-auto flex-1 min-h-0 ${maxHeight ?? 'max-h-[calc(100vh-10.5rem)]'} no-scrollbar overscroll-contain [-webkit-overflow-scrolling:touch] ${className}`}
+      className={`w-full min-w-0 max-w-full min-h-0 overflow-auto no-scrollbar overscroll-x-contain [-webkit-overflow-scrolling:touch] ${className}`}
     >
       <table className="min-w-full divide-y divide-slate-200/80 text-[13px]">
         <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-sm shadow-[0_1px_0_0_rgba(15,23,42,0.06)]">
@@ -96,13 +97,6 @@ export default function Table({
                 ))}
               </tr>
             ))}
-          {!loading && rows.length === 0 && (
-            <tr>
-              <td colSpan={span}>
-                <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} action={emptyAction} />
-              </td>
-            </tr>
-          )}
           {rows.map((row) => (
             <tr
               key={row[rowKey]}
@@ -122,8 +116,11 @@ export default function Table({
                   />
                 </td>
               )}
-              {columns.map((col) => (
-                <td key={col.key} className={`px-3.5 py-2.5 align-middle text-slate-700 ${col.className || ''}`}>
+              {columns.map((col, i) => (
+                <td
+                  key={col.key}
+                  className={`px-3.5 py-2.5 align-middle text-slate-700 ${i === 0 ? 'min-w-[8.5rem]' : ''} ${col.className || ''}`}
+                >
                   {col.render ? col.render(row) : (row[col.key] ?? '—')}
                 </td>
               ))}
@@ -131,6 +128,12 @@ export default function Table({
           ))}
         </tbody>
       </table>
+      {/* Outside the table, so it stays centred on screen when the columns are wider than a phone. */}
+      {!loading && rows.length === 0 && (
+        <div className="sticky left-0 border-t border-slate-100">
+          <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} action={emptyAction} />
+        </div>
+      )}
     </div>
   );
 }

@@ -24,7 +24,7 @@ import { leavesApi } from '../../api/leaves';
 import { outingsApi } from '../../api/outings';
 import { applicationsApi } from '../../api/applications';
 import { studentsApi } from '../../api/students';
-import Card from '../../components/ui/Card';
+import { ListCard, ListPage } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -167,7 +167,12 @@ function getColumns(type) {
       },
       { key: 'hostelName', header: 'Hostel' },
       { key: 'roomNumber', header: 'Room', render: (a) => `Room ${a.roomNumber}` },
-      { key: 'startDate', header: 'Allocated From', render: (a) => formatDate(a.startDate) },
+      {
+        key: 'startDate',
+        header: 'Allocated From',
+        className: 'whitespace-nowrap',
+        render: (a) => formatDate(a.startDate),
+      },
       { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
     ];
   }
@@ -199,7 +204,12 @@ function getColumns(type) {
         header: 'Hostel / Room',
         render: (c) => `${c.hostelName || '—'}${c.roomNumber ? ` · Room ${c.roomNumber}` : ''}`,
       },
-      { key: 'createdAt', header: 'Raised', render: (c) => formatDateTime(c.createdAt) },
+      {
+        key: 'createdAt',
+        header: 'Raised',
+        className: 'whitespace-nowrap',
+        render: (c) => formatDateTime(c.createdAt),
+      },
       { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
     ];
   }
@@ -280,7 +290,12 @@ function getColumns(type) {
         render: (a) => labelize(a.preferredRoomType || 'any'),
       },
       { key: 'hostelName', header: 'Hostel', render: (a) => a.hostelName || '—' },
-      { key: 'createdAt', header: 'Applied', render: (a) => formatDateTime(a.createdAt) },
+      {
+        key: 'createdAt',
+        header: 'Applied',
+        className: 'whitespace-nowrap',
+        render: (a) => formatDateTime(a.createdAt),
+      },
       { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
     ];
   }
@@ -351,8 +366,8 @@ export default function DashboardDetailPage() {
   const columns = useMemo(() => getColumns(type), [type]);
 
   return (
-    <div>
-      <Card padded={false}>
+    <ListPage>
+      <ListCard>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2.5">
           <div className="flex items-center gap-3">
             <Link to={dashboardPath}>
@@ -372,6 +387,7 @@ export default function DashboardDetailPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search details..."
+              aria-label="Search details"
               className="form-control h-8 pl-8 pr-3 text-xs"
             />
           </div>
@@ -385,7 +401,7 @@ export default function DashboardDetailPage() {
             setPage(1);
           }}
         />
-      </Card>
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

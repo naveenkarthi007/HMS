@@ -148,6 +148,8 @@ export function ComplaintAttachmentPicker({
         type="file"
         accept="image/*"
         capture="environment"
+        aria-label="Take a photo"
+        tabIndex={-1}
         onChange={handleInputChange}
         disabled={disabled || !canAddMore}
         className="sr-only"

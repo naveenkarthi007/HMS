@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { BedDouble, Eye, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { BedDouble, Eye, FileUp, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import {
   useCreateStudent,
   useDeleteStudent,
@@ -13,13 +13,12 @@ import {
   useStudents,
   useUpdateStudent,
 } from '../../hooks/useStudents';
-import { roomsApi } from '../../api/rooms';
-import { studentsApi } from '../../api/students';
+import { listFloors, listYears } from '../../lib/filterOptions';
 import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -227,7 +226,11 @@ const STUDENT_EXPORT_ORDERS = [
 ];
 
 export default function StudentsPage() {
-  const { adminView, canManage: isAdmin, isSuperAdmin, isCaretaker, managedGender } = useAccess();
+  const { adminView, canManage, isCaretaker, managedGender } = useAccess();
+  // /super/students lists every organisation: view and export only. Rooms, floors and changes belong to one
+  // organisation, so the API refuses them until the super admin opens it.
+  const allOrganisations = useLocation().pathname.startsWith('/super');
+  const isAdmin = canManage && !allOrganisations;
   const navigate = useNavigate();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   const selection = useRowSelection(filters);
@@ -246,34 +249,26 @@ export default function StudentsPage() {
   const { data: yearData } = useQuery({
     queryKey: ['student-filter-years', filters.hostelId || 'all', effectiveGender || 'all'],
     queryFn: () =>
-      studentsApi.list({
+      listYears({
         ...(filters.hostelId ? { hostelId: filters.hostelId } : {}),
         ...(effectiveGender ? { gender: effectiveGender } : {}),
-        limit: 100,
       }),
   });
-  const yearOptions = useMemo(() => {
-    const years = [
-      ...new Set((yearData?.data ?? []).map((s) => Number(s.year)).filter((y) => Number.isFinite(y) && y > 0)),
-    ].sort((a, b) => a - b);
-    return years.map((y) => ({ value: String(y), label: `Year ${y}` }));
-  }, [yearData]);
+  const yearOptions = useMemo(() => YEAR_OPTIONS.filter((y) => yearData?.includes(Number(y.value))), [yearData]);
 
   const { data: floorData } = useQuery({
     queryKey: ['student-filter-floors', filters.hostelId || 'all', effectiveGender || 'all'],
     queryFn: () =>
-      roomsApi.list({
+      listFloors({
         ...(filters.hostelId ? { hostelId: filters.hostelId } : {}),
         ...(effectiveGender ? { gender: effectiveGender } : {}),
-        limit: 100,
       }),
+    enabled: !allOrganisations,
   });
-  const floorOptions = useMemo(() => {
-    const floors = [
-      ...new Set((floorData?.data ?? []).map((r) => r.floor).filter((f) => typeof f === 'number')),
-    ].sort((a, b) => a - b);
-    return floors.map((f) => ({ value: String(f), label: floorName(f) }));
-  }, [floorData]);
+  const floorOptions = useMemo(
+    () => (floorData ?? []).map((f) => ({ value: String(f), label: floorName(f) })),
+    [floorData],
+  );
 
   const columns = [
     {
@@ -371,12 +366,12 @@ export default function StudentsPage() {
   ];
 
   return (
-    <div className="flex flex-1 min-h-0 flex-col">
+    <ListPage>
       <PageHeader
         title="Students"
         className="mb-3 shrink-0"
         description={
-          isSuperAdmin
+          allOrganisations
             ? 'All students across all organisations. Filter and export details.'
             : adminView
               ? 'All students of the organisation.'
@@ -388,7 +383,7 @@ export default function StudentsPage() {
           <>
             {isAdmin && (
               <>
-                <Button variant="secondary" onClick={() => setImportOpen(true)}>
+                <Button variant="secondary" icon={FileUp} onClick={() => setImportOpen(true)}>
                   Import
                 </Button>
                 <ImportModal kind="students" open={importOpen} onClose={() => setImportOpen(false)} />
@@ -415,7 +410,7 @@ export default function StudentsPage() {
           </>
         }
       />
-      <Card padded={false} className="flex flex-1 min-h-0 flex-col overflow-hidden">
+      <ListCard>
         <div className="shrink-0">
           <FilterBar
             filters={filters}
@@ -423,7 +418,7 @@ export default function StudentsPage() {
             resetFilters={resetFilters}
             searchPlaceholder="Name, email, register no"
           >
-            {!isSuperAdmin && (
+            {!allOrganisations && (
               <FilterSelect
                 value={filters.hostelId}
                 onChange={(hostelId) => setFilters({ hostelId, floor: '' })}
@@ -443,13 +438,15 @@ export default function StudentsPage() {
               allLabel="All years"
               options={yearOptions}
             />
-            <FilterSelect
-              value={filters.floor}
-              onChange={(floor) => setFilters({ floor })}
-              allLabel="All floors"
-              options={floorOptions}
-            />
-            {(adminView || isSuperAdmin) && (
+            {!allOrganisations && (
+              <FilterSelect
+                value={filters.floor}
+                onChange={(floor) => setFilters({ floor })}
+                allLabel="All floors"
+                options={floorOptions}
+              />
+            )}
+            {adminView && (
               <FilterSelect
                 value={filters.status}
                 onChange={(status) => setFilters({ status })}
@@ -478,7 +475,7 @@ export default function StudentsPage() {
             onLimitChange={(limit) => setFilters({ limit })}
           />
         </div>
-      </Card>
+      </ListCard>
 
       {isAdmin && (
         <>
@@ -502,6 +499,6 @@ export default function StudentsPage() {
         </>
       )}
       <StudentDetailsModal student={viewing} onClose={() => setViewing(null)} />
-    </div>
+    </ListPage>
   );
 }

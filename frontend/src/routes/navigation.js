@@ -115,6 +115,28 @@ export const NAVIGATION = {
   ],
 };
 
+/** Pages reached from inside another page rather than from the menu. */
+const SUB_PAGE_TITLES = [
+  [/\/dashboard\/details$/, 'Dashboard details'],
+  [/\/visitors\/log$/, 'Visitor log'],
+  [/\/visitors\/smart-cards$/, 'Smart card approvals'],
+  [/\/visitors\/smart-card$/, 'My smart card'],
+  [/\/meetings\/[^/]+$/, 'Meeting details'],
+  [/\/reports\/[^/]+$/, 'Person report'],
+];
+
+const MENU_TITLES = new Map(
+  Object.values(NAVIGATION)
+    .flat()
+    .map((item) => [item.to, item.label]),
+);
+
+/** Title shown in the top bar: the same words as the menu entry that opens the page. */
+export function pageTitle(pathname) {
+  const path = pathname.replace(/\/+$/, '');
+  return MENU_TITLES.get(path) ?? SUB_PAGE_TITLES.find(([pattern]) => pattern.test(path))?.[1] ?? '';
+}
+
 /** Drops links to role pages whose role the super admin has switched off (on every side) for the organisation. */
 const forEnabledRoles = (items, enabledRoles = []) =>
   items.filter((item) => !item.role || [].concat(item.role).some((r) => enabledRoles.includes(r)));

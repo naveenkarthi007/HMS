@@ -86,7 +86,7 @@ function ClassicDayCell({ cell, menu, isToday, onOpen }) {
       <span className="flex items-start justify-between gap-1">
         <span className={`text-sm font-semibold ${isToday ? 'text-purple-800' : 'text-gray-900'}`}>{cell.day}</span>
         {isToday && (
-          <span className="rounded-md bg-purple-200/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-purple-800">
+          <span className="hidden rounded-md bg-purple-200/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-purple-800 sm:inline">
             Today
           </span>
         )}
@@ -145,7 +145,7 @@ function DayCell({ cell, menu, isToday, isSelected, onSelect, onEdit, canEdit })
         <span
           className={
             isToday
-              ? 'flex h-6 w-6 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white'
+              ? 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white'
               : isSelected
                 ? 'text-xs font-bold tabular-nums text-purple-700'
                 : 'text-xs font-semibold tabular-nums text-slate-700 group-hover:text-purple-700'
@@ -154,7 +154,7 @@ function DayCell({ cell, menu, isToday, isSelected, onSelect, onEdit, canEdit })
           {cell.day}
         </span>
         {isToday && (
-          <span className="rounded bg-purple-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-purple-700">
+          <span className="hidden rounded bg-purple-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-purple-700 sm:inline">
             Today
           </span>
         )}

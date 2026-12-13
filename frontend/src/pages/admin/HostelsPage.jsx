@@ -9,7 +9,7 @@ import { useCreateHostel, useDeleteHostel, useHostels, useUpdateHostel } from '.
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -225,7 +225,7 @@ export default function HostelsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Hostels"
         description="Male and female hostels of your organisation."
@@ -246,7 +246,7 @@ export default function HostelsPage() {
           </>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -283,7 +283,7 @@ export default function HostelsPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
 
       <HostelFormModal open={formOpen} onClose={() => setFormOpen(false)} hostel={editing} />
       <ConfirmDialog
@@ -302,6 +302,6 @@ export default function HostelsPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

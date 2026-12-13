@@ -51,7 +51,6 @@ export function MeetingStatus({ meeting }) {
   return null;
 }
 
-/** One meeting: date tile, title, time, place, organiser and who is invited. */
 /** A meeting's page for the signed-in user. */
 export const meetingPath = (role, id) => `${meetingsPath(role)}/${id}`;
 
@@ -75,6 +74,7 @@ export function MeetingTimeNotes({ meeting }) {
   );
 }
 
+/** One meeting: date tile, title, time, place, organiser and who is invited. */
 export default function MeetingItem({ meeting, compact = false, actions = null }) {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -84,7 +84,7 @@ export default function MeetingItem({ meeting, compact = false, actions = null }
   return (
     <div
       onClick={() => navigate(detailsUrl)}
-      className="-m-2 flex cursor-pointer gap-4 rounded-lg p-2 transition-colors hover:bg-slate-50/80"
+      className="-m-2 flex cursor-pointer flex-wrap gap-x-4 gap-y-2 rounded-lg p-2 transition-colors hover:bg-slate-50/80"
     >
       <div
         className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg ${
@@ -145,7 +145,10 @@ export default function MeetingItem({ meeting, compact = false, actions = null }
         )}
       </div>
       {actions && (
-        <div className="flex shrink-0 items-start gap-1" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex w-full flex-wrap items-start gap-1 pl-[4.5rem] sm:w-auto sm:shrink-0 sm:pl-0"
+          onClick={(e) => e.stopPropagation()}
+        >
           {actions}
         </div>
       )}

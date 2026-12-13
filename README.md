@@ -62,13 +62,14 @@ Copy `backend/.env.example` to `backend/.env` and fill it in. For Docker, copy `
 | `DB_USER` | yes | — | MySQL user |
 | `DB_PASSWORD` | yes | — | MySQL password (may be empty in development; required in production) |
 | `DB_NAME` | yes | — | Database name (letters, digits, `_`) |
-| `DB_POOL_MAX` / `DB_QUEUE_LIMIT` | no | `10` / `200` | Pool size and how many requests may wait for a connection (beyond that: `503`) |
+| `DB_POOL_MAX` / `DB_QUEUE_LIMIT` | no | `25` / `10000` | Pool size and how many requests may wait for a connection (beyond that: `503`) |
 | `DB_CONNECT_TIMEOUT_MS` / `DB_IDLE_TIMEOUT_MS` / `DB_QUERY_TIMEOUT_MS` | no | `10000` / `60000` / `15000` | Connect timeout, idle connection close, SELECT time limit |
 | `DB_SSL` / `DB_SSL_CA` | no | `off` | `required` = TLS to MySQL with certificate verification |
 | `JWT_ACCESS_SECRET` | yes | — | ≥ 32 chars, signs 15-minute access tokens |
 | `JWT_REFRESH_SECRET` | yes | — | ≥ 32 chars, different from the access secret, signs 7-day refresh tokens |
 | `ACCESS_TOKEN_TTL_MINUTES` | no | `15` | Access token lifetime |
 | `REFRESH_TOKEN_TTL_DAYS` | no | `7` | Refresh token lifetime |
+| `RATE_LIMIT_IP_REQUESTS` / `RATE_LIMIT_IP_FAILED_LOGINS` | no | `20000` / `300` | Per 15 minutes and network address: requests before signing in, and failed sign-ins. A whole hostel often shares one address |
 | `SESSION_MAX_DAYS` | no | `30` | A sign-in ends after this, however often it is refreshed |
 | `BCRYPT_ROUNDS` | no | `12` | bcrypt cost factor (older hashes are upgraded at the next sign-in) |
 | `DATA_ENCRYPTION_KEY` | yes | — | 32 random bytes (base64 or hex). Encrypts phone numbers, guardian details and addresses. **Back it up**: without it those fields cannot be decrypted |
@@ -193,6 +194,12 @@ Open screens refresh by themselves when something changes. The browser keeps one
 - **Reverse proxy**: it must pass WebSocket upgrades on `/hostel/api/`, keep the `Host` header, and allow at least 60 s of silence (the server pings every 25 s). Caddy and Cloudflare do this by default; `nginx.conf` has the needed headers.
 - **One API process**: like the rate limits, connections live in memory. Running several API instances needs a shared channel such as Redis pub/sub.
 - **Test** (scratch database only): `scripts/test-live.js`.
+
+### Many people at once
+
+- **Sign-ins take turns.** A password check uses one CPU core for about 0.2 s, so sign-ins per second grow with the number of cores. The server uses all cores but one (`backend/src/config/threads.js`).
+- **One shared address.** A hostel's Wi-Fi often looks like a single address, so the per-address limits must allow for everybody behind it (`RATE_LIMIT_IP_REQUESTS`, `RATE_LIMIT_IP_FAILED_LOGINS`). Only failed sign-ins count towards the second one.
+- **Load test** (scratch database only): `scripts/test-load.js` signs in 2,000 students from one address, opens their home pages and live updates, and keeps them using the app.
 
 ### CSV import format
 

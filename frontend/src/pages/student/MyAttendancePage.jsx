@@ -2,7 +2,7 @@ import { CalendarCheck, CalendarX, ClipboardList, Plane } from 'lucide-react';
 import { useAttendance } from '../../hooks/useAttendance';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import StatCard from '../../components/ui/StatCard';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
@@ -22,15 +22,15 @@ export default function MyAttendancePage() {
   const hasFilters = filters.status || filters.fromDate || filters.toDate;
 
   const columns = [
-    { key: 'date', header: 'Date', render: (r) => formatDate(r.date) },
+    { key: 'date', header: 'Date', className: 'whitespace-nowrap', render: (r) => formatDate(r.date) },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
     { key: 'hostelName', header: 'Hostel' },
     { key: 'markedByName', header: 'Marked by', render: (r) => r.markedByName || '—' },
-    { key: 'markedAt', header: 'Updated', render: (r) => formatDateTime(r.markedAt) },
+    { key: 'markedAt', header: 'Updated', className: 'whitespace-nowrap', render: (r) => formatDateTime(r.markedAt) },
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader title="My attendance" description="Daily hostel roll call records." />
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
@@ -44,7 +44,7 @@ export default function MyAttendancePage() {
         <StatCard label="Absent" value={summary?.absent ?? 0} icon={CalendarX} tone="red" loading={!summary} />
         <StatCard label="On leave" value={summary?.onLeave ?? 0} icon={Plane} tone="indigo" loading={!summary} />
       </div>
-      <Card padded={false}>
+      <ListCard>
         <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:flex-wrap sm:items-end">
           <FilterSelect
             value={filters.status}
@@ -87,7 +87,7 @@ export default function MyAttendancePage() {
           emptyDescription="Records appear once your warden marks attendance."
         />
         <Pagination meta={data?.meta} onPageChange={(page) => setFilters({ page })} />
-      </Card>
-    </div>
+      </ListCard>
+    </ListPage>
   );
 }

@@ -1,26 +1,77 @@
-import { useEffect, useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, X } from 'lucide-react';
 import Button from './Button';
 
 const SIZES = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Open dialogs, oldest first: only the one on top reacts to the keyboard. */
+const stack = [];
+
 export default function Modal({ open, onClose, title, description, children, footer, size = 'md' }) {
   const titleId = useId();
+  const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  // What had the focus before opening (read while rendering: autoFocus fields move it before effects run).
+  const openerRef = useRef(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current) openerRef.current = document.activeElement;
+  wasOpen.current = open;
 
   useEffect(() => {
     if (!open) return undefined;
+    const panel = panelRef.current;
+    const opener = openerRef.current;
+    const self = {};
+    stack.push(self);
+    document.body.style.overflow = 'hidden';
+    if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
+
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (stack[stack.length - 1] !== self) return;
+      if (event.key === 'Escape') {
+        event.stopImmediatePropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      // Keep Tab inside the dialog.
+      const items = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!items.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const current = document.activeElement;
+      if (!panel.contains(current) || (event.shiftKey && (current === first || current === panel))) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (!event.shiftKey && current === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
+      stack.splice(stack.indexOf(self), 1);
+      if (!stack.length) document.body.style.overflow = '';
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
+
+  // A step change can remove the focused field, which drops the focus to the page behind.
+  useEffect(() => {
+    if (open && document.activeElement === document.body) panelRef.current?.focus({ preventScroll: true });
+  });
 
   if (!open) return null;
 
@@ -32,14 +83,16 @@ export default function Modal({ open, onClose, title, description, children, foo
         aria-hidden="true"
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`animate-slide-up relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-soft-lg sm:rounded-xl ${SIZES[size]}`}
+        tabIndex={-1}
+        className={`animate-slide-up outline-none relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-soft-lg sm:rounded-xl ${SIZES[size]}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 id={titleId} className="text-base font-semibold tracking-tight text-slate-900">
+          <div className="min-w-0">
+            <h2 id={titleId} className="break-words text-base font-semibold tracking-tight text-slate-900">
               {title}
             </h2>
             {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
@@ -67,6 +120,8 @@ export function ConfirmDialog({
   title = 'Are you sure?',
   message,
   confirmLabel = 'Confirm',
+  // "Cancel" next to "Cancel meeting" would be ambiguous.
+  cancelLabel = /^cancel/i.test(confirmLabel) ? 'Go back' : 'Cancel',
   variant = 'danger',
   loading = false,
   children,
@@ -80,7 +135,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={loading}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button variant={variant} onClick={onConfirm} loading={loading}>
             {confirmLabel}

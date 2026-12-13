@@ -79,3 +79,46 @@
     scrollbar-width: none !important;
   }
 }
+
+@keyframes mesh-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -14px, 0) scale(1.06);
+  }
+}
+
+@keyframes card-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-mesh-float {
+  animation: mesh-float 12s ease-in-out infinite;
+}
+
+.animate-mesh-float-reverse {
+  animation: mesh-float 15s ease-in-out infinite reverse;
+}
+
+.animate-card-rise {
+  animation: card-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-mesh-float,
+  .animate-mesh-float-reverse,
+  .animate-card-rise {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

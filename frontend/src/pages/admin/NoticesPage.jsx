@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { roomsApi } from '../../api/rooms';
-import { studentsApi } from '../../api/students';
+import { listFloors, listYears } from '../../lib/filterOptions';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,7 +11,7 @@ import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -83,16 +82,13 @@ function useHostelFloors(hostelId) {
   const enabled = Boolean(hostelId);
   const { data, isLoading } = useQuery({
     queryKey: ['notice-floors', hostelId],
-    queryFn: () => roomsApi.list({ hostelId, limit: 100 }),
+    queryFn: () => listFloors({ hostelId }),
     enabled,
   });
-  const items = useMemo(() => {
-    if (!enabled) return [];
-    const floors = [...new Set((data?.data ?? []).map((r) => r.floor).filter((f) => typeof f === 'number'))].sort(
-      (a, b) => a - b,
-    );
-    return floors.map((value) => ({ value, label: floorName(value) }));
-  }, [enabled, data]);
+  const items = useMemo(
+    () => (enabled ? (data ?? []).map((value) => ({ value, label: floorName(value) })) : []),
+    [enabled, data],
+  );
   return { items, loading: enabled && isLoading };
 }
 
@@ -100,18 +96,10 @@ function useHostelFloors(hostelId) {
 function useHostelYears(hostelId, enabled) {
   const { data, isLoading } = useQuery({
     queryKey: ['notice-years', hostelId || 'all'],
-    queryFn: () => studentsApi.list({ ...(hostelId ? { hostelId } : {}), limit: 100 }),
+    queryFn: () => listYears(hostelId ? { hostelId } : {}),
     enabled,
   });
-  const items = useMemo(() => {
-    const years = [
-      ...new Set((data?.data ?? []).map((s) => Number(s.year)).filter((y) => Number.isFinite(y) && y > 0)),
-    ].sort((a, b) => a - b);
-    return years.map((value) => ({
-      value,
-      label: YEARS.find((y) => y.value === value)?.label ?? `${ordinal(value)} Year`,
-    }));
-  }, [data]);
+  const items = useMemo(() => YEARS.filter((y) => (data ?? []).includes(y.value)), [data]);
   return { items, loading: enabled && isLoading };
 }
 
@@ -398,7 +386,7 @@ export default function NoticesPage() {
       header: 'Posted',
       render: (n) => (
         <div>
-          <p>{formatDate(n.createdAt)}</p>
+          <p className="whitespace-nowrap">{formatDate(n.createdAt)}</p>
           <p className="text-xs text-gray-500">{n.publishedByName || '—'}</p>
         </div>
       ),
@@ -437,7 +425,7 @@ export default function NoticesPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Notices"
         description="Announcements by hostel, floor, year and gender."
@@ -462,7 +450,7 @@ export default function NoticesPage() {
           </>
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
@@ -505,7 +493,7 @@ export default function NoticesPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
 
       <NoticeFormModal open={formOpen} onClose={() => setFormOpen(false)} notice={editing} />
       <ConfirmDialog
@@ -524,6 +512,6 @@ export default function NoticesPage() {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

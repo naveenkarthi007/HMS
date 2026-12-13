@@ -8,8 +8,9 @@ import { useComplaints, useCreateComplaint } from '../../hooks/useComplaints';
 import { useMyProfile } from '../../hooks/useStudents';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
+import Notice from '../../components/ui/Notice';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -193,7 +194,7 @@ export default function MyComplaintsPage() {
     },
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
     { key: 'assignedToName', header: 'Assigned to', render: (c) => c.assignedToName || '—' },
-    { key: 'createdAt', header: 'Raised', render: (c) => formatDate(c.createdAt) },
+    { key: 'createdAt', header: 'Raised', className: 'whitespace-nowrap', render: (c) => formatDate(c.createdAt) },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -218,7 +219,7 @@ export default function MyComplaintsPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="My complaints"
         description={
@@ -234,7 +235,8 @@ export default function MyComplaintsPage() {
           </>
         }
       />
-      <Card padded={false}>
+      {profile && !hasRoom && <Notice>You need a hostel room before you can raise a complaint.</Notice>}
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -265,9 +267,9 @@ export default function MyComplaintsPage() {
           emptyDescription="Complaints you raise will appear here."
         />
         <Pagination meta={data?.meta} onPageChange={(page) => setFilters({ page })} />
-      </Card>
+      </ListCard>
       <NewComplaintModal open={createOpen} onClose={() => setCreateOpen(false)} />
       <ComplaintDetails complaint={viewing} onClose={() => setViewing(null)} />
-    </div>
+    </ListPage>
   );
 }

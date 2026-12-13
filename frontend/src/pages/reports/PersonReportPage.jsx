@@ -10,9 +10,21 @@ import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import EmptyState from '../../components/ui/EmptyState';
 import { Spinner } from '../../components/ui/Spinner';
+import { formatDate, formatDateTime, labelize } from '../../lib/format';
 
 const SHOWN_ROWS = 25;
 const FORMAT_ICONS = { xlsx: FileSpreadsheet, pdf: FileText };
+
+const CODE_FIELDS = ['status', 'category', 'attendance', 'Gender'];
+
+/** The report's plain export values, written the way the rest of the app writes them. */
+function display(value, field) {
+  if (value === '' || value === null || value === undefined) return '—';
+  const text = String(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return formatDate(text);
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(text)) return formatDateTime(text.replace(' ', 'T'));
+  return CODE_FIELDS.includes(field) && /^[a-z_]+$/.test(text) ? labelize(text) : text;
+}
 
 function SummarySection({ section }) {
   return (
@@ -20,7 +32,7 @@ function SummarySection({ section }) {
       {section.rows.map((r) => (
         <div key={r.field}>
           <dt className="text-xs font-medium text-gray-500">{r.field}</dt>
-          <dd className="text-sm text-gray-900">{r.value === '' || r.value === null ? '—' : String(r.value)}</dd>
+          <dd className="text-sm text-gray-900">{display(r.value, r.field)}</dd>
         </div>
       ))}
     </dl>
@@ -49,7 +61,7 @@ function TableSection({ section }) {
               <tr key={i}>
                 {section.columns.map((c) => (
                   <td key={c.key} className="px-3 py-2 text-gray-700">
-                    {r[c.key] === '' || r[c.key] === null ? '—' : String(r[c.key])}
+                    {display(r[c.key], c.key)}
                   </td>
                 ))}
               </tr>
@@ -210,7 +222,7 @@ export default function PersonReportPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="px-4 pt-4 sm:px-6 sm:pt-6">
         <Link to="/admin/reports" className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900">
           <ArrowLeft className="h-4 w-4" /> Reports
         </Link>

@@ -7,13 +7,19 @@ export default function SearchInput({ value = '', onChange, placeholder = 'Searc
   const [text, setText] = useState(value);
   const debounced = useDebounce(text, 350);
   const lastEmitted = useRef(value);
+  // Read through a ref so a re-render of the page cannot re-send text that was just cleared.
+  const emit = useRef(onChange);
+  useEffect(() => {
+    emit.current = onChange;
+  });
 
   useEffect(() => {
-    if (debounced !== lastEmitted.current) {
-      lastEmitted.current = debounced;
-      onChange(debounced.trim());
+    const next = debounced.trim();
+    if (next !== lastEmitted.current) {
+      lastEmitted.current = next;
+      emit.current(next);
     }
-  }, [debounced, onChange]);
+  }, [debounced]);
 
   // Keep in sync when the URL changes from outside (e.g. "Reset filters").
   useEffect(() => {

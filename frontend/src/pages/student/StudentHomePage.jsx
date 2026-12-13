@@ -40,6 +40,7 @@ export default function StudentHomePage() {
   const { data: applications } = useApplications({ limit: 1 });
   const { data: bookingStatus } = useBookingStatus();
   const bookingOpen = bookingStatus?.open !== false;
+  const canBook = bookingStatus?.eligible !== false;
   const month = todayIso().slice(0, 7);
   const { data: mess } = useMessMonth({ month }, { enabled: Boolean(profile?.room) });
 
@@ -86,9 +87,7 @@ export default function StudentHomePage() {
       icon: Footprints,
       to: '/student/outings',
       count: Object.values(outingCounts).reduce((s, n) => s + n, 0),
-      sub: latestOuting
-        ? `${latestOuting.destination} · ${formatDateTime(latestOuting.outAt)}`
-        : 'No outing requests',
+      sub: latestOuting ? `${latestOuting.destination} · ${formatDateTime(latestOuting.outAt)}` : 'No outing requests',
       status: latestOuting?.status,
     },
   ];
@@ -129,7 +128,10 @@ export default function StudentHomePage() {
               </div>
 
               <div className="flex items-center gap-2 border-l border-slate-200 pl-4">
-                <div className="flex items-center gap-1.5" aria-label={`${room.occupied} of ${room.capacity} beds occupied`}>
+                <div
+                  className="flex items-center gap-1.5"
+                  aria-label={`${room.occupied} of ${room.capacity} beds occupied`}
+                >
                   {Array.from({ length: room.capacity }).map((_, idx) => {
                     const filled = idx < room.occupied;
                     return (
@@ -157,12 +159,14 @@ export default function StudentHomePage() {
               description={
                 application
                   ? `Your hostel application is ${application.status}.`
-                  : bookingOpen
-                    ? 'First-year students can apply for a hostel on the Hostel booking page.'
-                    : 'Hostel application is currently closed.'
+                  : !canBook
+                    ? 'The hostel office allocates rooms for your year. Contact them if you need one.'
+                    : bookingOpen
+                      ? 'First-year students can apply for a hostel on the Hostel booking page.'
+                      : 'Hostel application is currently closed.'
               }
               action={
-                !application && bookingOpen ? (
+                !application && bookingOpen && canBook ? (
                   <Link to="/student/booking" className="text-sm font-medium text-primary-600 hover:text-primary-700">
                     Go to Hostel booking
                   </Link>
@@ -262,7 +266,9 @@ export default function StudentHomePage() {
                     ? `${application.preferredHostelName || 'Any hostel'} · ${formatDate(application.createdAt)}`
                     : room
                       ? 'Room allocated'
-                      : 'No application yet'}
+                      : canBook
+                        ? 'No application yet'
+                        : 'For first-year students only'}
                 </p>
               </div>
               {application && <StatusBadge status={application.status} />}

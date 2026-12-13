@@ -7,7 +7,7 @@ import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -70,8 +70,13 @@ export default function AllocationsPage() {
         </span>
       ),
     },
-    { key: 'startDate', header: 'From', render: (a) => formatDate(a.startDate) },
-    { key: 'endDate', header: 'To', render: (a) => (a.endDate ? formatDate(a.endDate) : '—') },
+    { key: 'startDate', header: 'From', className: 'whitespace-nowrap', render: (a) => formatDate(a.startDate) },
+    {
+      key: 'endDate',
+      header: 'To',
+      className: 'whitespace-nowrap',
+      render: (a) => (a.endDate ? formatDate(a.endDate) : '—'),
+    },
     { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
     { key: 'allocatedByName', header: 'By', render: (a) => a.allocatedByName || '—' },
     {
@@ -96,7 +101,7 @@ export default function AllocationsPage() {
   ];
 
   return (
-    <div className="flex flex-1 min-h-0 flex-col">
+    <ListPage>
       <PageHeader
         title="Allocations"
         description="Bed allocations. A student can hold only one active allocation."
@@ -118,7 +123,7 @@ export default function AllocationsPage() {
           </>
         }
       />
-      <Card padded={false} className="flex flex-1 min-h-0 flex-col overflow-hidden">
+      <ListCard>
         <div className="shrink-0">
           <FilterBar
             filters={filters}
@@ -159,7 +164,7 @@ export default function AllocationsPage() {
             onLimitChange={(limit) => setFilters({ limit })}
           />
         </div>
-      </Card>
+      </ListCard>
 
       {isAdmin && (
         <>
@@ -194,6 +199,6 @@ export default function AllocationsPage() {
           </ConfirmDialog>
         </>
       )}
-    </div>
+    </ListPage>
   );
 }

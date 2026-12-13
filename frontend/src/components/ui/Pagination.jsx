@@ -7,16 +7,20 @@ export default function Pagination({ meta, onPageChange, onLimitChange }) {
   if (!meta) return null;
   const { page, limit, total } = meta;
   const totalPages = meta.totalPages || Math.max(1, Math.ceil(total / limit));
-  const from = total === 0 ? 0 : (page - 1) * limit + 1;
+  const from = (page - 1) * limit + 1;
   const to = Math.min(total, page * limit);
 
   return (
     <div className="flex flex-col items-center justify-between gap-2.5 border-t border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs sm:flex-row">
-      <p className="text-slate-500">
-        Showing <span className="font-semibold text-slate-900">{from}</span>–
-        <span className="font-semibold text-slate-900">{to}</span> of{' '}
-        <span className="font-semibold text-slate-900">{total}</span>
-      </p>
+      {total === 0 ? (
+        <p className="text-slate-500">Nothing to show</p>
+      ) : (
+        <p className="text-slate-500">
+          Showing <span className="font-semibold text-slate-900">{from}</span>–
+          <span className="font-semibold text-slate-900">{to}</span> of{' '}
+          <span className="font-semibold text-slate-900">{total}</span>
+        </p>
+      )}
       <div className="flex items-center gap-1.5">
         {onLimitChange && (
           <label className="flex items-center gap-1.5 text-slate-500">

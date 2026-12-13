@@ -7,7 +7,7 @@ import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -178,7 +178,7 @@ export default function LeavesPage() {
   ];
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title="Leave requests"
         description={
@@ -190,7 +190,7 @@ export default function LeavesPage() {
           <ImportExportActions exportSelectedIds={selection.list} exportPath="/leaves/export" exportParams={filters} />
         }
       />
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
@@ -223,8 +223,8 @@ export default function LeavesPage() {
           onPageChange={(page) => setFilters({ page })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
       <ReviewModal review={review} onClose={() => setReview(null)} />
-    </div>
+    </ListPage>
   );
 }

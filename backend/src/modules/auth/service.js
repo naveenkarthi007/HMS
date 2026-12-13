@@ -1,5 +1,7 @@
 const bcrypt = require('bcrypt');
 const env = require('../../config/env');
+const { passwordChecks } = require('../../config/threads');
+const { FAILED_LOGINS_MESSAGE } = require('../../middleware/rateLimits');
 const { pool, withTransaction } = require('../../config/db');
 const AppError = require('../../utils/AppError');
 const { safeDecrypt } = require('../../utils/fieldCrypto');
@@ -126,9 +128,27 @@ async function issueRefreshToken(conn, row, session) {
   return { token, expiresAt };
 }
 
+/** Sign-ins take turns for the password check, so a rush never occupies every worker thread. */
+const waitingForTurn = [];
+let checksRunning = 0;
+async function oneOfFew(check) {
+  if (checksRunning >= passwordChecks) await new Promise((resolve) => waitingForTurn.push(resolve));
+  else checksRunning += 1;
+  try {
+    return await check();
+  } finally {
+    const next = waitingForTurn.shift();
+    if (next) next();
+    else checksRunning -= 1;
+  }
+}
+
 async function login({ email, password }, req) {
   const row = await findUserForAuth('u.email = ?', email);
-  const valid = await bcrypt.compare(password, row ? row.password_hash : DUMMY_HASH);
+  const valid = await oneOfFew(() => {
+    if (req.tooManyFailedLogins?.()) throw new AppError(429, 'RATE_LIMITED', FAILED_LOGINS_MESSAGE);
+    return bcrypt.compare(password, row ? row.password_hash : DUMMY_HASH);
+  });
   if (!row || !valid) {
     securityLog('login_failed', req, { email: maskEmail(email), reason: row ? 'bad_password' : 'unknown_email' });
     throw alreadyLogged(new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password'));

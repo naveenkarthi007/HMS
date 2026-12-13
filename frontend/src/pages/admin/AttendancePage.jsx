@@ -8,7 +8,7 @@ import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import GenderFilter from '../../components/filters/GenderFilter';
 import SearchInput from '../../components/filters/SearchInput';
-import Card from '../../components/ui/Card';
+import { ListCard, ListPage } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -140,7 +140,7 @@ function MarkAttendance({ filters, setFilters }) {
   ];
 
   return (
-    <Card padded={false}>
+    <ListCard>
       <div className="flex flex-col gap-3 border-b border-gray-100 p-4 lg:flex-row lg:flex-wrap lg:items-center">
         <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender, hostelId: '' })} />
         <FilterSelect
@@ -200,7 +200,7 @@ function MarkAttendance({ filters, setFilters }) {
           />
         </>
       )}
-    </Card>
+    </ListCard>
   );
 }
 
@@ -220,7 +220,7 @@ function AttendanceRecords({ filters, setFilters, resetFilters, selection }) {
   const summary = data?.meta?.summary;
 
   const columns = [
-    { key: 'date', header: 'Date', render: (r) => formatDate(r.date) },
+    { key: 'date', header: 'Date', className: 'whitespace-nowrap', render: (r) => formatDate(r.date) },
     {
       key: 'student',
       header: 'Student',
@@ -238,7 +238,7 @@ function AttendanceRecords({ filters, setFilters, resetFilters, selection }) {
   ];
 
   return (
-    <Card padded={false}>
+    <ListCard>
       <FilterBar
         filters={{ ...filters, tab: '' }}
         setFilters={(patch) => setFilters('gender' in patch ? { ...patch, hostelId: '' } : patch)}
@@ -286,7 +286,7 @@ function AttendanceRecords({ filters, setFilters, resetFilters, selection }) {
         onPageChange={(page) => setFilters({ page })}
         onLimitChange={(limit) => setFilters({ limit })}
       />
-    </Card>
+    </ListCard>
   );
 }
 
@@ -303,7 +303,7 @@ export default function AttendancePage() {
   ].filter((t) => canHandle || t.id === 'records');
 
   return (
-    <div>
+    <ListPage>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4">
         <nav className="flex items-center gap-5 overflow-x-auto" aria-label="Attendance tabs">
           {tabs.map(({ id, label, icon: Icon }) => (
@@ -342,6 +342,6 @@ export default function AttendancePage() {
           selection={selection}
         />
       )}
-    </div>
+    </ListPage>
   );
 }

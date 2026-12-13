@@ -13,7 +13,7 @@ import {
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
-import Card, { PageHeader } from '../../components/ui/Card';
+import { ListCard, ListPage, PageHeader } from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -291,9 +291,9 @@ export default function SupportStaffPage({ role }) {
         ]
       : []),
     { key: 'gender', header: 'Gender', render: (m) => (m.gender ? <GenderBadge gender={m.gender} /> : '—') },
-    { key: 'phone', header: 'Phone', render: (m) => m.phone || '—' },
+    { key: 'phone', header: 'Phone', className: 'whitespace-nowrap', render: (m) => m.phone || '—' },
     { key: 'isActive', header: 'Status', render: (m) => <StatusBadge status={m.isActive ? 'active' : 'inactive'} /> },
-    { key: 'lastLoginAt', header: 'Last sign-in', render: (m) => formatDateTime(m.lastLoginAt) },
+    { key: 'lastLoginAt', header: 'Last sign-in', className: 'whitespace-nowrap', render: (m) => formatDateTime(m.lastLoginAt) },
     {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -331,7 +331,7 @@ export default function SupportStaffPage({ role }) {
   );
 
   return (
-    <div>
+    <ListPage>
       <PageHeader
         title={page.title}
         description={page.description}
@@ -376,7 +376,7 @@ export default function SupportStaffPage({ role }) {
           be added.
         </div>
       )}
-      <Card padded={false}>
+      <ListCard>
         <FilterBar
           filters={filters}
           setFilters={setFilters}
@@ -414,7 +414,7 @@ export default function SupportStaffPage({ role }) {
           onPageChange={(p) => setFilters({ page: p })}
           onLimitChange={(limit) => setFilters({ limit })}
         />
-      </Card>
+      </ListCard>
 
       <StaffFormModal
         role={role}
@@ -439,6 +439,6 @@ export default function SupportStaffPage({ role }) {
           })
         }
       />
-    </div>
+    </ListPage>
   );
 }

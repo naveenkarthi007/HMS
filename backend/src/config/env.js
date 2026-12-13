@@ -42,8 +42,8 @@ const schema = z
       .string()
       .min(1, 'DB_NAME is required')
       .regex(/^[A-Za-z0-9_]+$/, 'DB_NAME may only contain letters, digits and underscores'),
-    DB_POOL_MAX: int(10, 1, 200),
-    DB_QUEUE_LIMIT: int(200, 0, 10000),
+    DB_POOL_MAX: int(25, 1, 200),
+    DB_QUEUE_LIMIT: int(10000, 0, 100000),
     DB_CONNECT_TIMEOUT_MS: int(10000, 1000, 120000),
     DB_IDLE_TIMEOUT_MS: int(60000, 1000, 3600000),
     DB_QUERY_TIMEOUT_MS: int(15000, 1000, 600000),
@@ -57,6 +57,11 @@ const schema = z
     // Hard limit for one sign-in, however often it is refreshed.
     SESSION_MAX_DAYS: int(30, 1, 90),
     BCRYPT_ROUNDS: int(12, 10, 15),
+
+    // Per 15 minutes and network address. A whole hostel often shares one public address, so these must allow for
+    // everybody behind it. Guessing one person's password is limited separately (8 failures per account).
+    RATE_LIMIT_IP_REQUESTS: int(20000, 100, 1000000),
+    RATE_LIMIT_IP_FAILED_LOGINS: int(300, 10, 100000),
 
     // Time zone of the institutes (IANA name). "Today" for default dates is this zone's calendar date.
     APP_TIMEZONE: z
