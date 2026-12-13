@@ -40,7 +40,7 @@ export default function MyVisitorsPage() {
             {v.reviewNote && <p className="truncate text-xs text-gray-500">{v.reviewNote}</p>}
           </div>
         ) : (
-          <span className="text-gray-400">Awaiting review</span>
+          <span className="text-gray-400">{v.status === 'pending' ? 'Awaiting review' : '—'}</span>
         ),
     },
     {

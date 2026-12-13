@@ -19,30 +19,17 @@ const { sendList, sendData } = require('../../utils/pagination');
 const { sendExport, fmt } = require('../../utils/exporter');
 const service = require('./service');
 
-const MAX_VISIT_HOURS = 12;
 const RELATIONS = ['father', 'mother', 'guardian', 'sibling', 'relative', 'friend', 'other'];
 const ID_TYPES = ['aadhaar', 'driving_licence', 'voter_id', 'passport', 'college_id', 'other'];
 const STATUSES = ['pending', 'approved', 'rejected', 'cancelled', 'inside', 'completed', 'expired', 'overdue'];
 
-const createSchema = z
-  .object({
-    studentId: id.optional(),
-    personId: id.optional(),
-    visitorName: z.string().trim().min(2, 'Enter the visitor’s name').max(120).optional(),
-    visitorPhone: phone,
-    relation: z.enum(RELATIONS).optional(),
-    purpose: z.string().trim().min(3, 'Give the purpose of the visit').max(500),
-    expectedArrival: isoDateTime,
-    expectedDeparture: isoDateTime,
-  })
-  .refine((v) => v.expectedDeparture > v.expectedArrival, {
-    message: 'Leaving time must be after the arrival time',
-    path: ['expectedDeparture'],
-  })
-  .refine(
-    (v) => Date.parse(`${v.expectedDeparture}Z`) - Date.parse(`${v.expectedArrival}Z`) <= MAX_VISIT_HOURS * 3600 * 1000,
-    { message: `A visit can last at most ${MAX_VISIT_HOURS} hours`, path: ['expectedDeparture'] },
-  );
+const createSchema = z.object({
+  studentId: id.optional(),
+  personId: id.optional(),
+  visitorName: z.string().trim().min(2, 'Enter the visitor’s name').max(120).optional(),
+  visitorPhone: phone,
+  relation: z.enum(RELATIONS).optional(),
+});
 
 const listSchema = listQuery.extend({
   status: emptyToUndefined(z.enum(STATUSES).optional()),
@@ -71,8 +58,7 @@ const COLUMNS = [
   { header: 'visitor', value: (v) => v.visitorName },
   { header: 'relation', value: (v) => v.relation },
   { header: 'phone', value: (v) => v.visitorPhone },
-  { header: 'purpose', value: (v) => v.purpose },
-  { header: 'expected_arrival', value: (v) => fmt.dateTime(v.expectedArrival) },
+  { header: 'requested_at', value: (v) => fmt.dateTime(v.createdAt) },
   { header: 'status', value: (v) => v.status },
   { header: 'requested_by', value: (v) => (v.createdVia === 'security' ? 'Security' : 'Student') },
   { header: 'approved_by', value: (v) => v.reviewedByName },

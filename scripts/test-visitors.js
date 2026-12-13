@@ -108,12 +108,7 @@ function cardForm(people, reason) {
   return form;
 }
 
-const visit = (extra) => ({
-  purpose: "Family visit",
-  expectedArrival: inHours(0.5),
-  expectedDeparture: inHours(3),
-  ...extra,
-});
+const visit = (extra) => ({ ...extra });
 
 async function main() {
   console.log(`API: ${BASE}\n`);
@@ -413,7 +408,7 @@ async function main() {
   );
   const v1 = data(asked).id;
   check(
-    "same visitor at the same time is refused",
+    "a second open request for the same visitor is refused",
     (await girl.post("/visitors", visit({ personId: newFather.id }))).status ===
       409,
   );
@@ -470,24 +465,6 @@ async function main() {
   check(
     "a boy must name the visitor",
     (await boy.post("/visitors", visit({}))).status === 400,
-  );
-  check(
-    "past arrival is refused",
-    (
-      await boy.post(
-        "/visitors",
-        visit({ ...boyBody, expectedArrival: inHours(-2) }),
-      )
-    ).status === 400,
-  );
-  check(
-    "over 12 hours is refused",
-    (
-      await boy.post(
-        "/visitors",
-        visit({ ...boyBody, expectedDeparture: inHours(20) }),
-      )
-    ).status === 400,
   );
   const asked2 = await boy.post("/visitors", visit(boyBody));
   check("a boy needs no smart card", asked2.status === 200, details(asked2));
@@ -546,8 +523,8 @@ async function main() {
     visit({ studentId: card.student.id, personId: mother.id }),
   );
   check(
-    "security raises it for a girl; still pending",
-    data(gate)?.status === "pending" && data(gate)?.createdVia === "security",
+    "security raises it for a girl; no approval needed",
+    data(gate)?.status === "approved" && data(gate)?.createdVia === "security",
     details(gate),
   );
   const boyMine = data(await boy.get("/visitors"));
@@ -558,25 +535,43 @@ async function main() {
   );
   check(
     "security raises it for a boy",
-    data(gate2)?.createdVia === "security",
+    data(gate2)?.status === "approved" &&
+      data(gate2)?.createdVia === "security",
     details(gate2),
   );
   check(
     "the student sees it",
     data(await boy.get("/visitors")).some((v) => v.id === data(gate2).id),
   );
-  await decide(wardenM, data(gate2).id, "rejected");
+  check(
+    "there is nothing for the warden to decide",
+    (await decide(wardenM, data(gate2).id, "rejected")).status === 409,
+  );
+  check(
+    "security checks the visitor in straight away",
+    data(
+      await security.post(`/visitors/${data(gate2).id}/check-in`, {
+        idType: "voter_id",
+        idLast4: "AB12",
+      }),
+    )?.status === "inside",
+  );
+  const refused = data(
+    await boy.post("/visitors", visit({ ...boyBody, visitorName: "Not Today" })),
+  );
+  check("a student's own request still waits", refused?.status === "pending");
+  await decide(wardenM, refused.id, "rejected");
   check(
     "a rejected visit cannot check in",
     (
-      await security.post(`/visitors/${data(gate2).id}/check-in`, {
+      await security.post(`/visitors/${refused.id}/check-in`, {
         idType: "voter_id",
         idLast4: "AB12",
       })
     ).status === 409,
   );
   check(
-    "student cancels a pending request",
+    "student cancels an open request",
     data(await girl.post(`/visitors/${data(gate).id}/cancel`))?.status ===
       "cancelled",
   );

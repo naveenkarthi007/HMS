@@ -78,43 +78,42 @@ const MOTHERS = ['Lakshmi', 'Meena', 'Sunita', 'Kavitha'];
 const surname = (name) => name.trim().split(/\s+/).pop();
 
 /**
- * One visit per line, in hours from now: expected arrival and departure, then check-in and check-out.
- * `gate` marks a request Security raised.
+ * One visit per line, in hours from now: `from` is the day it is about, then check-in and check-out.
+ * `gate` marks a request Security raised, which needs no approval.
  */
 const BOY_VISITS = [
-  { status: 'completed', from: -288, to: -285, inAt: -287.9, outAt: -285.5 },
-  { status: 'completed', from: -192, to: -188, inAt: -191.8, outAt: -188.4, gate: true },
-  { status: 'completed', from: -120, to: -117, inAt: -119.9, outAt: -117.2 },
-  { status: 'rejected', from: -96, to: -93, note: 'Not during exam week' },
-  { status: 'cancelled', from: -72, to: -70 },
-  { status: 'completed', from: -48, to: -45, inAt: -47.7, outAt: -44.8 },
-  { status: 'completed', from: -6, to: -3, inAt: -5.8, outAt: -3.5 },
-  { status: 'inside', from: -26, to: -2, inAt: -25.5 }, // overstaying
-  { status: 'inside', from: -1, to: 3, inAt: -0.8, gate: true },
-  { status: 'approved', from: 1, to: 4 },
-  { status: 'pending', from: 2, to: 5 },
-  { status: 'pending', from: 24, to: 27, gate: true },
+  { status: 'completed', from: -288, inAt: -287.9, outAt: -285.5 },
+  { status: 'completed', from: -192, inAt: -191.8, outAt: -188.4, gate: true },
+  { status: 'completed', from: -120, inAt: -119.9, outAt: -117.2 },
+  { status: 'rejected', from: -96, note: 'Not during exam week' },
+  { status: 'cancelled', from: -72 },
+  { status: 'completed', from: -48, inAt: -47.7, outAt: -44.8 },
+  { status: 'completed', from: -6, inAt: -5.8, outAt: -3.5 },
+  { status: 'inside', from: -26, inAt: -25.5 }, // overstaying
+  { status: 'inside', from: -1, inAt: -0.8, gate: true },
+  { status: 'approved', from: 1 },
+  { status: 'pending', from: 2 },
+  { status: 'approved', from: 24, gate: true },
 ];
 const GIRL_VISITS = [
-  { status: 'completed', from: -240, to: -236, inAt: -239.8, outAt: -236.3 },
-  { status: 'completed', from: -144, to: -141, inAt: -143.9, outAt: -141.1, gate: true },
-  { status: 'rejected', from: -50, to: -47, note: 'Please choose a weekend' },
-  { status: 'completed', from: -24, to: -21, inAt: -23.9, outAt: -21.2 },
-  { status: 'inside', from: -1.5, to: 2.5, inAt: -1.2 },
-  { status: 'approved', from: 1.5, to: 4.5 },
-  { status: 'pending', from: 3, to: 6 },
-  { status: 'pending', from: 48, to: 51, gate: true },
+  { status: 'completed', from: -240, inAt: -239.8, outAt: -236.3 },
+  { status: 'completed', from: -144, inAt: -143.9, outAt: -141.1, gate: true },
+  { status: 'rejected', from: -50, note: 'Please choose a weekend' },
+  { status: 'completed', from: -24, inAt: -23.9, outAt: -21.2 },
+  { status: 'inside', from: -1.5, inAt: -1.2 },
+  { status: 'approved', from: 1.5 },
+  { status: 'pending', from: 3 },
+  { status: 'approved', from: 48, gate: true },
 ];
 
 const BOY_VISITORS = [
-  ['father', 'Ravi', 'Family visit'],
-  ['mother', 'Latha', 'Bringing home food'],
-  ['relative', 'Karthik', 'Collecting luggage'],
-  ['sibling', 'Priya', 'Weekend visit'],
-  ['friend', 'Arun', 'Returning books'],
-  ['guardian', 'Selvam', 'Fee payment discussion'],
+  ['father', 'Ravi'],
+  ['mother', 'Latha'],
+  ['relative', 'Karthik'],
+  ['sibling', 'Priya'],
+  ['friend', 'Arun'],
+  ['guardian', 'Selvam'],
 ];
-const GIRL_PURPOSES = ['Weekend visit', 'Bringing clothes', 'Medical check-up', 'Family function'];
 const ID_TYPES = ['aadhaar', 'driving_licence', 'voter_id', 'college_id'];
 
 const housed = (knex, organisationId, gender) =>
@@ -196,10 +195,10 @@ async function cardFor(knex, org, student, index) {
   return { ...student, visitors: card.filter((p) => p.slot !== 'student') };
 }
 
-function visitRow({ org, student, visitor, visit, purpose, wardenId, guardId, index, now }) {
+function visitRow({ org, student, visitor, visit, wardenId, guardId, index, now }) {
   const at = (hours) =>
     hours === undefined ? null : new Date(now + hours * HOUR).toISOString().slice(0, 19).replace('T', ' ');
-  const reviewed = !['pending', 'cancelled'].includes(visit.status);
+  const reviewed = !visit.gate && !['pending', 'cancelled'].includes(visit.status);
   const entered = visit.inAt !== undefined;
   const girl = Boolean(visitor.id);
   return {
@@ -210,9 +209,6 @@ function visitRow({ org, student, visitor, visit, purpose, wardenId, guardId, in
     visitor_name: visitor.name,
     visitor_phone: encrypt(visitor.phone),
     relation: visitor.slot,
-    purpose,
-    expected_arrival: at(visit.from),
-    expected_departure: at(visit.to),
     status: visit.status,
     created_via: visit.gate ? 'security' : 'student',
     created_by: visit.gate ? guardId : student.userId,
@@ -260,7 +256,7 @@ async function forOrganisation(knex, org, passwordHash, now, more) {
   if (boys.length) {
     BOY_VISITS.forEach((visit, i) => {
       const student = boys[i % boys.length];
-      const [slot, first, purpose] = BOY_VISITORS[i % BOY_VISITORS.length];
+      const [slot, first] = BOY_VISITORS[i % BOY_VISITORS.length];
       const visitor = {
         slot,
         name: `${first} ${surname(student.name)}`,
@@ -272,7 +268,6 @@ async function forOrganisation(knex, org, passwordHash, now, more) {
           student,
           visitor,
           visit,
-          purpose,
           wardenId: wardens.male,
           guardId: guards[i % guards.length],
           index: i,
@@ -285,14 +280,12 @@ async function forOrganisation(knex, org, passwordHash, now, more) {
     GIRL_VISITS.forEach((visit, i) => {
       const student = girls[i % girls.length];
       const visitor = student.visitors[i % student.visitors.length];
-      const purpose = GIRL_PURPOSES[i % GIRL_PURPOSES.length];
       rows.push(
         visitRow({
           org,
           student,
           visitor,
           visit,
-          purpose,
           wardenId: wardens.female,
           guardId: guards[i % guards.length],
           index: i,

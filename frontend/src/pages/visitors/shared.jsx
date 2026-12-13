@@ -50,9 +50,6 @@ export function VisitorCell({ visit }) {
       <p className="text-xs text-gray-500">
         {labelize(visit.relation)} · {visit.visitorPhone}
       </p>
-      <p className="max-w-[16rem] truncate text-xs text-gray-400" title={visit.purpose}>
-        {visit.purpose}
-      </p>
     </div>
   );
 }
@@ -61,13 +58,15 @@ export function VisitTimes({ visit }) {
   return (
     <div className="whitespace-nowrap text-sm">
       <p>
-        <span className="text-gray-400">{visit.checkedInAt ? 'In ' : 'Arrives '}</span>
-        {formatDateTime(visit.checkedInAt || visit.expectedArrival)}
+        <span className="text-gray-400">{visit.checkedInAt ? 'In ' : 'Requested '}</span>
+        {formatDateTime(visit.checkedInAt || visit.createdAt)}
       </p>
-      <p>
-        <span className="text-gray-400">{visit.checkedOutAt ? 'Out ' : 'Until '}</span>
-        {formatDateTime(visit.checkedOutAt || visit.expectedDeparture)}
-      </p>
+      {visit.checkedOutAt && (
+        <p>
+          <span className="text-gray-400">Out </span>
+          {formatDateTime(visit.checkedOutAt)}
+        </p>
+      )}
     </div>
   );
 }

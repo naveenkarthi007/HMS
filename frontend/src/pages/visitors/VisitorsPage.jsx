@@ -136,7 +136,7 @@ export default function VisitorsPage({ today = false, requests = false }) {
         title={today ? 'Today’s visitors' : requests ? 'Visitor requests' : 'Visitor log'}
         description={
           today
-            ? 'Visits expected today, and anyone still inside.'
+            ? 'Approved visitors still to come, today’s visits, and anyone still inside.'
             : requests
               ? 'Visits waiting for your approval.'
               : 'Every visit, from request to check-out.'

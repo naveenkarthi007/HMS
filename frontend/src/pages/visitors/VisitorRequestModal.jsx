@@ -5,10 +5,10 @@ import { getFieldErrors } from '../../api/client';
 import { useCreateVisit, useMySmartCard, useStudentSearch } from '../../hooks/useVisitors';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
-import Input, { Textarea } from '../../components/ui/Input';
+import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import { CardPhoto, SLOT_LABELS } from '../../components/smartcard/SmartCard';
-import { labelize, localInputFromNow, localInputToIso } from '../../lib/format';
+import { labelize } from '../../lib/format';
 import { RELATIONS } from './shared';
 
 const blank = () => ({
@@ -16,9 +16,6 @@ const blank = () => ({
   visitorName: '',
   visitorPhone: '',
   relation: '',
-  purpose: '',
-  expectedArrival: localInputFromNow(0.25),
-  expectedDeparture: localInputFromNow(2.25),
 });
 
 /** Security picks whom the visitor has come to see. */
@@ -80,6 +77,45 @@ function StudentPicker({ student, onPick, error }) {
   );
 }
 
+/** Who may visit a girl: the people on her smart card, chosen by their photo. */
+function CardPersonPicker({ people, value, onChange, error }) {
+  return (
+    <fieldset className="sm:col-span-2" aria-describedby={error ? 'person-error' : undefined}>
+      <legend className="form-label">
+        Who is visiting <span className="text-red-500">*</span>
+      </legend>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {people.map((p) => (
+          <label
+            key={p.id}
+            className="flex min-w-0 cursor-pointer flex-col items-center rounded-xl border border-gray-200 p-3 text-center hover:border-gray-300 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50"
+          >
+            <input
+              type="radio"
+              name="personId"
+              className="sr-only"
+              value={String(p.id)}
+              checked={value === String(p.id)}
+              onChange={onChange}
+            />
+            <CardPhoto personId={p.id} alt={`${SLOT_LABELS[p.slot]}: ${p.name}`} className="h-36 w-28" />
+            <span className="mt-2 text-sm font-semibold text-gray-900">{SLOT_LABELS[p.slot]}</span>
+            <span className="w-full truncate text-sm text-gray-700" title={p.name}>
+              {p.name}
+            </span>
+            <span className="text-xs text-gray-500">{p.phone}</span>
+          </label>
+        ))}
+      </div>
+      {error && (
+        <p id="person-error" className="mt-1 text-xs text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
 /** Raises a visitor request: a student for themself, or Security for a student at the gate. */
 export default function VisitorRequestModal({ open, onClose, bySecurity = false, gender }) {
   const createMutation = useCreateVisit();
@@ -91,7 +127,6 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
   const girl = side === 'female';
   const { data: card } = useMySmartCard({ enabled: open && !bySecurity && girl });
   const people = (bySecurity ? student?.people : card?.people?.filter((p) => p.slot !== 'student')) ?? [];
-  const person = people.find((p) => String(p.id) === values.personId);
   const noCard = girl && (bySecurity ? !people.length : card && !people.length);
 
   useEffect(() => {
@@ -113,7 +148,6 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
       if (!/^[+0-9 ()-]{7,20}$/.test(values.visitorPhone.trim())) problems.visitorPhone = 'Enter a valid phone number';
       if (!values.relation) problems.relation = 'Choose the relation';
     }
-    if (values.purpose.trim().length < 3) problems.purpose = 'Give the purpose of the visit';
     setErrors(problems);
     if (Object.keys(problems).length) return;
     try {
@@ -122,11 +156,8 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
         ...(girl
           ? { personId: Number(values.personId) }
           : { visitorName: values.visitorName, visitorPhone: values.visitorPhone, relation: values.relation }),
-        purpose: values.purpose,
-        expectedArrival: localInputToIso(values.expectedArrival),
-        expectedDeparture: localInputToIso(values.expectedDeparture),
       });
-      toast.success('Request sent to the warden');
+      toast.success(bySecurity ? 'Request created. You can check the visitor in now.' : 'Request sent to the warden');
       onClose();
     } catch (err) {
       setErrors(getFieldErrors(err));
@@ -139,14 +170,18 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
       onClose={onClose}
       size="lg"
       title="New visitor request"
-      description="The warden approves it before the visitor can be checked in."
+      description={
+        bySecurity
+          ? 'No approval is needed. Check the visitor in once the request is created.'
+          : 'The warden approves it before the visitor can be checked in.'
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form="visit-form" loading={createMutation.isPending} disabled={Boolean(noCard)}>
-            Send request
+            {bySecurity ? 'Create request' : 'Send request'}
           </Button>
         </>
       }
@@ -174,27 +209,15 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
           </p>
         )}
         {girl && !noCard && (
-          <>
-            <Select
-              label="Who is visiting"
-              required
-              placeholder="Choose from the smart card"
-              className="sm:col-span-2"
-              options={people.map((p) => ({ value: String(p.id), label: `${SLOT_LABELS[p.slot]} – ${p.name}` }))}
-              value={values.personId}
-              onChange={set('personId')}
-              error={errors.personId}
-            />
-            {person && (
-              <div className="flex items-center gap-3 rounded-lg bg-gray-50 p-3 sm:col-span-2">
-                <CardPhoto personId={person.id} alt={person.name} className="h-20 w-16" />
-                <div className="text-sm">
-                  <p className="font-medium text-gray-900">{person.name}</p>
-                  <p className="text-gray-600">{person.phone}</p>
-                </div>
-              </div>
-            )}
-          </>
+          <CardPersonPicker
+            people={people}
+            value={values.personId}
+            onChange={(e) => {
+              set('personId')(e);
+              setErrors({});
+            }}
+            error={errors.personId}
+          />
         )}
         {side === 'male' && (
           <>
@@ -223,32 +246,6 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
             />
           </>
         )}
-        <Input
-          label="Arriving at"
-          type="datetime-local"
-          required
-          value={values.expectedArrival}
-          onChange={set('expectedArrival')}
-          error={errors.expectedArrival}
-        />
-        <Input
-          label="Leaving by"
-          type="datetime-local"
-          required
-          value={values.expectedDeparture}
-          onChange={set('expectedDeparture')}
-          error={errors.expectedDeparture}
-        />
-        <Textarea
-          label="Purpose"
-          required
-          rows={2}
-          maxLength={500}
-          className="sm:col-span-2"
-          value={values.purpose}
-          onChange={set('purpose')}
-          error={errors.purpose}
-        />
       </form>
     </Modal>
   );

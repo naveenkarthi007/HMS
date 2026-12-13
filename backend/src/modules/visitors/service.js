@@ -1,8 +1,8 @@
 /**
  * Visitor requests and the visitor log.
  *
- * A student raises a request (or Security raises it for them at the gate), the warden approves or rejects it,
- * and Security checks the visitor in and out. Girls' visitors must be a person on the approved smart card;
+ * A student raises a request and the warden approves or rejects it; one Security raises at the gate needs no
+ * approval. Security checks the visitor in and out. Girls' visitors must be a person on the approved smart card;
  * Security matches the face with the card photo. Boys' visitors are checked by ID (type and last 4 only).
  */
 const { pool, withTransaction } = require('../../config/db');
@@ -14,12 +14,16 @@ const { logAudit } = require('../audit/service');
 const { studentActiveRoomScope } = require('../hostels/service');
 const { currentPeople } = require('../smart-cards/service');
 
-/** Security may let an approved visitor in this long before the expected time. */
-const EARLY_CHECK_IN_MS = 2 * 60 * 60 * 1000;
+/** A request nobody has used after this many days can no longer be approved or checked in. */
+const REQUEST_VALID_DAYS = 7;
+/** A visitor still inside after this many hours is overstaying. */
+const MAX_VISIT_HOURS = 12;
 const OPEN_STATUSES = ['pending', 'approved', 'inside'];
 
-const EXPIRED = `(v.status IN ('pending', 'approved') AND v.expected_departure < UTC_TIMESTAMP())`;
-const OVERDUE = `(v.status = 'inside' AND v.expected_departure < UTC_TIMESTAMP())`;
+const EXPIRED = `(v.status IN ('pending', 'approved') AND v.created_at < NOW() - INTERVAL ${REQUEST_VALID_DAYS} DAY)`;
+const OVERDUE = `(v.status = 'inside' AND v.checked_in_at < UTC_TIMESTAMP() - INTERVAL ${MAX_VISIT_HOURS} HOUR)`;
+/** When something last happened at the gate, or when the visit was asked for. */
+const HAPPENED = 'COALESCE(v.checked_in_at, v.created_at)';
 
 const FROM = `
     FROM visitor_requests v
@@ -31,8 +35,7 @@ const FROM = `
     LEFT JOIN users ob ON ob.id = v.checked_out_by`;
 
 const SELECT = `
-  SELECT v.id, v.visitor_name AS visitorName, v.visitor_phone AS visitorPhone, v.relation, v.purpose,
-         v.expected_arrival AS expectedArrival, v.expected_departure AS expectedDeparture, v.status,
+  SELECT v.id, v.visitor_name AS visitorName, v.visitor_phone AS visitorPhone, v.relation, v.status,
          v.created_via AS createdVia, v.review_note AS reviewNote, v.reviewed_at AS reviewedAt,
          rv.name AS reviewedByName, v.id_type AS idType, v.id_last4 AS idLast4, v.face_verified AS faceVerified,
          v.checked_in_at AS checkedInAt, ib.name AS checkedInByName,
@@ -45,7 +48,6 @@ const SELECT = `
   ${FROM}`;
 
 const toSql = (date) => date.toISOString().slice(0, 19).replace('T', ' ');
-const parseSql = (value) => new Date(value);
 
 const normalise = (row) => ({
   ...row,
@@ -92,23 +94,24 @@ async function list(user, query) {
     const parts = [];
     const params = [];
     if (query.from) {
-      parts.push('v.expected_arrival >= ?');
+      parts.push(`${HAPPENED} >= ?`);
       params.push(query.from);
     }
     if (query.to) {
-      parts.push('v.expected_arrival < ?');
+      parts.push(`${HAPPENED} < ?`);
       params.push(query.to);
     }
-    // The gate's "today" list also keeps anyone still inside from an earlier day.
+    // The gate's "today" list also keeps approved visitors still to come, and anyone still inside from an earlier day.
     const range = parts.join(' AND ');
-    where.add(query.includeInside ? `((${range}) OR v.status = 'inside')` : `(${range})`, ...params);
+    const current = `v.status = 'inside' OR (v.status = 'approved' AND NOT ${EXPIRED})`;
+    where.add(query.includeInside ? `((${range}) OR ${current})` : `(${range})`, ...params);
   }
 
   const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total ${FROM} ${where.toSql()}`, where.params);
   const [rows] = await pool.query(
     `${SELECT} ${where.toSql()}
       ORDER BY FIELD(v.status, 'inside', 'pending', 'approved') = 0, FIELD(v.status, 'inside', 'pending', 'approved'),
-               v.expected_arrival DESC, v.id DESC
+               ${HAPPENED} DESC, v.id DESC
       LIMIT ? OFFSET ?`,
     [...where.params, pagination.limit, pagination.offset],
   );
@@ -146,19 +149,11 @@ async function visibleIds(user, ids) {
 }
 
 async function create(user, body) {
-  const now = Date.now();
-  // A few minutes of slack for "arriving now".
-  if (parseSql(`${body.expectedArrival}Z`).getTime() < now - 15 * 60 * 1000) {
-    throw fieldError('expectedArrival', 'Choose a time from now on');
-  }
-  if (parseSql(`${body.expectedArrival}Z`).getTime() > now + 30 * 86400 * 1000) {
-    throw fieldError('expectedArrival', 'A visit can be requested up to 30 days ahead');
-  }
   const bySecurity = user.role === 'security';
   if (bySecurity && !body.studentId) throw fieldError('studentId', 'Choose the student being visited');
 
   const id = await withTransaction(async (conn) => {
-    // The student row is locked so two requests sent at once cannot both pass the overlap check.
+    // The student row is locked so two requests sent at once cannot both pass the duplicate check.
     const [locked] = await conn.query(
       `SELECT s.id, u.gender FROM students s JOIN users u ON u.id = s.user_id
         WHERE ${bySecurity ? 's.id = ?' : 's.user_id = ?'} AND s.organisation_id = ? FOR UPDATE`,
@@ -188,20 +183,19 @@ async function create(user, body) {
       if (!visitor.relation) throw fieldError('relation', 'Choose the relation');
     }
 
-    const [overlaps] = await conn.query(
+    const [open] = await conn.query(
       `SELECT id FROM visitor_requests v
         WHERE student_id = ? AND visitor_name = ? AND status IN (?) AND NOT ${EXPIRED}
-          AND expected_arrival < ? AND expected_departure > ?
         LIMIT 1`,
-      [student.id, visitor.name, OPEN_STATUSES, body.expectedDeparture, body.expectedArrival],
+      [student.id, visitor.name, OPEN_STATUSES],
     );
-    if (overlaps.length) throw AppError.conflict('There is already a request for this visitor at this time');
+    if (open.length) throw AppError.conflict('There is already an open request for this visitor');
 
     const [result] = await conn.query(
       `INSERT INTO visitor_requests
-         (organisation_id, student_id, hostel_id, person_id, visitor_name, visitor_phone, relation, purpose,
-          expected_arrival, expected_departure, created_via, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (organisation_id, student_id, hostel_id, person_id, visitor_name, visitor_phone, relation,
+          status, created_via, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         user.organisationId,
         student.id,
@@ -210,9 +204,7 @@ async function create(user, body) {
         visitor.name,
         encrypt(visitor.phone),
         visitor.relation,
-        body.purpose,
-        body.expectedArrival,
-        body.expectedDeparture,
+        bySecurity ? 'approved' : 'pending',
         bySecurity ? 'security' : 'student',
         user.id,
       ],
@@ -250,7 +242,7 @@ async function review(user, id, { decision, note }) {
     [decision, note ?? null, user.id],
     (row) => {
       if (!sides.includes(row.gender)) throw AppError.forbidden('The warden approves visitor requests');
-      if (decision === 'approved' && row.isExpired) throw AppError.conflict('The time of this visit has passed');
+      if (decision === 'approved' && row.isExpired) throw AppError.conflict('This request has expired');
     },
   );
 }
@@ -275,10 +267,7 @@ async function checkIn(user, id, body) {
     "status = 'inside', id_type = ?, id_last4 = ?, face_verified = ?, checked_in_at = ?, checked_in_by = ?",
     [girl ? null : body.idType, girl ? null : body.idLast4.toUpperCase(), girl, toSql(new Date()), user.id],
     async (row, conn) => {
-      if (row.isExpired) throw AppError.conflict('The time of this visit has passed');
-      if (new Date(row.expectedArrival).getTime() - Date.now() > EARLY_CHECK_IN_MS) {
-        throw AppError.conflict('It is too early for this visit');
-      }
+      if (row.isExpired) throw AppError.conflict('This request has expired');
       if (girl) {
         const people = await currentPeople(row.studentId, conn);
         if (!people.some((p) => p.slot === row.relation && p.name === row.visitorName)) {

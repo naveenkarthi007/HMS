@@ -197,8 +197,7 @@ async function main() {
     })).id);
   const visit = await expectOnly('a visitor request (with Security)', 'visitor', [...boysStaff, security, boy], async () =>
     (await boy.must('POST', '/visitors', {
-      visitorName: 'Live Test', visitorPhone: '9000012345', relation: 'father', purpose: 'Family visit',
-      expectedArrival: hour(1), expectedDeparture: hour(3),
+      visitorName: 'Live Test', visitorPhone: '9000012345', relation: 'father',
     })).id);
   await expectOnly('its approval', 'visitor', [...boysStaff, security, boy], async () =>
     (await wardenM.must('POST', `/visitors/${visit}/review`, { decision: 'approved' })).id);
