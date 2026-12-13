@@ -17,8 +17,6 @@ const schema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
-// Never offered on a production build unless asked for (e.g. a demo server).
-const SHOW_DEMO_ACCOUNTS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true';
 const DEMO_PASSWORD = 'Password@123';
 const DEMO_ACCOUNTS = [
   { label: 'Super admin', email: 'super@hms.dev' },
@@ -156,43 +154,41 @@ export default function LoginPage() {
         </form>
 
         {/* Compact demo accounts toggle */}
-        {SHOW_DEMO_ACCOUNTS && (
-          <div className="mt-5 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={() => setDemoOpen((o) => !o)}
-              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
-              aria-expanded={demoOpen}
-            >
-              <span>Demo accounts</span>
-              <ChevronDown
-                className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${demoOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
+        <div className="mt-5 border-t border-slate-100 pt-4">
+          <button
+            type="button"
+            onClick={() => setDemoOpen((o) => !o)}
+            className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
+            aria-expanded={demoOpen}
+          >
+            <span>Demo accounts</span>
+            <ChevronDown
+              className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${demoOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
 
-            {demoOpen && (
-              <div className="mt-2 grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto no-scrollbar rounded-xl border border-slate-100 bg-slate-50/70 p-2">
-                {DEMO_ACCOUNTS.map((account) => {
-                  const active = currentEmail === account.email;
-                  return (
-                    <button
-                      key={account.email}
-                      type="button"
-                      onClick={() => fillDemo(account.email)}
-                      className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition ${
-                        active
-                          ? 'border-purple-400 bg-purple-50 text-purple-800'
-                          : 'border-slate-200/70 bg-white text-slate-700 hover:border-purple-300 hover:bg-purple-50/40'
-                      }`}
-                    >
-                      <span className="block truncate font-semibold">{account.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
+          {demoOpen && (
+            <div className="mt-2 grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto no-scrollbar rounded-xl border border-slate-100 bg-slate-50/70 p-2">
+              {DEMO_ACCOUNTS.map((account) => {
+                const active = currentEmail === account.email;
+                return (
+                  <button
+                    key={account.email}
+                    type="button"
+                    onClick={() => fillDemo(account.email)}
+                    className={`rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition ${
+                      active
+                        ? 'border-purple-400 bg-purple-50 text-purple-800'
+                        : 'border-slate-200/70 bg-white text-slate-700 hover:border-purple-300 hover:bg-purple-50/40'
+                    }`}
+                  >
+                    <span className="block truncate font-semibold">{account.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );
