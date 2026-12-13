@@ -16,7 +16,7 @@ function NavItems({ sections, collapsed, onNavigate }) {
             (collapsed ? (
               <div className="mx-auto mb-2.5 h-px w-6 bg-slate-200" />
             ) : (
-              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                 {section.title}
               </p>
             ))}
@@ -31,7 +31,7 @@ function NavItems({ sections, collapsed, onNavigate }) {
                   `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-all duration-150 ${
                     isActive
                       ? 'text-purple-700 font-semibold'
-                      : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                      : 'text-slate-900 hover:bg-slate-100/80 hover:text-slate-950'
                   } ${collapsed ? 'justify-center px-0' : ''}`
                 }
               >
@@ -39,7 +39,7 @@ function NavItems({ sections, collapsed, onNavigate }) {
                   <>
                     <Icon
                       className={`h-[18px] w-[18px] shrink-0 transition-colors ${
-                        isActive ? 'text-purple-600' : 'text-slate-400 group-hover:text-slate-600'
+                        isActive ? 'text-purple-700' : 'text-slate-700 group-hover:text-slate-900'
                       }`}
                       aria-hidden="true"
                     />

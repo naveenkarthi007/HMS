@@ -1,15 +1,15 @@
 import { Link } from 'react-router-dom';
 import {
   BedDouble,
-  CalendarCheck,
+  Building2,
   CalendarDays,
+  ChevronRight,
   ClipboardCheck,
   Footprints,
   Megaphone,
   MessageSquareWarning,
   Phone,
   Pin,
-  User,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -18,64 +18,18 @@ import { useNotices } from '../../hooks/useNotices';
 import { useComplaints } from '../../hooks/useComplaints';
 import { useLeaves } from '../../hooks/useLeaves';
 import { useOutings } from '../../hooks/useOutings';
-import { useAttendance } from '../../hooks/useAttendance';
 import { useApplications, useBookingStatus } from '../../hooks/useApplications';
 import { useMessMonth } from '../../hooks/useMess';
 import Card, { CardHeader } from '../../components/ui/Card';
 import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 import EmptyState from '../../components/ui/EmptyState';
-import { GenderBadge, StatusBadge } from '../../components/ui/Badge';
+import { StatusBadge } from '../../components/ui/Badge';
 import { Spinner } from '../../components/ui/Spinner';
-import { GlowAreaChart, PALETTE, ProgressRing } from '../../components/charts/GlowCharts';
-import { formatDate, formatDateTime, labelize, todayIso } from '../../lib/format';
+import { formatDate, formatDateTime, initials, labelize, todayIso } from '../../lib/format';
 import { MEALS } from '../../lib/constants';
 
 const countBy = (rows = [], key = 'status') =>
   rows.reduce((acc, row) => ({ ...acc, [row[key]]: (acc[row[key]] || 0) + 1 }), {});
-
-function Detail({ label, value }) {
-  return (
-    <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-gray-400">{label}</dt>
-      <dd className="mt-0.5 text-sm text-gray-900">{value || '—'}</dd>
-    </div>
-  );
-}
-
-/** A small card summarising one kind of request, with counts per status and a link. */
-function RequestSummary({ title, icon: Icon, to, counts, statuses, latest, color }) {
-  const total = Object.values(counts).reduce((s, n) => s + n, 0);
-  return (
-    <Card className="flex flex-col">
-      <div className="mb-4 flex items-center gap-3">
-        <span
-          className="flex h-10 w-10 items-center justify-center rounded-xl"
-          style={{ background: `${color.main}14`, color: color.main }}
-        >
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <div className="flex-1">
-          <p className="text-sm font-semibold text-gray-900">{title}</p>
-          <p className="text-xs text-gray-500">{total} in total</p>
-        </div>
-        <Link to={to} className="text-xs font-medium text-primary-600 hover:text-primary-700">
-          View all
-        </Link>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        {statuses.map((s) => (
-          <span
-            key={s}
-            className="inline-flex items-center gap-1.5 rounded-full border border-purple-100 bg-purple-50/60 px-2.5 py-1 text-xs text-slate-700"
-          >
-            {labelize(s)} <span className="font-semibold tabular-nums text-purple-900">{counts[s] || 0}</span>
-          </span>
-        ))}
-      </div>
-      {latest && <p className="mt-4 border-t border-gray-100 pt-3 text-xs text-gray-500">{latest}</p>}
-    </Card>
-  );
-}
 
 export default function StudentHomePage() {
   const { data: profile, isLoading } = useMyProfile();
@@ -83,7 +37,6 @@ export default function StudentHomePage() {
   const { data: complaints } = useComplaints({ limit: 100 });
   const { data: leaves } = useLeaves({ limit: 100 });
   const { data: outings } = useOutings({ limit: 100 });
-  const { data: attendance } = useAttendance({ limit: 100 });
   const { data: applications } = useApplications({ limit: 1 });
   const { data: bookingStatus } = useBookingStatus();
   const bookingOpen = bookingStatus?.open !== false;
@@ -99,17 +52,6 @@ export default function StudentHomePage() {
   }
 
   const room = profile.room;
-  const color = profile.gender === 'female' ? PALETTE.girls : PALETTE.boys;
-  const summary = attendance?.meta?.summary;
-  const marked = summary ? summary.present + summary.absent + summary.onLeave : 0;
-
-  // Attendance over the most recent marked days (oldest → newest), as a running present %.
-  const recent = [...(attendance?.data ?? [])].slice(0, 14).reverse();
-  let presentSoFar = 0;
-  const attendanceTrend = recent.map((a, i) => {
-    if (a.status === 'present') presentSoFar += 1;
-    return { day: formatDate(a.date).slice(0, 6), present: Math.round((presentSoFar / (i + 1)) * 100) };
-  });
 
   const complaintCounts = countBy(complaints?.data);
   const leaveCounts = countBy(leaves?.data);
@@ -120,62 +62,95 @@ export default function StudentHomePage() {
   const application = applications?.data?.[0];
   const todayMenu = mess?.menus?.find((m) => m.date === todayIso());
 
-  return (
-    <div className="space-y-6 p-4 sm:p-6">
-      <div className="flex flex-wrap justify-end gap-2">
-        {[
-          { to: '/student/mess', label: 'Mess menu', icon: UtensilsCrossed },
-          { to: '/student/outings', label: 'Outings', icon: Footprints },
-          { to: '/student/leaves', label: 'Leaves', icon: CalendarDays },
-          { to: '/student/complaints', label: 'Complaints', icon: MessageSquareWarning },
-        ].map(({ to, label, icon: QIcon }) => (
-          <Link
-            key={to}
-            to={to}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-purple-200 hover:bg-purple-50/60 hover:text-purple-700"
-          >
-            <QIcon className="h-3.5 w-3.5" aria-hidden="true" />
-            {label}
-          </Link>
-        ))}
-      </div>
+  const requestRows = [
+    {
+      title: 'Complaints',
+      icon: MessageSquareWarning,
+      to: '/student/complaints',
+      count: Object.values(complaintCounts).reduce((s, n) => s + n, 0),
+      sub: latestComplaint ? `${latestComplaint.title} · ${labelize(latestComplaint.status)}` : 'No complaints raised',
+      status: latestComplaint?.status,
+    },
+    {
+      title: 'Leave requests',
+      icon: CalendarDays,
+      to: '/student/leaves',
+      count: Object.values(leaveCounts).reduce((s, n) => s + n, 0),
+      sub: latestLeave
+        ? `${formatDate(latestLeave.fromDate)} – ${formatDate(latestLeave.toDate)}`
+        : 'No leave requests',
+      status: latestLeave?.status,
+    },
+    {
+      title: 'Outing',
+      icon: Footprints,
+      to: '/student/outings',
+      count: Object.values(outingCounts).reduce((s, n) => s + n, 0),
+      sub: latestOuting
+        ? `${latestOuting.destination} · ${formatDateTime(latestOuting.outAt)}`
+        : 'No outing requests',
+      status: latestOuting?.status,
+    },
+  ];
 
-      {/* Profile + room */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="relative overflow-hidden">
-          <div className="mb-5 flex items-center gap-3.5">
-            <span
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-soft-md"
-              style={{ background: `linear-gradient(135deg, ${color.main}, ${color.deep})` }}
-            >
-              <User className="h-6 w-6" />
+  return (
+    <div className="space-y-5 p-4 sm:p-6">
+      {/* My room + student strip */}
+      <Card padded={false} className="border-b border-slate-200/80 pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-purple-100 text-sm font-semibold text-purple-700">
+              {initials(profile.name)}
             </span>
-            <div className="min-w-0">
-              <p className="truncate text-base font-semibold tracking-tight text-slate-900">{profile.name}</p>
-              <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
-                <span className="font-mono">{profile.registerNo}</span> <GenderBadge gender={profile.gender} />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold tracking-tight text-slate-900">{profile.name}</h2>
+                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
+                  {profile.registerNo}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {profile.department} · Year {profile.year}
               </p>
             </div>
           </div>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-4">
-            <Detail label="Department" value={profile.department} />
-            <Detail label="Year" value={`Year ${profile.year}`} />
-            <Detail label="Date of birth" value={formatDate(profile.dateOfBirth)} />
-            <Detail label="Phone" value={profile.phone} />
-            <div className="col-span-2">
-              <Detail label="Email" value={profile.email} />
-            </div>
-            <Detail label="Guardian" value={profile.guardianName} />
-            <Detail label="Guardian phone" value={profile.guardianPhone} />
-            <div className="col-span-2">
-              <Detail label="Address" value={profile.address} />
-            </div>
-          </dl>
-        </Card>
 
-        <Card className="lg:col-span-2">
-          <CardHeader title="My room" description={room ? `Since ${formatDate(profile.allocatedOn)}` : undefined} />
-          {!room ? (
+          {room && (
+            <div className="flex flex-wrap items-center gap-5">
+              <div className="flex items-center gap-2.5">
+                <Building2 className="h-[18px] w-[18px] shrink-0 text-slate-700" aria-hidden="true" />
+                <span className="text-sm font-semibold text-slate-900">{room.hostelName}</span>
+                <span className="rounded-md bg-purple-50 px-2 py-0.5 text-xs font-semibold text-purple-700">
+                  Room {room.roomNumber}
+                </span>
+                <span className="hidden text-xs text-slate-500 sm:inline">
+                  Floor {room.floor} · {labelize(room.roomType)}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 border-l border-slate-200 pl-4">
+                <div className="flex items-center gap-1.5" aria-label={`${room.occupied} of ${room.capacity} beds occupied`}>
+                  {Array.from({ length: room.capacity }).map((_, idx) => {
+                    const filled = idx < room.occupied;
+                    return (
+                      <BedDouble
+                        key={idx}
+                        className={`h-[18px] w-[18px] ${filled ? 'text-purple-700' : 'text-slate-300'}`}
+                        aria-hidden="true"
+                      />
+                    );
+                  })}
+                </div>
+                <span className="text-xs font-semibold tabular-nums text-slate-700">
+                  {room.occupied}/{room.capacity}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!room ? (
+          <div className="py-6">
             <EmptyState
               icon={BedDouble}
               title="No room allocated yet"
@@ -194,187 +169,118 @@ export default function StudentHomePage() {
                 ) : null
               }
             />
-          ) : (
-            <div className="grid gap-6 sm:grid-cols-[auto,1fr]">
-              <ProgressRing
-                value={room.occupied}
-                total={room.capacity}
-                color={color}
-                label={`Room ${room.roomNumber}`}
-                sublabel={`${room.occupied}/${room.capacity} beds used`}
-              />
-              <div className="space-y-5">
-                <div>
-                  <p className="text-lg font-semibold text-gray-900">{room.hostelName}</p>
-                  <p className="text-sm text-gray-500">
-                    Room {room.roomNumber} · Floor {room.floor} · {labelize(room.roomType)} room
-                  </p>
-                </div>
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-                      <Users className="h-4 w-4" /> Roommates
-                    </p>
-                    {room.roommates.length === 0 ? (
-                      <p className="text-sm text-gray-500">You have the room to yourself.</p>
-                    ) : (
-                      <ul className="space-y-2">
-                        {room.roommates.map((m) => (
-                          <li key={m.id} className="text-sm">
-                            <p className="font-medium text-gray-800">{m.name}</p>
-                            <p className="text-xs text-gray-500">
-                              {m.department} · Year {m.year}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div>
-                    <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-                      <Phone className="h-4 w-4" /> Wardens
-                    </p>
-                    {room.wardens.length === 0 ? (
-                      <p className="text-sm text-gray-500">No warden assigned.</p>
-                    ) : (
-                      <ul className="space-y-2">
-                        {room.wardens.map((w) => (
-                          <li key={w.id} className="text-sm">
-                            <p className="font-medium text-gray-800">{w.name}</p>
-                            <p className="text-xs text-gray-500">{w.phone || w.email}</p>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Attendance */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card>
-          <CardHeader
-            title="Attendance"
-            description={`${marked} day${marked === 1 ? '' : 's'} marked`}
-            action={
-              <Link to="/student/attendance" className="text-xs font-medium text-primary-600 hover:text-primary-700">
-                View all
-              </Link>
-            }
-          />
-          <div className="flex flex-col items-center">
-            <ProgressRing
-              value={summary?.present ?? 0}
-              total={marked}
-              color={PALETTE.emerald}
-              size={132}
-              label="Present"
-            />
-            <div className="mt-4 flex gap-2 text-xs">
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">
-                Present {summary?.present ?? 0}
-              </span>
-              <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-700">Absent {summary?.absent ?? 0}</span>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-700">
-                On leave {summary?.onLeave ?? 0}
-              </span>
-            </div>
           </div>
-        </Card>
-        <Card className="lg:col-span-2">
-          <CardHeader title="Attendance trend" description="Running present % over your recent marked days" />
-          {attendanceTrend.length === 0 ? (
-            <EmptyState
-              icon={CalendarCheck}
-              title="No attendance yet"
-              description="Your warden hasn't marked attendance yet."
-            />
-          ) : (
-            <GlowAreaChart
-              data={attendanceTrend}
-              xKey="day"
-              height={220}
-              series={[{ key: 'present', label: 'Present %', color: PALETTE.emerald.main }]}
-            />
-          )}
-        </Card>
-      </div>
-
-      {/* Requests */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
-        <RequestSummary
-          title="Complaints"
-          icon={MessageSquareWarning}
-          to="/student/complaints"
-          color={PALETTE.rose}
-          counts={complaintCounts}
-          statuses={['open', 'in_progress', 'resolved', 'closed']}
-          latest={latestComplaint && `Latest: ${latestComplaint.title} (${labelize(latestComplaint.status)})`}
-        />
-        <RequestSummary
-          title="Leave requests"
-          icon={CalendarDays}
-          to="/student/leaves"
-          color={PALETTE.amber}
-          counts={leaveCounts}
-          statuses={['pending', 'approved', 'rejected']}
-          latest={
-            latestLeave &&
-            `Latest: ${formatDate(latestLeave.fromDate)} – ${formatDate(latestLeave.toDate)} (${labelize(latestLeave.status)})`
-          }
-        />
-        <RequestSummary
-          title="Outings"
-          icon={Footprints}
-          to="/student/outings"
-          color={PALETTE.indigo}
-          counts={outingCounts}
-          statuses={['pending', 'approved', 'out', 'returned']}
-          latest={
-            latestOuting &&
-            `Latest: ${latestOuting.destination}, ${formatDateTime(latestOuting.outAt)} (${labelize(latestOuting.status)})`
-          }
-        />
-        <Card className="flex flex-col">
-          <div className="mb-4 flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <ClipboardCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <div className="flex-1">
-              <p className="text-sm font-semibold text-gray-900">Hostel booking</p>
-              <p className="text-xs text-gray-500">First-year hostel application</p>
-            </div>
-          </div>
-          {application ? (
-            <div className="space-y-1 text-sm">
-              <StatusBadge status={application.status} />
-              <p className="text-gray-600">
-                {application.preferredHostelName || 'Any hostel'} · applied {formatDate(application.createdAt)}
+        ) : (
+          <div className="grid grid-cols-1 divide-y divide-slate-100 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <div className="py-4 sm:pr-6">
+              <p className="mb-3.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <Users className="h-4 w-4 text-slate-700" aria-hidden="true" /> Roommates ({room.roommates.length})
               </p>
-              {application.allocatedRoomNumber && (
-                <p className="text-emerald-700">
-                  Allocated {application.allocatedHostelName}, room {application.allocatedRoomNumber}
-                </p>
+              {room.roommates.length === 0 ? (
+                <p className="text-sm text-slate-500">You have the room to yourself.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {room.roommates.map((m) => (
+                    <li key={m.id} className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-purple-50 text-xs font-semibold text-purple-700">
+                        {initials(m.name)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900">{m.name}</p>
+                        <p className="truncate text-xs text-slate-500">
+                          {m.department} · Year {m.year}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
-          ) : (
-            <p className="text-sm text-gray-500">{room ? 'You already have a room.' : 'No application yet.'}</p>
-          )}
+
+            <div className="py-4 sm:pl-6">
+              <p className="mb-3.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <Phone className="h-4 w-4 text-slate-700" aria-hidden="true" /> Wardens ({room.wardens.length})
+              </p>
+              {room.wardens.length === 0 ? (
+                <p className="text-sm text-slate-500">No warden assigned.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {room.wardens.map((w) => (
+                    <li key={w.id} className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+                        {initials(w.name)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900">{w.name}</p>
+                        <p className="truncate text-xs text-slate-500">{w.phone || w.email}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {/* Requests & status + Upcoming meetings */}
+      <div className="grid grid-cols-1 gap-8 border-b border-slate-200/80 pb-6 lg:grid-cols-2">
+        <Card className="flex flex-col" padded={false}>
+          <div className="border-b border-slate-100 pb-3">
+            <h3 className="text-[15px] font-semibold tracking-tight text-slate-900">Requests &amp; status</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Your recent submissions</p>
+          </div>
+          <div className="flex-1 divide-y divide-slate-100">
+            {requestRows.map(({ title, icon: RIcon, to, count, sub, status }) => (
+              <Link
+                key={title}
+                to={to}
+                className="group flex items-center gap-3.5 py-3.5 transition-colors hover:bg-slate-50/70"
+              >
+                <RIcon
+                  className="h-[18px] w-[18px] shrink-0 text-slate-700 transition-colors group-hover:text-purple-700"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium text-slate-900">{title}</p>
+                    <span className="text-xs font-semibold tabular-nums text-slate-400">({count})</span>
+                  </div>
+                  <p className="truncate text-xs text-slate-500">{sub}</p>
+                </div>
+                {status && <StatusBadge status={status} />}
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-purple-500" />
+              </Link>
+            ))}
+
+            <div className="flex items-center gap-3.5 py-3.5">
+              <ClipboardCheck className="h-[18px] w-[18px] shrink-0 text-slate-700" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-slate-900">Hostel booking</p>
+                <p className="truncate text-xs text-slate-500">
+                  {application
+                    ? `${application.preferredHostelName || 'Any hostel'} · ${formatDate(application.createdAt)}`
+                    : room
+                      ? 'Room allocated'
+                      : 'No application yet'}
+                </p>
+              </div>
+              {application && <StatusBadge status={application.status} />}
+            </div>
+          </div>
         </Card>
+
+        <UpcomingMeetingsCard />
       </div>
 
       {/* Mess + notices */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <Card padded={false}>
           <CardHeader
             title="Today's mess menu"
             description={formatDate(todayIso())}
             action={
-              <Link to="/student/mess" className="text-xs font-medium text-primary-600 hover:text-primary-700">
+              <Link to="/student/mess" className="text-xs font-medium text-purple-600 hover:text-purple-700">
                 Full month
               </Link>
             }
@@ -384,35 +290,40 @@ export default function StudentHomePage() {
           ) : !todayMenu ? (
             <EmptyState icon={UtensilsCrossed} title="No menu for today" />
           ) : (
-            <dl className="grid grid-cols-2 gap-3">
+            <dl className="divide-y divide-slate-100">
               {MEALS.map((meal) => (
-                <div key={meal.key} className="rounded-xl bg-gray-50 p-3">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{meal.label}</dt>
-                  <dd className="mt-1 text-sm text-gray-900">{todayMenu[meal.key] || '—'}</dd>
+                <div key={meal.key} className="flex items-start gap-3 py-2.5 first:pt-0 last:pb-0">
+                  <span className="mt-0.5 inline-flex w-[18px] shrink-0 justify-center text-xs font-semibold text-slate-700">
+                    {meal.short}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <dt className="text-xs font-semibold text-slate-500">{meal.label}</dt>
+                    <dd className="text-sm text-slate-900">{todayMenu[meal.key] || '—'}</dd>
+                  </div>
                 </div>
               ))}
             </dl>
           )}
         </Card>
-        <Card>
+        <Card padded={false}>
           <CardHeader
             title="Latest notices"
             action={
-              <Link to="/student/notices" className="text-xs font-medium text-primary-600 hover:text-primary-700">
+              <Link to="/student/notices" className="text-xs font-medium text-purple-600 hover:text-purple-700">
                 View all
               </Link>
             }
           />
           {notices?.data?.length ? (
-            <ul className="space-y-4">
+            <ul className="divide-y divide-slate-100">
               {notices.data.map((n) => (
-                <li key={n.id}>
-                  <p className="flex items-center gap-1.5 text-sm font-medium text-gray-900">
-                    {n.isPinned && <Pin className="h-3.5 w-3.5 text-primary-600" aria-label="Pinned" />}
+                <li key={n.id} className="py-3 first:pt-0 last:pb-0">
+                  <p className="flex items-center gap-1.5 text-sm font-medium text-slate-900">
+                    {n.isPinned && <Pin className="h-3.5 w-3.5 text-purple-600" aria-label="Pinned" />}
                     {n.title}
                   </p>
-                  <p className="line-clamp-2 text-sm text-gray-500">{n.body}</p>
-                  <p className="mt-1 text-xs text-gray-400">{formatDate(n.createdAt)}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{n.body}</p>
+                  <p className="mt-1 text-[11px] text-slate-400">{formatDate(n.createdAt)}</p>
                 </li>
               ))}
             </ul>
@@ -421,8 +332,6 @@ export default function StudentHomePage() {
           )}
         </Card>
       </div>
-
-      <UpcomingMeetingsCard />
     </div>
   );
 }

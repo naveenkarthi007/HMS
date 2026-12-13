@@ -12,6 +12,7 @@ import OrgLogo from '../ui/OrgLogo';
 function routeTitle(pathname) {
   const seg = pathname.split('/').filter(Boolean).pop();
   if (!seg || seg === 'home') return 'Overview';
+  if (seg === 'outings') return 'Outing';
   return labelize(seg.replace(/-/g, '_'));
 }
 
@@ -69,9 +70,7 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile }) {
       </button>
 
       {(user?.organisation || org) && <OrgLogo org={user?.organisation || org} size="sm" className="lg:hidden" />}
-      <div className="hidden items-center gap-2 text-[13px] sm:flex">
-        <span className="text-slate-400">Portal</span>
-        <span className="text-slate-300">/</span>
+      <div className="hidden items-center text-[13px] sm:flex">
         <span className="font-medium text-slate-800">{routeTitle(pathname)}</span>
       </div>
       <div className="min-w-0 flex-1" />
