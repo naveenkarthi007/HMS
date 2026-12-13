@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, FileDown, Trash2, UtensilsCrossed } from 'lu
 import { useDeleteMenu, useMessMonth, useSaveMenu } from '../../hooks/useMess';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
-import Card, { PageHeader } from '../../components/ui/Card';
+import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Modal, { ConfirmDialog } from '../../components/ui/Modal';
 import { Textarea } from '../../components/ui/Input';
@@ -278,63 +278,46 @@ export default function MessPage() {
   const menusByDate = useMemo(() => Object.fromEntries((data?.menus ?? []).map((m) => [m.date, m])), [data]);
   const grid = useMemo(() => buildGrid(month), [month]);
   const today = todayIso();
-  const hostel = data?.hostel;
   const activeGender = data?.gender ?? requestedGender;
   const canSwitchSide = !isStudent && !access.managedGender;
   const canEdit = access.canHandle && Boolean(activeGender);
   const [y, m] = month.split('-').map(Number);
 
+  const toolbarActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      {isStudent ? (
+        <StudentMenuPdf month={month} gender={activeGender} />
+      ) : (
+        <ImportExportActions
+          exportPath={activeGender ? '/mess/export' : undefined}
+          exportParams={{ month, gender: activeGender }}
+          importKind="mess"
+          canImport={access.canHandle}
+        />
+      )}
+      {canSwitchSide && (
+        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="Hostel side">
+          {SIDE_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => setFilters({ gender: tab.value })}
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                activeGender === tab.value
+                  ? 'bg-primary-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div>
-      <PageHeader
-        title="Mess menu"
-        description={
-          isStudent
-            ? hostel
-              ? `Daily meals for ${sideLabel(activeGender).toLowerCase()} (${hostel.name}).`
-              : 'Your hostel mess menu.'
-            : canEdit
-              ? 'Click a day to set breakfast, lunch, snacks and dinner.'
-              : 'Daily meals for boys’ and girls’ hostels.'
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-3">
-            {isStudent ? (
-              <StudentMenuPdf month={month} gender={activeGender} />
-            ) : (
-              <ImportExportActions
-                exportPath={activeGender ? '/mess/export' : undefined}
-                exportParams={{ month, gender: activeGender }}
-                importKind="mess"
-                canImport={access.canHandle}
-              />
-            )}
-            {canSwitchSide && (
-              <div
-                className="inline-flex rounded-xl border border-gray-200 bg-white p-1"
-                role="group"
-                aria-label="Hostel side"
-              >
-                {SIDE_TABS.map((tab) => (
-                  <button
-                    key={tab.value}
-                    type="button"
-                    onClick={() => setFilters({ gender: tab.value })}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      activeGender === tab.value
-                        ? 'bg-primary-600 text-white shadow-sm'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        }
-      />
-
       {isStudent && !isLoading && !activeGender ? (
         <Card>
           <EmptyState
@@ -345,41 +328,44 @@ export default function MessPage() {
         </Card>
       ) : (
         <Card className="p-4 sm:p-6">
-          <div className="mb-5 flex items-center justify-between gap-3 border-b border-gray-100 pb-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-xl font-bold tracking-tight text-gray-900">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
                 {monthFormatter.format(new Date(y, m - 1, 1))}
               </h2>
               <button
                 type="button"
                 onClick={() => setFilters({ month: '' })}
-                className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200"
+                className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
               >
                 Today
               </button>
               {activeGender && (
-                <span className="flex items-center gap-2 text-sm text-gray-500">
+                <span className="flex items-center gap-2 text-xs text-slate-500 sm:text-sm">
                   {sideLabel(activeGender)} <GenderBadge gender={activeGender} />
                 </span>
               )}
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                size="icon"
-                aria-label="Previous month"
-                onClick={() => setFilters({ month: shiftMonth(month, -1) })}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="secondary"
-                size="icon"
-                aria-label="Next month"
-                onClick={() => setFilters({ month: shiftMonth(month, 1) })}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {toolbarActions}
+              <div className="flex gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label="Previous month"
+                  onClick={() => setFilters({ month: shiftMonth(month, -1) })}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="icon"
+                  aria-label="Next month"
+                  onClick={() => setFilters({ month: shiftMonth(month, 1) })}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
           </div>
 

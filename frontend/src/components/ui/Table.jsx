@@ -51,13 +51,13 @@ export default function Table({
 
   return (
     <div
-      className={`w-full min-w-0 max-w-full overflow-x-auto overflow-y-auto flex-1 min-h-0 ${maxHeight ?? 'max-h-[calc(100vh-17rem)]'} no-scrollbar overscroll-contain [-webkit-overflow-scrolling:touch] ${className}`}
+      className={`w-full min-w-0 max-w-full overflow-x-auto overflow-y-auto flex-1 min-h-0 ${maxHeight ?? 'max-h-[calc(100vh-10.5rem)]'} no-scrollbar overscroll-contain [-webkit-overflow-scrolling:touch] ${className}`}
     >
-      <table className="min-w-full divide-y divide-gray-200 text-sm">
-        <thead className="sticky top-0 z-10 bg-gray-50/95 backdrop-blur-sm shadow-[0_1px_0_0_rgba(0,0,0,0.06)]">
+      <table className="min-w-full divide-y divide-slate-200/80 text-[13px]">
+        <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-sm shadow-[0_1px_0_0_rgba(15,23,42,0.06)]">
           <tr>
             {selection && (
-              <th scope="col" className="w-10 bg-gray-50/95 px-4 py-3">
+              <th scope="col" className="w-10 bg-slate-50/95 px-3.5 py-2.5">
                 <input
                   type="checkbox"
                   className={tickBox}
@@ -75,7 +75,7 @@ export default function Table({
               <th
                 key={col.key}
                 scope="col"
-                className={`whitespace-nowrap px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500 bg-gray-50/95 ${col.headerClassName || ''}`}
+                className={`whitespace-nowrap px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 bg-slate-50/95 ${col.headerClassName || ''}`}
               >
                 {col.header}
               </th>
@@ -83,7 +83,7 @@ export default function Table({
           </tr>
         </thead>
         <tbody
-          className={`divide-y divide-gray-100 bg-white transition-opacity ${loading && rows.length ? 'opacity-60' : ''}`}
+          className={`divide-y divide-slate-100 bg-white transition-opacity ${loading && rows.length ? 'opacity-60' : ''}`}
         >
           {showSkeleton &&
             Array.from({ length: skeletonRows }).map((_, i) => (
@@ -107,12 +107,12 @@ export default function Table({
             <tr
               key={row[rowKey]}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`hover:bg-gray-50/70 ${onRowClick ? 'cursor-pointer' : ''} ${
-                selection?.ids.has(row[rowKey]) ? 'bg-primary-50/50' : ''
+              className={`transition-colors hover:bg-slate-50/80 ${onRowClick ? 'cursor-pointer' : ''} ${
+                selection?.ids.has(row[rowKey]) ? 'bg-purple-50/70' : ''
               }`}
             >
               {selection && (
-                <td className="w-10 px-4 py-3 align-middle" onClick={(e) => e.stopPropagation()}>
+                <td className="w-10 px-3.5 py-2.5 align-middle" onClick={(e) => e.stopPropagation()}>
                   <input
                     type="checkbox"
                     className={tickBox}
@@ -123,7 +123,7 @@ export default function Table({
                 </td>
               )}
               {columns.map((col) => (
-                <td key={col.key} className={`px-4 py-3 align-middle text-gray-700 ${col.className || ''}`}>
+                <td key={col.key} className={`px-3.5 py-2.5 align-middle text-slate-700 ${col.className || ''}`}>
                   {col.render ? col.render(row) : (row[col.key] ?? '—')}
                 </td>
               ))}

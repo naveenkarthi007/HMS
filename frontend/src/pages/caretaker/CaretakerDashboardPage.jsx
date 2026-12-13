@@ -1,17 +1,17 @@
+import { Link } from 'react-router-dom';
 import { BedDouble, ClipboardList, DoorOpen, MessageSquareWarning, UserCheck, Users, Wrench } from 'lucide-react';
 import { useSupportDashboard } from '../../hooks/useDashboard';
-import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import Card, { CardHeader } from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
 import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 import StatCard from '../../components/ui/StatCard';
 import Table from '../../components/ui/Table';
 import { StatusBadge } from '../../components/ui/Badge';
 import { formatDate, labelize } from '../../lib/format';
-import { useAuth } from '../../context/AuthContext';
 
 /** Caretaker home: rooms, residents and the complaints waiting to be handled. */
 export default function CaretakerDashboardPage() {
   const { data, isLoading } = useSupportDashboard();
-  const { user } = useAuth();
   const rooms = data?.rooms;
   const complaints = data?.complaints;
 
@@ -32,16 +32,20 @@ export default function CaretakerDashboardPage() {
   ];
 
   return (
-    <div>
-      <PageHeader
-        title="Caretaker dashboard"
-        description={
-          user?.assignmentSummary
-            ? `You look after: ${user.assignmentSummary}`
-            : 'No hostels, floors or rooms are assigned to you yet. Ask your organisation admin.'
-        }
-      />
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="p-4 sm:p-6">
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <Link to="/caretaker/rooms">
+          <Button variant="secondary" icon={DoorOpen}>
+            View rooms
+          </Button>
+        </Link>
+        <Link to="/caretaker/complaints">
+          <Button variant="primary" icon={MessageSquareWarning}>
+            Complaints
+          </Button>
+        </Link>
+      </div>
+      <div className="mb-6 grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-2 sm:divide-x xl:grid-cols-4 xl:divide-y-0">
         <StatCard
           label="Rooms"
           value={rooms?.total ?? 0}
@@ -49,6 +53,7 @@ export default function CaretakerDashboardPage() {
           icon={DoorOpen}
           loading={isLoading}
           to="/caretaker/rooms"
+          flat
         />
         <StatCard
           label="Beds available"
@@ -56,6 +61,7 @@ export default function CaretakerDashboardPage() {
           icon={BedDouble}
           tone="green"
           loading={isLoading}
+          flat
         />
         <StatCard
           label="Residents"
@@ -64,6 +70,7 @@ export default function CaretakerDashboardPage() {
           tone="blue"
           loading={isLoading}
           to="/caretaker/students"
+          flat
         />
         <StatCard
           label="Open complaints"
@@ -73,18 +80,27 @@ export default function CaretakerDashboardPage() {
           tone="red"
           loading={isLoading}
           to="/caretaker/complaints?status=open"
+          flat
         />
       </div>
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <StatCard
           label="Assigned to me"
           value={data?.assignedToMe ?? 0}
           icon={UserCheck}
           tone="indigo"
           loading={isLoading}
+          flat
         />
-        <StatCard label="Resolved" value={complaints?.resolved ?? 0} icon={Wrench} tone="green" loading={isLoading} />
-        <StatCard label="Closed" value={complaints?.closed ?? 0} icon={ClipboardList} tone="gray" loading={isLoading} />
+        <StatCard label="Resolved" value={complaints?.resolved ?? 0} icon={Wrench} tone="green" loading={isLoading} flat />
+        <StatCard
+          label="Closed"
+          value={complaints?.closed ?? 0}
+          icon={ClipboardList}
+          tone="gray"
+          loading={isLoading}
+          flat
+        />
       </div>
       <Card padded={false}>
         <div className="p-4 sm:p-6 sm:pb-0">

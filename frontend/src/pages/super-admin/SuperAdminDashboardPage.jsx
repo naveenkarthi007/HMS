@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useDashboardSummary, usePlatformOverview } from '../../hooks/useDashboard';
 import { usePlatformView } from '../../context/PlatformViewContext';
-import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import Card, { CardHeader } from '../../components/ui/Card';
 import StatCard from '../../components/ui/StatCard';
 import Button from '../../components/ui/Button';
 import Badge, { StatusBadge } from '../../components/ui/Badge';
@@ -465,25 +465,19 @@ export default function SuperAdminDashboardPage() {
   const gendersToShow = genderFilter ? [genderFilter] : ['male', 'female'];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Platform administration"
-        description="Full platform visibility across organisations, boys & girls hostels, students, and audit logs."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" icon={Download} onClick={() => setExportOpen(true)}>
-              Export
-            </Button>
-            <Link to="/super/audit-logs">
-              <Button variant="secondary" icon={History}>
-                Audit logs
-              </Button>
-            </Link>
-          </div>
-        }
-      />
+    <div className="space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Button variant="secondary" icon={Download} onClick={() => setExportOpen(true)}>
+          Export
+        </Button>
+        <Link to="/super/audit-logs">
+          <Button variant="primary" icon={History}>
+            Audit logs
+          </Button>
+        </Link>
+      </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-2 sm:divide-x xl:grid-cols-4 xl:divide-y-0">
         <StatCard
           label="Organisations"
           value={`${activeOrgs} / ${orgs.length}`}
@@ -491,6 +485,7 @@ export default function SuperAdminDashboardPage() {
           tone="indigo"
           hint="active / total"
           loading={isLoading}
+          flat
         />
         <StatCard
           label="Hostels & Rooms"
@@ -499,6 +494,7 @@ export default function SuperAdminDashboardPage() {
           tone="blue"
           hint={`${stats?.rooms ?? 0} rooms total`}
           loading={!stats}
+          flat
         />
         <StatCard
           label="Students"
@@ -507,6 +503,7 @@ export default function SuperAdminDashboardPage() {
           tone="green"
           hint={`${maleStudents} boys · ${femaleStudents} girls`}
           loading={isLoading}
+          flat
         />
         <StatCard
           label="Bed Occupancy"
@@ -515,6 +512,7 @@ export default function SuperAdminDashboardPage() {
           tone="yellow"
           hint={`${stats?.occupied ?? 0} of ${stats?.beds ?? 0} beds filled`}
           loading={!stats}
+          flat
         />
       </div>
 

@@ -24,7 +24,7 @@ import { leavesApi } from '../../api/leaves';
 import { outingsApi } from '../../api/outings';
 import { applicationsApi } from '../../api/applications';
 import { studentsApi } from '../../api/students';
-import Card, { PageHeader } from '../../components/ui/Card';
+import Card from '../../components/ui/Card';
 import Table from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -351,33 +351,31 @@ export default function DashboardDetailPage() {
   const columns = useMemo(() => getColumns(type), [type]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <Link to={dashboardPath}>
-          <Button variant="secondary" size="sm" icon={ArrowLeft}>
-            Back
-          </Button>
-        </Link>
-      </div>
-
-      <PageHeader
-        title={`${genderTitle}${meta.title}`}
-        description={`${filtered.length} ${filtered.length === 1 ? 'record' : 'records'} total`}
-        actions={
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+    <div>
+      <Card padded={false}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-white px-4 py-2.5">
+          <div className="flex items-center gap-3">
+            <Link to={dashboardPath}>
+              <Button variant="secondary" size="sm" icon={ArrowLeft}>
+                Back
+              </Button>
+            </Link>
+            <span className="text-xs font-medium text-slate-600">
+              {genderTitle}
+              {meta.title} · <span className="tabular-nums text-slate-500">{filtered.length}</span>
+            </span>
+          </div>
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search details..."
-              className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20"
+              className="form-control h-8 pl-8 pr-3 text-xs"
             />
           </div>
-        }
-      />
-
-      <Card padded={false}>
+        </div>
         <Table columns={columns} rows={pagedRows} loading={isLoading} emptyIcon={Icon} emptyTitle={meta.empty} />
         <Pagination
           meta={{ page: safePage, limit, total: filtered.length, totalPages }}

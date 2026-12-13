@@ -10,11 +10,11 @@ export default function OccupancyBar({ occupied = 0, capacity = 0, gender }) {
           ? 'bg-blue-500'
           : 'bg-primary-600';
   return (
-    <div className="flex min-w-[7rem] items-center gap-2">
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
+    <div className="flex min-w-[7.5rem] items-center gap-2.5">
+      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+        <div className={`h-full rounded-full transition-all duration-300 ${color}`} style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-12 text-right text-xs tabular-nums text-gray-500">
+      <span className="w-12 text-right text-xs font-medium tabular-nums text-slate-600">
         {occupied}/{capacity}
       </span>
     </div>

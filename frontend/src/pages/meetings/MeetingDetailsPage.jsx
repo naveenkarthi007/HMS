@@ -67,15 +67,15 @@ export default function MeetingDetailsPage() {
   const verification = m.requiresProof && VERIFICATION[m.reviewStatus];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link to={back} className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900">
-          <ArrowLeft className="h-4 w-4" /> Meetings
+    <div className="space-y-6 p-4 sm:p-6">
+      <div className="border-b border-slate-200/80 pb-4">
+        <Link to={back} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900">
+          <ArrowLeft className="h-3.5 w-3.5" /> Meetings
         </Link>
         <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight text-gray-900">{m.title}</h1>
+              <h1 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">{m.title}</h1>
               <MeetingStatus meeting={m} />
             </div>
             <MeetingTimeNotes meeting={m} />
@@ -85,7 +85,7 @@ export default function MeetingDetailsPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2" padded={false}>
           <CardHeader title="Details" />
           <div className="space-y-2">
             <Row icon={Clock}>
@@ -108,7 +108,7 @@ export default function MeetingDetailsPage() {
           )}
         </Card>
 
-        <Card>
+        <Card padded={false}>
           <CardHeader title={isStudent || m.isInvitee ? 'Your attendance' : 'Verification'} />
           {me ? (
             <div className="space-y-2 text-sm">
@@ -166,7 +166,7 @@ export default function MeetingDetailsPage() {
       </div>
 
       {m.canSeeAttendance && (
-        <Card>
+        <Card className="border-t border-slate-100 pt-6" padded={false}>
           <CardHeader
             title="Attendance report"
             description="Worked out from the Start and End OTPs each invited person entered."
@@ -176,7 +176,7 @@ export default function MeetingDetailsPage() {
       )}
 
       {m.canSeePhotos && (
-        <Card>
+        <Card className="border-t border-slate-100 pt-6" padded={false}>
           <CardHeader title={`Meeting photos (${m.photoCount})`} />
           <PhotoGallery meetingId={m.id} />
         </Card>

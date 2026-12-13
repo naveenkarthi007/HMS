@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import {
   BedDouble,
   BedSingle,
@@ -5,6 +6,7 @@ import {
   Building2,
   Cake,
   CalendarDays,
+  ChevronRight,
   ClipboardCheck,
   DoorOpen,
   Footprints,
@@ -16,11 +18,11 @@ import { useDashboardSummary } from '../../hooks/useDashboard';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
 import GenderFilter from '../../components/filters/GenderFilter';
-import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import Card, { CardHeader } from '../../components/ui/Card';
 import StatCard from '../../components/ui/StatCard';
 import EmptyState from '../../components/ui/EmptyState';
 import { Spinner } from '../../components/ui/Spinner';
-import { GlowAreaChart, GlowLineChart, LegendChips, PALETTE, ProgressRing } from '../../components/charts/GlowCharts';
+import { GlowAreaChart, GlowLineChart, LegendChips, PALETTE } from '../../components/charts/GlowCharts';
 import { formatDate, labelize } from '../../lib/format';
 import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 
@@ -31,17 +33,17 @@ const SECTIONS = {
     title: 'Boys hostels',
     short: 'Boys',
     color: PALETTE.boys,
-    tone: 'blue',
-    dot: 'bg-blue-500',
-    ring: 'ring-blue-100',
+    tone: 'indigo',
+    dot: 'bg-purple-600',
+    ring: 'ring-purple-200/80',
   },
   female: {
     title: 'Girls hostels',
     short: 'Girls',
     color: PALETTE.girls,
     tone: 'pink',
-    dot: 'bg-pink-500',
-    ring: 'ring-pink-100',
+    dot: 'bg-fuchsia-600',
+    ring: 'ring-fuchsia-200/80',
   },
 };
 
@@ -102,43 +104,37 @@ function UpcomingBirthdays({ birthdays = [], color }) {
 function BedTypes({ bedTypes, color }) {
   const totalBeds = bedTypes.reduce((sum, t) => sum + t.beds, 0);
   const totalVacant = bedTypes.reduce((sum, t) => sum + t.vacant, 0);
+  const chartData = bedTypes.map((t) => ({
+    name: ROOM_TYPE_LABEL[t.roomType] || t.roomType,
+    rooms: t.rooms,
+    beds: t.beds,
+    occupied: t.occupied,
+    vacant: t.vacant,
+  }));
   return (
     <Card>
       <CardHeader
         title="Beds by room type"
         description={`${totalBeds} beds in total · ${totalVacant} vacant`}
-        action={<LegendChips items={[{ label: 'Occupied share', color: color.main }]} />}
+        action={
+          <LegendChips
+            items={[
+              { label: 'Occupied', color: color.main },
+              { label: 'Vacant', color: PALETTE.emerald.main },
+            ]}
+          />
+        }
       />
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-        {bedTypes.map((t) => (
-          <div
-            key={t.roomType}
-            className="rounded-2xl border border-gray-100 bg-gradient-to-b from-white to-gray-50/60 p-4"
-          >
-            <ProgressRing
-              value={t.occupied}
-              total={t.beds}
-              color={color}
-              label={`${ROOM_TYPE_LABEL[t.roomType]} rooms`}
-              sublabel={`${t.rooms} room${t.rooms === 1 ? '' : 's'}`}
-            />
-            <dl className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
-              <div>
-                <dt className="text-gray-400">Beds</dt>
-                <dd className="text-base font-semibold tabular-nums text-gray-900">{t.beds}</dd>
-              </div>
-              <div>
-                <dt className="text-gray-400">Occupied</dt>
-                <dd className="text-base font-semibold tabular-nums text-gray-900">{t.occupied}</dd>
-              </div>
-              <div>
-                <dt className="text-gray-400">Vacant</dt>
-                <dd className="text-base font-semibold tabular-nums text-emerald-600">{t.vacant}</dd>
-              </div>
-            </dl>
-          </div>
-        ))}
-      </div>
+      <GlowAreaChart
+        data={chartData}
+        xKey="name"
+        height={240}
+        labelFor={(row) => `${row.name} rooms (${row.rooms} rooms · ${row.beds} beds)`}
+        series={[
+          { key: 'occupied', label: 'Occupied', color: color.main },
+          { key: 'vacant', label: 'Vacant', color: PALETTE.emerald.main },
+        ]}
+      />
     </Card>
   );
 }
@@ -149,23 +145,17 @@ function BedTypesSkeleton({ color }) {
       <CardHeader
         title="Beds by room type"
         description="Loading bed occupancy..."
-        action={<LegendChips items={[{ label: 'Occupied share', color: color.main }]} />}
+        action={
+          <LegendChips
+            items={[
+              { label: 'Occupied', color: color.main },
+              { label: 'Vacant', color: PALETTE.emerald.main },
+            ]}
+          />
+        }
       />
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="rounded-2xl border border-gray-100 bg-gradient-to-b from-white to-gray-50/60 p-4">
-            <div className="flex flex-col items-center text-center">
-              <div className="skeleton h-24 w-24 rounded-full sm:h-28 sm:w-28" />
-              <div className="skeleton mt-3 h-4 w-20" />
-              <div className="skeleton mt-1 h-3 w-14" />
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="skeleton h-8 w-full" />
-              <div className="skeleton h-8 w-full" />
-              <div className="skeleton h-8 w-full" />
-            </div>
-          </div>
-        ))}
+      <div className="flex h-[240px] w-full items-center justify-center">
+        <Spinner size="md" />
       </div>
     </Card>
   );
@@ -204,35 +194,29 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
   const complaintData = (data?.complaintsByStatus || []).map((c) => ({ ...c, label: labelize(c.status) }));
   const complaintsTotal = complaintData.reduce((sum, c) => sum + c.count, 0);
 
-  const cards = [
+  const capacityCards = [
     {
       label: 'Hostels',
       value: stats?.hostels,
       icon: Building,
       tone: section.tone,
+      hint: `${stats?.rooms ?? 0} total rooms`,
       to: `${dashboardPath}/details?type=hostels&gender=${gender}`,
     },
     {
-      label: 'Rooms',
-      value: stats?.rooms,
-      icon: DoorOpen,
-      tone: 'gray',
-      hint: `${stats?.maintenanceRooms ?? 0} under maintenance`,
-      to: `${dashboardPath}/details?type=rooms&gender=${gender}`,
-    },
-    {
-      label: 'Beds',
+      label: 'Total beds',
       value: stats?.beds,
       icon: BedDouble,
       tone: section.tone,
+      hint: `${stats?.maintenanceRooms ?? 0} rooms in maintenance`,
       to: `${dashboardPath}/details?type=beds&gender=${gender}`,
     },
     {
-      label: 'Occupied',
+      label: 'Occupied beds',
       value: stats?.occupied,
       icon: UserCheck,
       tone: 'green',
-      hint: `${stats?.occupancyRate ?? 0}% occupancy`,
+      hint: `${stats?.occupancyRate ?? 0}% occupancy rate`,
       to: `${dashboardPath}/details?type=occupied&gender=${gender}`,
     },
     {
@@ -240,13 +224,26 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
       value: stats?.available,
       icon: BedSingle,
       tone: 'yellow',
+      hint: `${stats?.students ?? 0} students total`,
       to: `${dashboardPath}/details?type=vacant&gender=${gender}`,
+    },
+  ];
+
+  const opsCards = [
+    {
+      label: 'Students',
+      value: stats?.students,
+      icon: Users,
+      tone: 'gray',
+      hint: `${stats?.allocatedStudents ?? 0} allocated`,
+      to: `${dashboardPath}/details?type=students&gender=${gender}`,
     },
     {
       label: 'Open complaints',
       value: stats?.openComplaints,
       icon: MessageSquareWarning,
       tone: 'red',
+      hint: 'Needs attention',
       to: `${dashboardPath}/details?type=complaints&gender=${gender}`,
     },
     {
@@ -254,6 +251,7 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
       value: stats?.pendingLeaves,
       icon: CalendarDays,
       tone: 'indigo',
+      hint: 'Awaiting review',
       to: `${dashboardPath}/details?type=leaves&gender=${gender}`,
     },
     {
@@ -261,7 +259,7 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
       value: stats?.studentsOut,
       icon: Footprints,
       tone: 'gray',
-      hint: `${stats?.pendingOutings ?? 0} outing requests pending`,
+      hint: `${stats?.pendingOutings ?? 0} requests pending`,
       to: `${dashboardPath}/details?type=outings&gender=${gender}`,
     },
     !hideApplications && {
@@ -269,55 +267,52 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
       value: stats?.pendingApplications,
       icon: ClipboardCheck,
       tone: 'indigo',
-      hint: 'first-year applications pending',
+      hint: 'First-year queue',
       to: `${dashboardPath}/details?type=applications&gender=${gender}`,
     },
-    {
-      label: 'Students',
-      value: stats?.students,
-      icon: Users,
+    hideApplications && {
+      label: 'Rooms',
+      value: stats?.rooms,
+      icon: DoorOpen,
       tone: 'gray',
-      hint: `${stats?.allocatedStudents ?? 0} with a room`,
-      to: `${dashboardPath}/details?type=students&gender=${gender}`,
+      hint: `${stats?.maintenanceRooms ?? 0} maintenance`,
+      to: `${dashboardPath}/details?type=rooms&gender=${gender}`,
     },
   ].filter(Boolean);
 
   return (
-    <section aria-labelledby={`section-${gender}`} className="space-y-6">
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3 shadow-soft ring-1 sm:px-5 ${section.ring}`}
-      >
+    <section aria-labelledby={`section-${gender}`} className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
         <div className="flex items-center gap-2.5 sm:gap-3">
           <span
-            className={`h-3 w-3 shrink-0 rounded-full ${section.dot}`}
-            style={{ boxShadow: `0 0 10px ${section.color.main}` }}
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${section.dot}`}
+            style={{ boxShadow: `0 0 8px ${section.color.main}` }}
           />
-          <h2 id={`section-${gender}`} className="text-base font-semibold text-gray-900 sm:text-lg">
+          <h2 id={`section-${gender}`} className="text-base font-semibold tracking-tight text-slate-900 sm:text-lg">
             {section.title}
           </h2>
           {loading && <Spinner size="sm" />}
         </div>
         {!loading && (
-          <span className="text-xs text-gray-500 sm:text-sm">
-            {stats.occupied} of {stats.beds} beds filled · {stats.available} vacant
-          </span>
+          <div className="flex items-center gap-2.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 text-xs font-medium text-slate-600 shadow-sm">
+            <span className="font-semibold tabular-nums text-purple-700">{stats.occupancyRate ?? 0}%</span>
+            <span>
+              {stats.occupied}/{stats.beds} beds filled · {stats.available} vacant
+            </span>
+          </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {cards.map((card) => (
-          <StatCard key={card.label} {...card} value={card.value ?? 0} loading={loading} />
+      {/* Tier 1: Primary Capacity Metric Strip */}
+      <div className="grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0">
+        {capacityCards.map((card) => (
+          <StatCard key={card.label} {...card} value={card.value ?? 0} loading={loading} flat />
         ))}
       </div>
 
-      {loading ? (
-        <BedTypesSkeleton color={section.color} />
-      ) : (
-        data && <BedTypes bedTypes={data.bedTypes || []} color={section.color} />
-      )}
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-        <div className="xl:col-span-3">
+      {/* Tier 2: Main Analytics (8 cols) + Operations Queue (4 cols) */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="xl:col-span-8">
           <ChartCard
             title="Occupancy by hostel"
             description="Occupied and vacant beds in each hostel"
@@ -343,7 +338,41 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
             />
           </ChartCard>
         </div>
-        <div className="xl:col-span-2">
+
+        <Card className="flex flex-col xl:col-span-4" padded={false}>
+          <div className="border-b border-slate-100 px-5 py-4">
+            <h3 className="text-[15px] font-semibold tracking-tight text-slate-900">Operations queue</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Live counts &amp; pending items</p>
+          </div>
+          <div className="flex-1 divide-y divide-slate-100">
+            {opsCards.map(({ label, value, icon: QIcon, hint, to }) => (
+              <Link
+                key={label}
+                to={to}
+                className="group flex items-center gap-3.5 px-5 py-3.5 transition-colors hover:bg-slate-50/80"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 transition-colors group-hover:bg-purple-50 group-hover:text-purple-600">
+                  <QIcon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium text-slate-800 group-hover:text-slate-900">{label}</p>
+                  {hint && <p className="truncate text-xs text-slate-500">{hint}</p>}
+                </div>
+                {loading ? (
+                  <div className="skeleton h-5 w-8" />
+                ) : (
+                  <span className="text-base font-semibold tabular-nums text-slate-900">{value ?? 0}</span>
+                )}
+                <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-purple-500" />
+              </Link>
+            ))}
+          </div>
+        </Card>
+      </div>
+
+      {/* Tier 3: Complaints (5 cols) + Beds by Room Type (7 cols) */}
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="xl:col-span-5">
           <ChartCard
             title="Complaints by status"
             description={`${complaintsTotal} complaint${complaintsTotal === 1 ? '' : 's'} in total`}
@@ -359,6 +388,13 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
               pointColor={(row) => STATUS_COLORS[row.status]}
             />
           </ChartCard>
+        </div>
+        <div className="xl:col-span-7">
+          {loading ? (
+            <BedTypesSkeleton color={section.color} />
+          ) : (
+            data && <BedTypes bedTypes={data.bedTypes || []} color={section.color} />
+          )}
         </div>
       </div>
 
@@ -392,8 +428,6 @@ function OrganisationsCard() {
  * picks which sections are shown. Hostel managers only ever see their own gender.
  */
 export default function DashboardPage({
-  title = 'Dashboard',
-  description = 'Occupancy, beds, complaints and requests — boys and girls shown separately.',
   showOrganisations = false,
   hideApplications = false,
   dashboardPath = '/admin/dashboard',
@@ -404,15 +438,12 @@ export default function DashboardPage({
   const genders = managedGender ? [managedGender] : filters.gender ? [filters.gender] : ['male', 'female'];
 
   return (
-    <div>
-      <PageHeader
-        title={title}
-        description={description}
-        actions={
-          !managedGender && <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender })} />
-        }
-      />
-      <UpcomingMeetingsCard className="mb-6" />
+    <div className="p-4 sm:p-6">
+      {!managedGender && (
+        <div className="mb-4 flex justify-end">
+          <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender })} />
+        </div>
+      )}
       {showOrganisations && (
         <div className="mb-6">
           <OrganisationsCard />
@@ -429,6 +460,7 @@ export default function DashboardPage({
           />
         ))}
       </div>
+      <UpcomingMeetingsCard className="mt-8" />
       {children}
     </div>
   );

@@ -1,42 +1,67 @@
 import { Link } from 'react-router-dom';
+import { ArrowUpRight } from 'lucide-react';
 
 const TONES = {
-  indigo: 'bg-primary-50 text-primary-600',
+  indigo: 'bg-purple-50 text-purple-600',
   blue: 'bg-blue-50 text-blue-600',
   pink: 'bg-pink-50 text-pink-600',
   green: 'bg-emerald-50 text-emerald-600',
   yellow: 'bg-amber-50 text-amber-600',
   red: 'bg-red-50 text-red-600',
-  gray: 'bg-gray-100 text-gray-600',
+  gray: 'bg-slate-100 text-slate-600',
 };
 
-export default function StatCard({ label, value, icon: Icon, tone = 'indigo', hint, loading = false, to, onClick }) {
+export default function StatCard({
+  label,
+  value,
+  icon: Icon,
+  tone = 'indigo',
+  hint,
+  loading = false,
+  to,
+  onClick,
+  flat = false,
+}) {
   const interactive = Boolean(to || onClick);
-  const className = `card flex items-center gap-3.5 p-4 sm:gap-4 sm:p-5 ${
+  const iconTone = TONES[tone] || TONES.indigo;
+  const base = flat
+    ? 'group flex flex-col justify-between gap-2.5 p-4 sm:p-5 bg-white'
+    : 'card group flex flex-col justify-between gap-2.5 p-4 sm:p-5';
+  const className = `${base} ${
     interactive
-      ? 'cursor-pointer transition hover:shadow-md hover:ring-1 hover:ring-primary-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500'
+      ? 'cursor-pointer transition-colors duration-150 hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500'
       : ''
   }`;
 
   const content = (
     <>
-      {Icon && (
-        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}>
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-gray-500 sm:text-sm">{label}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="truncate text-xs font-medium text-slate-500 sm:text-[13px]">{label}</p>
+        {Icon && (
+          <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md ${iconTone}`}>
+            <Icon className="h-4 w-4" aria-hidden="true" />
+          </div>
+        )}
+      </div>
+      <div>
         {loading ? (
           <>
-            <div className="skeleton mt-1 h-7 w-16" />
-            {hint && <div className="skeleton mt-1 h-3.5 w-24" />}
+            <div className="skeleton h-7 w-16" />
+            {hint && <div className="skeleton mt-1.5 h-3.5 w-24" />}
           </>
         ) : (
-          <>
-            <p className="text-xl font-semibold tabular-nums text-gray-900 sm:text-2xl">{value}</p>
-            {hint && <p className="truncate text-xs text-gray-500">{hint}</p>}
-          </>
+          <div className="flex items-baseline justify-between gap-2">
+            <div>
+              <p className="text-2xl font-bold tracking-tight tabular-nums text-slate-900">{value}</p>
+              {hint && <p className="mt-0.5 truncate text-xs text-slate-500">{hint}</p>}
+            </div>
+            {interactive && (
+              <ArrowUpRight
+                className="h-4 w-4 shrink-0 text-purple-500 opacity-0 transition-opacity group-hover:opacity-100"
+                aria-hidden="true"
+              />
+            )}
+          </div>
         )}
       </div>
     </>

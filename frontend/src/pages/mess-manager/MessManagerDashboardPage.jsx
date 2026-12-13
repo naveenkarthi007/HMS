@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Building, CalendarCheck, CalendarX, UtensilsCrossed } from 'lucide-react';
 import { useSupportDashboard } from '../../hooks/useDashboard';
 import { useAuth } from '../../context/AuthContext';
-import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import Card, { CardHeader } from '../../components/ui/Card';
 import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 import StatCard from '../../components/ui/StatCard';
 import Table from '../../components/ui/Table';
@@ -36,18 +36,16 @@ export default function MessManagerDashboardPage() {
   ];
 
   return (
-    <div>
-      <PageHeader
-        title="Mess manager dashboard"
-        description={`One shared menu for every ${sideLabel} hostel of your organisation.`}
-        actions={
-          <Link to="/mess-manager/mess">
-            <Button icon={UtensilsCrossed}>Edit mess menu</Button>
-          </Link>
-        }
-      />
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Hostels covered" value={totals?.hostels ?? 0} icon={Building} loading={isLoading} />
+    <div className="p-4 sm:p-6">
+      <div className="mb-4 flex justify-end">
+        <Link to="/mess-manager/mess">
+          <Button icon={UtensilsCrossed} variant="primary">
+            Edit mess menu
+          </Button>
+        </Link>
+      </div>
+      <div className="mb-6 grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <StatCard label="Hostels covered" value={totals?.hostels ?? 0} icon={Building} loading={isLoading} flat />
         <StatCard
           label="Menu set for today"
           value={totals ? (totals.hasToday ? 'Set' : 'Missing') : '—'}
@@ -55,6 +53,7 @@ export default function MessManagerDashboardPage() {
           tone={totals?.hasToday ? 'green' : 'red'}
           loading={isLoading}
           to="/mess-manager/mess"
+          flat
         />
         <StatCard
           label="Missing days, next week"
@@ -64,6 +63,7 @@ export default function MessManagerDashboardPage() {
           hint={`${totals?.daysThisMonth ?? 0} days planned this month`}
           loading={isLoading}
           to="/mess-manager/mess"
+          flat
         />
       </div>
       <Card padded={false}>

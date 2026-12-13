@@ -21,7 +21,7 @@ import { useOutings } from '../../hooks/useOutings';
 import { useAttendance } from '../../hooks/useAttendance';
 import { useApplications, useBookingStatus } from '../../hooks/useApplications';
 import { useMessMonth } from '../../hooks/useMess';
-import Card, { CardHeader, PageHeader } from '../../components/ui/Card';
+import Card, { CardHeader } from '../../components/ui/Card';
 import UpcomingMeetingsCard from '../meetings/UpcomingMeetingsCard';
 import EmptyState from '../../components/ui/EmptyState';
 import { GenderBadge, StatusBadge } from '../../components/ui/Badge';
@@ -66,9 +66,9 @@ function RequestSummary({ title, icon: Icon, to, counts, statuses, latest, color
         {statuses.map((s) => (
           <span
             key={s}
-            className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs text-gray-700"
+            className="inline-flex items-center gap-1.5 rounded-full border border-purple-100 bg-purple-50/60 px-2.5 py-1 text-xs text-slate-700"
           >
-            {labelize(s)} <span className="font-semibold tabular-nums text-gray-900">{counts[s] || 0}</span>
+            {labelize(s)} <span className="font-semibold tabular-nums text-purple-900">{counts[s] || 0}</span>
           </span>
         ))}
       </div>
@@ -121,30 +121,43 @@ export default function StudentHomePage() {
   const todayMenu = mess?.menus?.find((m) => m.date === todayIso());
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={`Hello, ${profile.name.split(' ')[0]}`}
-        description="Everything about your hostel life in one place."
-      />
+    <div className="space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap justify-end gap-2">
+        {[
+          { to: '/student/mess', label: 'Mess menu', icon: UtensilsCrossed },
+          { to: '/student/outings', label: 'Outings', icon: Footprints },
+          { to: '/student/leaves', label: 'Leaves', icon: CalendarDays },
+          { to: '/student/complaints', label: 'Complaints', icon: MessageSquareWarning },
+        ].map(({ to, label, icon: QIcon }) => (
+          <Link
+            key={to}
+            to={to}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-purple-200 hover:bg-purple-50/60 hover:text-purple-700"
+          >
+            <QIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            {label}
+          </Link>
+        ))}
+      </div>
 
       {/* Profile + room */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card>
-          <div className="mb-5 flex items-center gap-3">
+        <Card className="relative overflow-hidden">
+          <div className="mb-5 flex items-center gap-3.5">
             <span
-              className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-soft-lg"
-              style={{ background: `linear-gradient(135deg, ${color.soft}, ${color.deep})` }}
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-soft-md"
+              style={{ background: `linear-gradient(135deg, ${color.main}, ${color.deep})` }}
             >
               <User className="h-6 w-6" />
             </span>
             <div className="min-w-0">
-              <p className="truncate text-base font-semibold text-gray-900">{profile.name}</p>
-              <p className="flex items-center gap-2 text-xs text-gray-500">
-                {profile.registerNo} <GenderBadge gender={profile.gender} />
+              <p className="truncate text-base font-semibold tracking-tight text-slate-900">{profile.name}</p>
+              <p className="mt-0.5 flex items-center gap-2 text-xs text-slate-500">
+                <span className="font-mono">{profile.registerNo}</span> <GenderBadge gender={profile.gender} />
               </p>
             </div>
           </div>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-4">
             <Detail label="Department" value={profile.department} />
             <Detail label="Year" value={`Year ${profile.year}`} />
             <Detail label="Date of birth" value={formatDate(profile.dateOfBirth)} />
@@ -158,12 +171,6 @@ export default function StudentHomePage() {
               <Detail label="Address" value={profile.address} />
             </div>
           </dl>
-          <Link
-            to="/student/profile"
-            className="mt-5 inline-block text-sm font-medium text-primary-600 hover:text-primary-700"
-          >
-            Edit contact details
-          </Link>
         </Card>
 
         <Card className="lg:col-span-2">
@@ -246,8 +253,6 @@ export default function StudentHomePage() {
           )}
         </Card>
       </div>
-
-      <UpcomingMeetingsCard />
 
       {/* Attendance */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -416,6 +421,8 @@ export default function StudentHomePage() {
           )}
         </Card>
       </div>
+
+      <UpcomingMeetingsCard />
     </div>
   );
 }

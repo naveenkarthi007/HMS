@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Clock, Clock4, MapPin, StopCircle, UserRound, Users } from 'lucide-react';
 import Badge from '../../components/ui/Badge';
 import { useAuth } from '../../context/AuthContext';
@@ -77,10 +77,15 @@ export function MeetingTimeNotes({ meeting }) {
 
 export default function MeetingItem({ meeting, compact = false, actions = null }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const start = new Date(meeting.startsAt);
   const muted = meeting.isCancelled || meeting.isPast;
+  const detailsUrl = meetingPath(user?.role, meeting.id);
   return (
-    <div className="flex gap-4">
+    <div
+      onClick={() => navigate(detailsUrl)}
+      className="-m-2 flex cursor-pointer gap-4 rounded-lg p-2 transition-colors hover:bg-slate-50/80"
+    >
       <div
         className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-lg ${
           muted ? 'bg-gray-100 text-gray-500' : 'bg-primary-50 text-primary-700'
@@ -139,7 +144,11 @@ export default function MeetingItem({ meeting, compact = false, actions = null }
           <p className="mt-2 whitespace-pre-line text-sm text-gray-600">{meeting.agenda}</p>
         )}
       </div>
-      {actions && <div className="flex shrink-0 items-start gap-1">{actions}</div>}
+      {actions && (
+        <div className="flex shrink-0 items-start gap-1" onClick={(e) => e.stopPropagation()}>
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

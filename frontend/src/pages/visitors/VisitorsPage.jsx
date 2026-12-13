@@ -142,16 +142,16 @@ export default function VisitorsPage({ today = false, requests = false }) {
               : 'Every visit, from request to check-out.'
         }
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             {!today && !requests && (
               <ImportExportActions exportPath="/visitors/export" exportParams={{ ...filters, gender }} />
             )}
             {isSecurity && (
-              <Button icon={Plus} onClick={() => setRequestOpen(true)}>
+              <Button variant="primary" icon={Plus} onClick={() => setRequestOpen(true)}>
                 New request
               </Button>
             )}
-          </>
+          </div>
         }
       />
       <Card padded={false}>

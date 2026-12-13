@@ -36,15 +36,20 @@ export default function VisitorsLayout() {
   return (
     <>
       {tabs.length > 1 && (
-        <nav aria-label="Visitors" className="mb-4 flex w-fit max-w-full shrink-0 overflow-x-auto rounded-lg bg-gray-100 p-1">
+        <nav
+          aria-label="Visitors"
+          className="flex shrink-0 items-center gap-5 overflow-x-auto border-b border-slate-200/80 bg-white px-4"
+        >
           {tabs.map((tab) => (
             <NavLink
               key={tab.to}
               to={tab.to}
               end
               className={({ isActive }) =>
-                `whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ${
-                  isActive ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                `whitespace-nowrap border-b-2 py-2.5 text-[13px] font-medium transition-colors ${
+                  isActive
+                    ? 'border-purple-600 font-semibold text-purple-700'
+                    : 'border-transparent text-slate-500 hover:text-slate-900'
                 }`
               }
             >

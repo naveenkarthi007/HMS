@@ -1,5 +1,15 @@
 import { useId } from 'react';
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 
 /**
  * "Glow gradient" chart kit used by every graph in the app:
@@ -8,9 +18,9 @@ import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, T
  */
 
 export const PALETTE = {
-  boys: { main: '#3b82f6', soft: '#93c5fd', deep: '#1d4ed8' },
-  girls: { main: '#ec4899', soft: '#f9a8d4', deep: '#be185d' },
-  indigo: { main: '#6366f1', soft: '#a5b4fc', deep: '#4338ca' },
+  boys: { main: '#7c3aed', soft: '#c4b5fd', deep: '#5b21b6' },
+  girls: { main: '#db2777', soft: '#f9a8d4', deep: '#9d174d' },
+  indigo: { main: '#9333ea', soft: '#d8b4fe', deep: '#6b21a8' },
   emerald: { main: '#10b981', soft: '#6ee7b7', deep: '#047857' },
   amber: { main: '#f59e0b', soft: '#fcd34d', deep: '#b45309' },
   rose: { main: '#f43f5e', soft: '#fda4af', deep: '#be123c' },
@@ -58,46 +68,76 @@ export function LegendChips({ items }) {
   );
 }
 
-/** A glowing dot that sits on the curve. */
-function GlowDot({ cx, cy, stroke, index }) {
+/** A glowing ring node with value label that sits on the curve. */
+function GlowDot({ cx, cy, stroke, value, index }) {
   if (cx === undefined || cy === undefined) return null;
   return (
     <g key={index}>
-      <circle cx={cx} cy={cy} r={7} fill={stroke} opacity={0.15} />
-      <circle cx={cx} cy={cy} r={3.5} fill="#fff" stroke={stroke} strokeWidth={2} />
+      <circle cx={cx} cy={cy} r={10} fill={stroke} opacity={0.15} />
+      <circle cx={cx} cy={cy} r={5} fill="#fff" stroke={stroke} strokeWidth={2.5} />
+      {value !== undefined && (
+        <text
+          x={cx}
+          y={cy - 13}
+          textAnchor="middle"
+          fill="#334155"
+          fontSize={11}
+          fontWeight={600}
+          paintOrder="stroke"
+          stroke="#ffffff"
+          strokeWidth={3}
+          strokeLinejoin="round"
+        >
+          {value}
+        </text>
+      )}
     </g>
   );
 }
 
 /**
- * Smooth area graph. series: [{ key, label, color }]. Each series gets a gradient fill and glow.
+ * Smooth glowing curve graph matching GlowLineChart, with a rich gradient under-glow and value labels.
  */
 export function GlowAreaChart({ data, xKey, series, height = 260, labelFor }) {
   const uid = useId().replace(/:/g, '');
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 16, right: 12, left: -18, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 26, right: 24, left: -14, bottom: 4 }}>
           <defs>
             {series.map((s) => (
               <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={s.color} stopOpacity={0.45} />
-                <stop offset="60%" stopColor={s.color} stopOpacity={0.12} />
+                <stop offset="0%" stopColor={s.color} stopOpacity={0.26} />
+                <stop offset="55%" stopColor={s.color} stopOpacity={0.07} />
                 <stop offset="100%" stopColor={s.color} stopOpacity={0} />
               </linearGradient>
             ))}
             {series.map((s) => (
+              <linearGradient key={`stroke-${s.key}`} id={`${uid}-stroke-${s.key}`} x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor={s.color} stopOpacity={0.65} />
+                <stop offset="50%" stopColor={s.color} />
+                <stop offset="100%" stopColor={s.color} stopOpacity={0.65} />
+              </linearGradient>
+            ))}
+            {series.map((s) => (
               <filter key={`glow-${s.key}`} id={`${uid}-glow-${s.key}`} x="-20%" y="-50%" width="140%" height="200%">
-                <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor={s.color} floodOpacity="0.45" />
+                <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor={s.color} floodOpacity="0.4" />
               </filter>
             ))}
           </defs>
-          <CartesianGrid stroke="#e2e8f0" strokeDasharray="2 6" vertical={false} />
-          <XAxis dataKey={xKey} tick={axisTick} tickLine={false} axisLine={false} dy={6} />
+          <CartesianGrid stroke="#eef2f6" strokeDasharray="3 5" vertical={false} />
+          <XAxis
+            dataKey={xKey}
+            tick={axisTick}
+            tickLine={false}
+            axisLine={false}
+            padding={{ left: 28, right: 28 }}
+            dy={8}
+          />
           <YAxis allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} />
           <Tooltip
             content={<GlowTooltip labelFor={labelFor} />}
-            cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }}
+            cursor={{ stroke: '#cbd5e1', strokeWidth: 1.5, strokeDasharray: '4 4' }}
           />
           {series.map((s) => (
             <Area
@@ -105,12 +145,12 @@ export function GlowAreaChart({ data, xKey, series, height = 260, labelFor }) {
               type="monotone"
               dataKey={s.key}
               name={s.label}
-              stroke={s.color}
-              strokeWidth={3}
+              stroke={`url(#${uid}-stroke-${s.key})`}
+              strokeWidth={3.5}
               fill={`url(#${uid}-${s.key})`}
               style={{ filter: `url(#${uid}-glow-${s.key})` }}
               dot={<GlowDot stroke={s.color} />}
-              activeDot={{ r: 6, fill: s.color, stroke: '#fff', strokeWidth: 3 }}
+              activeDot={{ r: 7, fill: s.color, stroke: '#fff', strokeWidth: 3 }}
             />
           ))}
         </AreaChart>
@@ -122,38 +162,39 @@ export function GlowAreaChart({ data, xKey, series, height = 260, labelFor }) {
 /** Smooth glowing line; `pointColor(row)` colours each point individually. */
 export function GlowLineChart({ data, xKey, dataKey, label, color, pointColor, height = 240 }) {
   const uid = useId().replace(/:/g, '');
-  const Dot = ({ cx, cy, payload, index }) =>
-    cx === undefined ? null : (
-      <g key={index}>
-        <circle cx={cx} cy={cy} r={9} fill={pointColor ? pointColor(payload) : color} opacity={0.18} />
-        <circle cx={cx} cy={cy} r={4.5} fill={pointColor ? pointColor(payload) : color} stroke="#fff" strokeWidth={2} />
-      </g>
-    );
+  const Dot = ({ cx, cy, payload, value, index }) => {
+    if (cx === undefined || cy === undefined) return null;
+    const c = pointColor ? pointColor(payload) : color;
+    return <GlowDot key={index} cx={cx} cy={cy} stroke={c} value={value} index={index} />;
+  };
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 16, right: 20, left: -18, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 26, right: 24, left: -14, bottom: 4 }}>
           <defs>
             <linearGradient id={`${uid}-stroke`} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor={color} stopOpacity={0.55} />
+              <stop offset="0%" stopColor={color} stopOpacity={0.65} />
               <stop offset="50%" stopColor={color} />
-              <stop offset="100%" stopColor={color} stopOpacity={0.55} />
+              <stop offset="100%" stopColor={color} stopOpacity={0.65} />
             </linearGradient>
             <filter id={`${uid}-glow`} x="-20%" y="-50%" width="140%" height="200%">
-              <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor={color} floodOpacity="0.45" />
+              <feDropShadow dx="0" dy="6" stdDeviation="6" floodColor={color} floodOpacity="0.4" />
             </filter>
           </defs>
-          <CartesianGrid stroke="#e2e8f0" strokeDasharray="2 6" vertical={false} />
+          <CartesianGrid stroke="#eef2f6" strokeDasharray="3 5" vertical={false} />
           <XAxis
             dataKey={xKey}
             tick={axisTick}
             tickLine={false}
             axisLine={false}
-            padding={{ left: 24, right: 24 }}
-            dy={6}
+            padding={{ left: 28, right: 28 }}
+            dy={8}
           />
           <YAxis allowDecimals={false} tick={axisTick} tickLine={false} axisLine={false} />
-          <Tooltip content={<GlowTooltip />} cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }} />
+          <Tooltip
+            content={<GlowTooltip />}
+            cursor={{ stroke: '#cbd5e1', strokeWidth: 1.5, strokeDasharray: '4 4' }}
+          />
           <Line
             type="monotone"
             dataKey={dataKey}

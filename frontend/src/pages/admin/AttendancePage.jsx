@@ -5,11 +5,10 @@ import { useAttendance, useAttendanceSheet, useMarkAttendance } from '../../hook
 import { useHostelOptions } from '../../hooks/useHostels';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import { useAccess } from '../../hooks/useAccess';
-import { useAuth } from '../../context/AuthContext';
 import FilterBar, { FilterSelect } from '../../components/filters/FilterBar';
 import GenderFilter from '../../components/filters/GenderFilter';
 import SearchInput from '../../components/filters/SearchInput';
-import Card, { PageHeader } from '../../components/ui/Card';
+import Card from '../../components/ui/Card';
 import Table, { useRowSelection } from '../../components/ui/Table';
 import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
@@ -292,7 +291,6 @@ function AttendanceRecords({ filters, setFilters, resetFilters, selection }) {
 }
 
 export default function AttendancePage() {
-  const { user } = useAuth();
   const { canHandle } = useAccess();
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   // Platform view (read-only) only shows the records.
@@ -306,12 +304,25 @@ export default function AttendancePage() {
 
   return (
     <div>
-      <PageHeader
-        title="Attendance"
-        description={
-          user.role === 'warden' ? 'Daily roll call for your hostels.' : 'Daily roll call across all hostels.'
-        }
-        actions={
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-4">
+        <nav className="flex items-center gap-5 overflow-x-auto" aria-label="Attendance tabs">
+          {tabs.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setFilters({ tab: id, status: '', date: '', search: '' })}
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 py-2.5 text-[13px] font-medium transition-colors ${
+                tab === id
+                  ? 'border-purple-600 font-semibold text-purple-700'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="flex items-center gap-1.5 py-2 [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs">
           <ImportExportActions
             exportPath="/attendance/export"
             exportParams={filters}
@@ -319,22 +330,7 @@ export default function AttendancePage() {
             importKind="attendance"
             canImport={canHandle}
           />
-        }
-      />
-      <div className="mb-4 inline-flex rounded-lg bg-gray-200/70 p-1">
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => setFilters({ tab: id, status: '', date: '', search: '' })}
-            className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition ${
-              tab === id ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            <Icon className="h-4 w-4" />
-            {label}
-          </button>
-        ))}
+        </div>
       </div>
       {tab === 'mark' ? (
         <MarkAttendance filters={filters} setFilters={setFilters} />

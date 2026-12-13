@@ -27,12 +27,12 @@ const timeOf = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: 'num
 
 function Tile({ icon: Icon, label, value, tone }) {
   return (
-    <div className="rounded-lg border border-gray-200 p-3">
-      <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-        <Icon className={`h-4 w-4 ${tone}`} />
+    <div className="p-3.5">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+        <Icon className={`h-3.5 w-3.5 ${tone}`} />
         {label}
       </p>
-      <p className="mt-1 text-2xl font-semibold text-gray-900">{value}</p>
+      <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{value}</p>
     </div>
   );
 }
@@ -60,18 +60,18 @@ export default function AttendanceReport({ meetingId }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Tile icon={Users} label="Invited" value={summary.invited} tone="text-gray-500" />
+      <div className="grid grid-cols-2 divide-y divide-slate-100 border-y border-slate-100 bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <Tile icon={Users} label="Invited" value={summary.invited} tone="text-slate-500" />
         <Tile icon={CheckCircle2} label="Attended" value={summary.attended} tone="text-emerald-600" />
         <Tile icon={UserX} label="Not attended" value={summary.notAttended} tone="text-red-500" />
         <Tile icon={CircleDashed} label="Started only" value={summary.startedOnly} tone="text-amber-500" />
       </div>
-      <p className="text-xs text-gray-500">
+      <p className="text-xs text-slate-500">
         Attended = entered both the Start OTP and the End OTP. “Started only” people count as not attended.
       </p>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div role="tablist" aria-label="Attendance" className="inline-flex rounded-lg bg-gray-100 p-1">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div role="tablist" aria-label="Attendance" className="inline-flex h-8 items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 ring-1 ring-slate-200/70">
           {TABS.map((t) => (
             <button
               key={t.value}
@@ -79,23 +79,23 @@ export default function AttendanceReport({ meetingId }) {
               role="tab"
               aria-selected={tab === t.value}
               onClick={() => setTab(t.value)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-                tab === t.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
+              className={`h-7 rounded-md px-2.5 text-xs font-medium transition ${
+                tab === t.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {t.label}
             </button>
           ))}
         </div>
-        <label className="relative block sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+        <label className="relative block sm:w-56">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, roll no, room"
             aria-label="Search attendance"
-            className="form-control pl-9"
+            className="form-control h-8 pl-8 pr-3 text-xs"
           />
         </label>
       </div>

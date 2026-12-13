@@ -5,7 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCancelMeeting, useMeetingOptions, useMeetings } from '../../hooks/useMeetings';
 import { useUrlFilters } from '../../hooks/useUrlFilters';
 import SearchInput from '../../components/filters/SearchInput';
-import Card, { PageHeader } from '../../components/ui/Card';
+import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Pagination from '../../components/ui/Pagination';
 import EmptyState from '../../components/ui/EmptyState';
@@ -22,13 +22,6 @@ const TABS = [
   { value: 'upcoming', label: 'Upcoming' },
   { value: 'past', label: 'Past' },
 ];
-
-const DESCRIPTIONS = {
-  org_admin: 'Schedule meetings with hostel managers, wardens, mess managers and caretakers.',
-  boys_hostel_manager: 'Schedule meetings with wardens, mess managers and caretakers of the boys’ hostels.',
-  girls_hostel_manager: 'Schedule meetings with wardens, mess managers and caretakers of the girls’ hostels.',
-  warden: 'Schedule meetings with students of your hostels.',
-};
 
 /** Meetings for every role: organisers schedule, edit and cancel; everyone sees what they are invited to. */
 export default function MeetingsPage() {
@@ -62,11 +55,31 @@ export default function MeetingsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Meetings"
-        description={DESCRIPTIONS[user.role] || 'Meetings you are invited to.'}
-        actions={
-          <>
+      <Card padded={false}>
+        <div className="flex flex-col gap-2 border-b border-slate-100 bg-white px-4 py-2.5 lg:flex-row lg:flex-wrap lg:items-center">
+          <div role="tablist" aria-label="Meetings" className="inline-flex h-8 items-center gap-0.5 rounded-lg bg-slate-100 p-0.5 ring-1 ring-slate-200/70">
+            {tabs.map((tab) => (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={filters.when === tab.value}
+                onClick={() => setFilters({ when: tab.value })}
+                className={`h-7 rounded-md px-2.5 text-xs font-medium transition ${
+                  filters.when === tab.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <SearchInput
+            value={filters.search}
+            onChange={(search) => setFilters({ search })}
+            placeholder="Search title, place or agenda"
+            className="w-full lg:w-56"
+          />
+          <div className="flex flex-wrap items-center gap-1.5 lg:ml-auto [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs">
             {/* Students have no exports (only the mess menu PDF). */}
             {user.role !== 'student' && <ImportExportActions exportPath="/meetings/export" exportParams={filters} />}
             {isAdmin && (
@@ -79,34 +92,7 @@ export default function MeetingsPage() {
                 Schedule meeting
               </Button>
             )}
-          </>
-        }
-      />
-
-      <Card padded={false}>
-        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div role="tablist" aria-label="Meetings" className="inline-flex rounded-lg bg-gray-100 p-1">
-            {tabs.map((tab) => (
-              <button
-                key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={filters.when === tab.value}
-                onClick={() => setFilters({ when: tab.value })}
-                className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-                  filters.when === tab.value ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
           </div>
-          <SearchInput
-            value={filters.search}
-            onChange={(search) => setFilters({ search })}
-            placeholder="Search title, place or agenda"
-            className="w-full sm:w-72"
-          />
         </div>
 
         {isLoading ? (

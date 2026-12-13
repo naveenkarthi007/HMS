@@ -1,7 +1,9 @@
+import { useLayoutEffect, useRef } from 'react';
 import { RotateCcw } from 'lucide-react';
 import Button from '../ui/Button';
 import GenderFilter from './GenderFilter';
 import SearchInput from './SearchInput';
+import { useFilterBarSlot } from '../../context/FilterBarSlotContext';
 
 /**
  * Standard filter bar used by every list page:
@@ -16,24 +18,37 @@ export default function FilterBar({
   children,
 }) {
   const hasActive = Object.entries(filters).some(([key, value]) => !['page', 'limit'].includes(key) && value);
+  const actionsRef = useRef(null);
+  const { setSlot } = useFilterBarSlot();
+
+  useLayoutEffect(() => {
+    setSlot(actionsRef.current);
+    return () => setSlot(null);
+  }, [setSlot]);
 
   return (
-    <div className="flex flex-col gap-3 border-b border-gray-100 p-3 sm:p-4 lg:flex-row lg:flex-wrap lg:items-center">
+    <div className="flex flex-col gap-2 border-b border-slate-100 bg-white px-4 py-2.5 lg:flex-row lg:flex-wrap lg:items-center">
       {showGender && <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender })} />}
       <SearchInput
         value={filters.search || ''}
         onChange={(search) => setFilters({ search })}
         placeholder={searchPlaceholder}
-        className="w-full lg:w-64"
+        className="w-full lg:w-52"
       />
       {children && (
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 [&_select]:h-10 w-full sm:w-auto">{children}</div>
+        <div className="flex flex-wrap items-center gap-1.5 [&_select]:h-8 [&_select]:px-2.5 [&_select]:pr-7 [&_select]:text-xs w-full sm:w-auto">
+          {children}
+        </div>
       )}
       {hasActive && resetFilters && (
-        <Button variant="ghost" size="sm" icon={RotateCcw} onClick={resetFilters} className="self-start lg:ml-auto">
+        <Button variant="ghost" size="xs" icon={RotateCcw} onClick={resetFilters} className="self-start lg:self-center">
           Reset
         </Button>
       )}
+      <div
+        ref={actionsRef}
+        className="flex flex-wrap items-center gap-1.5 empty:hidden lg:ml-auto [&_button:not([role=switch])]:h-8 [&_button:not([role=switch])]:px-2.5 [&_button:not([role=switch])]:text-xs"
+      />
     </div>
   );
 }
@@ -45,7 +60,7 @@ export function FilterSelect({ value, onChange, options, allLabel, ariaLabel, cl
       value={value || ''}
       onChange={(e) => onChange(e.target.value)}
       aria-label={ariaLabel || allLabel}
-      className={`form-control h-10 w-full py-0 pr-8 sm:w-auto ${className}`}
+      className={`form-control h-8 w-full py-0 px-2.5 pr-7 text-xs sm:w-auto ${className}`}
     >
       <option value="">{allLabel}</option>
       {options.map((option) => (
