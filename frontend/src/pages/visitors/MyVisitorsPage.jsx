@@ -26,12 +26,14 @@ export default function MyVisitorsPage() {
   const [open, setOpen] = useState(false);
   const [cancelling, setCancelling] = useState(null);
   const hasRoom = Boolean(profile?.room);
+  // Visits need no approval any more; the column is only for requests from before that.
+  const showReview = data?.data?.some((v) => v.reviewedByName || v.status === 'pending');
 
   const columns = [
     { key: 'visitor', header: 'Visitor', render: (v) => <VisitorCell visit={v} /> },
     { key: 'times', header: 'Times', render: (v) => <VisitTimes visit={v} /> },
     { key: 'status', header: 'Status', render: (v) => <VisitStatus visit={v} /> },
-    {
+    showReview && {
       key: 'review',
       header: 'Warden',
       render: (v) =>
@@ -55,7 +57,7 @@ export default function MyVisitorsPage() {
           </Button>
         ) : null,
     },
-  ];
+  ].filter(Boolean);
 
   return (
     <ListPage>
@@ -63,7 +65,7 @@ export default function MyVisitorsPage() {
         title="My visitors"
         description={
           hasRoom || !profile
-            ? 'Tell your warden who is coming. Security checks them in at the gate.'
+            ? 'Add who is coming. No approval is needed; Security checks them in at the gate.'
             : 'You need a hostel room to receive visitors.'
         }
         actions={

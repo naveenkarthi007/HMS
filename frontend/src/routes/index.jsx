@@ -130,8 +130,8 @@ export default function AppRoutes() {
           <Route element={<RoleRoute roles={['warden']} />}>
             <Route path="/warden/dashboard" element={<WardenDashboardPage />} />
             <Route path="/warden/visitors" element={<VisitorsLayout />}>
-              <Route index element={<VisitorsPage key="requests" requests />} />
-              <Route path="log" element={<VisitorsPage key="log" />} />
+              <Route index element={<VisitorsPage />} />
+              <Route path="log" element={<Navigate to="/warden/visitors" replace />} />
               <Route path="smart-cards" element={<SmartCardApprovalsPage />} />
             </Route>
             <Route path="/warden/dashboard/details" element={<DashboardDetailPage />} />

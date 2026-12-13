@@ -125,7 +125,7 @@ Seed data per organisation: 1 org admin, 2 wardens, 2 male + 2 female hostels, 1
 | `super_admin` | Create / edit / deactivate organisations, create and (de)activate org admins, platform overview (per-organisation stats, users by role, recent activity), audit logs, and **platform view**: open any organisation via the switcher and work in it with org-admin rights |
 | `org_admin` | Hostels, rooms, wardens (and their hostel assignments), hostel managers (boys/girls), students (incl. CSV import), first-year hostel applications, allocations, mess menu, outings, complaints, leaves, attendance, notices, dashboard — for one organisation |
 | `boys_hostel_manager` / `girls_hostel_manager` | Same permissions as `org_admin` (except managing hostel managers), strictly scoped to male (boys) or female (girls) hostels, students, wardens, and operations |
-| `warden` | Only their assigned hostels: view residents, mark attendance, approve/reject leaves, approve outings and mark students out / back, handle complaints, set the mess menu, publish notices for their hostels, dashboard |
+| `warden` | Only their assigned hostels: view residents, mark attendance, approve/reject leaves, mark students out / back for outings (outings and visitors need no approval), handle complaints, set the mess menu, publish notices for their hostels, dashboard |
 | `student` | View own room, roommates and wardens, book a hostel (first-year only), see the mess menu, request outings, raise complaints, apply for / cancel leave, read notices, view attendance, edit contact details. Passwords are managed by the hostel office (a student only sets their own at the first sign-in) |
 
 Role-based routing on the frontend (`RoleRoute`), and every API route checks role **and** organisation (`authorize` + organisation-scoped SQL in services).
@@ -174,7 +174,7 @@ Base path: **`/api/v1`** (behind the production proxy, and in the Vite dev serve
 | `/applications/:id/cancel` | POST | student |
 | `/applications/:id/review` | POST `{ decision: approved, roomId, startDate }` or `{ decision: rejected, note }` | org_admin |
 | `/outings` (`/:id`) | GET · POST | all · student (with a room, up to 24 h) |
-| `/outings/:id/review`, `/check-out`, `/check-in` | POST | org_admin, warden |
+| `/outings/:id/check-out`, `/check-in` | POST | org_admin, warden (a new outing is approved at once; `/review` is only for older pending ones) |
 | `/outings/:id/cancel` | POST | student |
 
 **Platform view.** On organisation routes a super admin sends `X-Organisation-Id: <id>` and is handled exactly like that organisation's admin (reads and writes; audit logs record the super admin). Without the header those routes answer `400 ORGANISATION_REQUIRED`; an unknown id answers `404`. The header is ignored for every other role.

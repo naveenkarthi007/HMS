@@ -150,6 +150,7 @@ export default function OutingsPage() {
       className: 'text-right',
       render: (o) => {
         if (!access.canHandle) return null;
+        // Only requests made while outings still needed approval.
         if (o.status === 'pending') {
           return (
             <div className="flex justify-end gap-1">
@@ -212,7 +213,7 @@ export default function OutingsPage() {
         title="Outings"
         description={
           access.isWarden
-            ? 'Short outings of residents in your hostels: approve, mark out and mark returned.'
+            ? 'Short outings of residents in your hostels. No approval is needed: mark them out and back.'
             : 'Outing requests across all hostels.'
         }
         actions={

@@ -406,6 +406,7 @@ async function main() {
       data(asked).relation === "father",
     details(asked),
   );
+  check("no approval is needed", data(asked).status === "approved");
   const v1 = data(asked).id;
   check(
     "a second open request for the same visitor is refused",
@@ -419,18 +420,13 @@ async function main() {
     (await decide(wardenM, v1)).status === 404,
   );
   check(
-    "girls manager cannot approve while wardens are on",
-    (await decide(managerF, v1)).status === 403,
+    "nor for the girls manager",
+    (await decide(managerF, v1)).status === 409,
   );
   check("security cannot approve", (await decide(security, v1)).status === 403);
   check(
-    "security cannot check in before approval",
-    (await security.post(`/visitors/${v1}/check-in`, { faceVerified: true }))
-      .status === 409,
-  );
-  check(
-    "warden approves",
-    data(await decide(wardenF, v1))?.status === "approved",
+    "there is nothing for the warden to decide",
+    (await decide(wardenF, v1)).status === 409,
   );
   check(
     "check-in needs the face check",
@@ -473,10 +469,7 @@ async function main() {
     "girls warden cannot see it",
     (await decide(wardenF, v2)).status === 404,
   );
-  check(
-    "boys warden approves",
-    data(await decide(wardenM, v2))?.status === "approved",
-  );
+  check("nor an approval", data(asked2).status === "approved");
   check(
     "check-in needs an ID",
     (await security.post(`/visitors/${v2}/check-in`, { faceVerified: true }))
@@ -556,15 +549,14 @@ async function main() {
       }),
     )?.status === "inside",
   );
-  const refused = data(
+  const dropped = data(
     await boy.post("/visitors", visit({ ...boyBody, visitorName: "Not Today" })),
   );
-  check("a student's own request still waits", refused?.status === "pending");
-  await decide(wardenM, refused.id, "rejected");
+  await boy.post(`/visitors/${dropped.id}/cancel`);
   check(
-    "a rejected visit cannot check in",
+    "a cancelled visit cannot check in",
     (
-      await security.post(`/visitors/${refused.id}/check-in`, {
+      await security.post(`/visitors/${dropped.id}/check-in`, {
         idType: "voter_id",
         idLast4: "AB12",
       })

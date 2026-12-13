@@ -82,6 +82,7 @@ async function visibleIds(user, ids) {
   return rows.map((r) => r.id);
 }
 
+/** An outing needs no approval: it is approved as soon as the student asks, and staff only mark it out and back. */
 async function create(user, body) {
   // Allow a few minutes of clock skew for "leaving now".
   const earliest = new Date(Date.now() - 15 * 60 * 1000).toISOString().slice(0, 19).replace('T', ' ');
@@ -119,8 +120,9 @@ async function create(user, body) {
     }
 
     const [result] = await conn.query(
-      `INSERT INTO outing_requests (organisation_id, student_id, hostel_id, destination, reason, out_at, expected_return_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO outing_requests (organisation_id, student_id, hostel_id, destination, reason, out_at, expected_return_at,
+                                    status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'approved')`,
       [user.organisationId, student.student_id, student.hostel_id, body.destination, body.reason, body.outAt, body.expectedReturnAt],
     );
     await logAudit(
@@ -163,6 +165,7 @@ async function transition(user, id, from, to, extraSql = '', extraParams = []) {
   return getById(user, id);
 }
 
+/** Only for requests made while outings still needed approval. */
 const review = (user, id, { status, note }) =>
   transition(user, id, ['pending'], status, ', review_note = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP', [
     note ?? null,

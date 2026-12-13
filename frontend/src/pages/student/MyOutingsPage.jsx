@@ -65,7 +65,7 @@ function NewOutingModal({ open, onClose }) {
         outAt: localInputToIso(values.outAt),
         expectedReturnAt: localInputToIso(values.expectedReturnAt),
       });
-      toast.success('Outing request sent to your warden');
+      toast.success('Outing added. Have a safe trip!');
       onClose();
     } catch (err) {
       applyServerErrors(err, setError);
@@ -76,15 +76,15 @@ function NewOutingModal({ open, onClose }) {
     <Modal
       open={open}
       onClose={onClose}
-      title="Request an outing"
-      description={`For short trips out of the hostel (up to ${MAX_HOURS} hours). For longer, apply for leave.`}
+      title="Add an outing"
+      description={`For short trips out of the hostel (up to ${MAX_HOURS} hours). No approval is needed. For longer, apply for leave.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" form="outing-form" loading={isSubmitting}>
-            Send request
+            Add outing
           </Button>
         </>
       }
@@ -133,6 +133,8 @@ export default function MyOutingsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [cancelling, setCancelling] = useState(null);
   const hasRoom = Boolean(profile?.room);
+  // Outings need no approval any more; the column is only for requests from before that.
+  const showReview = data?.data?.some((o) => o.reviewedByName || o.status === 'pending');
 
   const columns = [
     {
@@ -147,7 +149,7 @@ export default function MyOutingsPage() {
     },
     { key: 'times', header: 'Times', render: (o) => <OutingTimes outing={o} /> },
     { key: 'status', header: 'Status', render: (o) => <OutingStatus outing={o} /> },
-    {
+    showReview && {
       key: 'review',
       header: 'Warden',
       render: (o) =>
@@ -157,7 +159,7 @@ export default function MyOutingsPage() {
             {o.reviewNote && <p className="truncate text-xs text-gray-500">{o.reviewNote}</p>}
           </div>
         ) : (
-          <span className="text-gray-400">Awaiting review</span>
+          <span className="text-gray-400">{o.status === 'pending' ? 'Awaiting review' : '—'}</span>
         ),
     },
     {
@@ -171,7 +173,7 @@ export default function MyOutingsPage() {
           </Button>
         ) : null,
     },
-  ];
+  ].filter(Boolean);
 
   return (
     <ListPage>
@@ -179,18 +181,18 @@ export default function MyOutingsPage() {
         title="My outings"
         description={
           hasRoom || !profile
-            ? 'Ask your warden before going out of the hostel.'
-            : 'You need a hostel room to request outings.'
+            ? 'Add your outing before you leave the hostel. No approval is needed.'
+            : 'You need a hostel room to add outings.'
         }
         actions={
           <>
             <Button icon={Plus} onClick={() => setCreateOpen(true)} disabled={!hasRoom}>
-              Request outing
+              Add outing
             </Button>
           </>
         }
       />
-      {profile && !hasRoom && <Notice>You need a hostel room before you can request an outing.</Notice>}
+      {profile && !hasRoom && <Notice>You need a hostel room before you can add an outing.</Notice>}
       <ListCard>
         <FilterBar
           filters={filters}
@@ -212,7 +214,7 @@ export default function MyOutingsPage() {
           loading={isLoading || isFetching}
           emptyIcon={Footprints}
           emptyTitle="No outings yet"
-          emptyDescription="Your outing requests will appear here."
+          emptyDescription="Your outings will appear here."
         />
         <Pagination meta={data?.meta} onPageChange={(page) => setFilters({ page })} />
       </ListCard>

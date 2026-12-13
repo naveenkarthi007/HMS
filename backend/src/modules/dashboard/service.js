@@ -98,8 +98,7 @@ async function summary(user, query) {
   );
 
   const [[outingStats]] = await pool.query(
-    `SELECT COALESCE(SUM(o.status = 'pending'), 0) AS pendingOutings,
-            COALESCE(SUM(o.status = 'out'), 0) AS studentsOut
+    `SELECT COALESCE(SUM(o.status = 'out'), 0) AS studentsOut
        FROM outing_requests o JOIN students s ON s.id = o.student_id JOIN hostels h ON h.id = o.hostel_id ${arSql}`,
     arParams,
   );
@@ -234,7 +233,6 @@ async function summary(user, query) {
       occupancyRate: hostelStats.beds ? Math.round((hostelStats.occupied / hostelStats.beds) * 100) : 0,
       openComplaints: complaintStats.openComplaints,
       pendingLeaves: leaveStats.pendingLeaves,
-      pendingOutings: outingStats.pendingOutings,
       studentsOut: outingStats.studentsOut,
       pendingApplications: user.role === 'warden' ? 0 : applicationStats.pendingApplications,
       students: studentStats.students,

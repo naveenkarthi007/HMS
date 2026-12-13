@@ -157,7 +157,7 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
           ? { personId: Number(values.personId) }
           : { visitorName: values.visitorName, visitorPhone: values.visitorPhone, relation: values.relation }),
       });
-      toast.success(bySecurity ? 'Request created. You can check the visitor in now.' : 'Request sent to the warden');
+      toast.success(bySecurity ? 'Request created. You can check the visitor in now.' : 'Visitor added. Security will check them in.');
       onClose();
     } catch (err) {
       setErrors(getFieldErrors(err));
@@ -173,7 +173,7 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
       description={
         bySecurity
           ? 'No approval is needed. Check the visitor in once the request is created.'
-          : 'The warden approves it before the visitor can be checked in.'
+          : 'No approval is needed. Security checks the visitor in at the gate.'
       }
       footer={
         <>
@@ -181,7 +181,7 @@ export default function VisitorRequestModal({ open, onClose, bySecurity = false,
             Cancel
           </Button>
           <Button type="submit" form="visit-form" loading={createMutation.isPending} disabled={Boolean(noCard)}>
-            {bySecurity ? 'Create request' : 'Send request'}
+            Create request
           </Button>
         </>
       }

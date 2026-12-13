@@ -13,9 +13,8 @@ function tabsFor({ role, gender }) {
       ];
     case 'warden':
       return [
-        { to: '/warden/visitors', label: 'Requests' },
+        { to: '/warden/visitors', label: 'Visitor log' },
         girls && cards('/warden/visitors/smart-cards'),
-        { to: '/warden/visitors/log', label: 'Visitor log' },
       ];
     case 'security':
       return [

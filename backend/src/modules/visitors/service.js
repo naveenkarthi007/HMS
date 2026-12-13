@@ -1,8 +1,7 @@
 /**
  * Visitor requests and the visitor log.
  *
- * A student raises a request and the warden approves or rejects it; one Security raises at the gate needs no
- * approval. Security checks the visitor in and out. Girls' visitors must be a person on the approved smart card;
+ * A student, or Security at the gate, raises a request; it needs no approval. Security checks the visitor in and out. Girls' visitors must be a person on the approved smart card;
  * Security matches the face with the card photo. Boys' visitors are checked by ID (type and last 4 only).
  */
 const { pool, withTransaction } = require('../../config/db');
@@ -67,7 +66,7 @@ function scopeWhere(user) {
   return where.add(scope.sql, ...scope.params);
 }
 
-/** Who may approve: the warden; managers and the org admin only where wardens are switched off for that side. */
+/** Who may still decide on requests made while visits needed approval: the warden; managers and the org admin only where wardens are switched off for that side. */
 async function reviewableSides(user) {
   if (user.role === 'warden') return [user.gender];
   if (!['org_admin', 'boys_hostel_manager', 'girls_hostel_manager'].includes(user.role)) return [];
@@ -195,7 +194,7 @@ async function create(user, body) {
       `INSERT INTO visitor_requests
          (organisation_id, student_id, hostel_id, person_id, visitor_name, visitor_phone, relation,
           status, created_via, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)`,
       [
         user.organisationId,
         student.id,
@@ -204,7 +203,6 @@ async function create(user, body) {
         visitor.name,
         encrypt(visitor.phone),
         visitor.relation,
-        bySecurity ? 'approved' : 'pending',
         bySecurity ? 'security' : 'student',
         user.id,
       ],

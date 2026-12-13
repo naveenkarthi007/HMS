@@ -259,7 +259,7 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
       value: stats?.studentsOut,
       icon: Footprints,
       tone: 'gray',
-      hint: `${stats?.pendingOutings ?? 0} requests pending`,
+      hint: 'Outside the hostel now',
       to: `${dashboardPath}/details?type=outings&gender=${gender}`,
     },
     !hideApplications && {

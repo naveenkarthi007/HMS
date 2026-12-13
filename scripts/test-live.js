@@ -191,16 +191,19 @@ async function main() {
   });
   await expectOnly('a girl’s new leave', 'leave', [...girlsStaff, girl], async () =>
     (await girl.must('POST', '/leaves', { fromDate: day(200), toDate: day(201), reason: 'Live update test' })).id);
-  await expectOnly('an outing', 'outing', [...boysStaff, boy], async () =>
+  const outing = await expectOnly('an outing', 'outing', [...boysStaff, boy], async () =>
     (await boy.must('POST', '/outings', {
       destination: 'Library', reason: 'Books', outAt: hour(2400), expectedReturnAt: hour(2403),
     })).id);
+  check('an outing needs no approval', (await boy.must('GET', `/outings/${outing}`)).status === 'approved');
+  await expectOnly('marking the student out', 'outing', [...boysStaff, boy], async () =>
+    (await wardenM.must('POST', `/outings/${outing}/check-out`)).id);
   const visit = await expectOnly('a visitor request (with Security)', 'visitor', [...boysStaff, security, boy], async () =>
     (await boy.must('POST', '/visitors', {
       visitorName: 'Live Test', visitorPhone: '9000012345', relation: 'father',
     })).id);
-  await expectOnly('its approval', 'visitor', [...boysStaff, security, boy], async () =>
-    (await wardenM.must('POST', `/visitors/${visit}/review`, { decision: 'approved' })).id);
+  await expectOnly('checking the visitor in, with no approval', 'visitor', [...boysStaff, security, boy], async () =>
+    (await security.must('POST', `/visitors/${visit}/check-in`, { idType: 'voter_id', idLast4: 'AB12' })).id);
 
   const me = await boy.must('GET', '/students/me');
   const caretakerSees = (await caretakerM.request('GET', `/students/${boy.user.studentId}`)).status === 200;

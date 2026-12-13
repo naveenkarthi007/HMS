@@ -28,18 +28,17 @@ function todayRange() {
 }
 
 /**
- * Visitor requests and the visitor log. Wardens approve here, Security checks visitors in and out;
- * `today` limits the list to today's visits plus anyone still inside (the gate view);
- * `requests` limits it to the requests waiting for approval.
+ * The visitor log. Security checks visitors in and out; `today` limits the list to today's visits plus anyone
+ * still inside (the gate view). Approve and Reject only show on requests made while visits still needed approval.
  */
-export default function VisitorsPage({ today = false, requests = false }) {
+export default function VisitorsPage({ today = false }) {
   const { user } = useAuth();
   const access = useAccess();
   const isSecurity = user.role === 'security';
   const { filters, setFilters, resetFilters } = useUrlFilters(DEFAULTS);
   const gender = access.managedGender || filters.gender;
   const range = useMemo(() => (today ? todayRange() : {}), [today]);
-  const query = { ...filters, gender, ...range, ...(requests ? { status: 'pending' } : {}) };
+  const query = { ...filters, gender, ...range };
   const { data, isLoading, isFetching } = useVisitors(query);
   const checkOutMutation = useCheckOutVisit();
   const [requestOpen, setRequestOpen] = useState(false);
@@ -133,17 +132,15 @@ export default function VisitorsPage({ today = false, requests = false }) {
   return (
     <ListPage>
       <PageHeader
-        title={today ? 'Today’s visitors' : requests ? 'Visitor requests' : 'Visitor log'}
+        title={today ? 'Today’s visitors' : 'Visitor log'}
         description={
           today
-            ? 'Approved visitors still to come, today’s visits, and anyone still inside.'
-            : requests
-              ? 'Visits waiting for your approval.'
-              : 'Every visit, from request to check-out.'
+            ? 'Visitors still to come, today’s visits, and anyone still inside.'
+            : 'Every visit, from request to check-out.'
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {!today && !requests && (
+            {!today && (
               <ImportExportActions exportPath="/visitors/export" exportParams={{ ...filters, gender }} />
             )}
             {isSecurity && (
@@ -162,21 +159,19 @@ export default function VisitorsPage({ today = false, requests = false }) {
           showGender={!access.managedGender}
           searchPlaceholder="Student, register no, visitor"
         >
-          {!requests && (
-            <FilterSelect
-              value={filters.status}
-              onChange={(status) => setFilters({ status })}
-              allLabel="All statuses"
-              options={STATUS_OPTIONS}
-            />
-          )}
+          <FilterSelect
+            value={filters.status}
+            onChange={(status) => setFilters({ status })}
+            allLabel="All statuses"
+            options={STATUS_OPTIONS}
+          />
         </FilterBar>
         <Table
           columns={columns}
           rows={data?.data}
           loading={isLoading || isFetching}
           emptyIcon={UserRoundCheck}
-          emptyTitle={today ? 'No visitors today' : requests ? 'Nothing waiting for you' : 'No visits found'}
+          emptyTitle={today ? 'No visitors today' : 'No visits found'}
         />
         <Pagination
           meta={data?.meta}
