@@ -17,6 +17,7 @@ const TYPE_OF_ENTITY = {
   outing_requests: 'outing',
   visitor_requests: 'visitor',
   complaints: 'complaint',
+  disciplinary_issues: 'discipline',
   hostel_applications: 'application',
   allocations: 'allocation',
   rooms: 'room',

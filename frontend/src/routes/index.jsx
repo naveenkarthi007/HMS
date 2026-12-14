@@ -49,6 +49,7 @@ import MyAttendancePage from '../pages/student/MyAttendancePage';
 import StudentNoticesPage from '../pages/student/StudentNoticesPage';
 import MeetingsPage from '../pages/meetings/MeetingsPage';
 import MeetingDetailsPage from '../pages/meetings/MeetingDetailsPage';
+import DisciplinePage from '../pages/discipline/DisciplinePage';
 import ReportsPage from '../pages/reports/ReportsPage';
 import PersonReportPage from '../pages/reports/PersonReportPage';
 import ProfilePage from '../pages/student/ProfilePage';
@@ -115,6 +116,7 @@ export default function AppRoutes() {
               <Route path="/admin/wardens" element={<WardensPage />} />
             </Route>
             <Route path="/admin/complaints" element={<ComplaintsPage />} />
+            <Route path="/admin/discipline" element={<DisciplinePage />} />
             <Route path="/admin/leaves" element={<LeavesPage />} />
             <Route path="/admin/attendance" element={<AttendancePage />} />
             <Route path="/admin/notices" element={<NoticesPage />} />
@@ -139,6 +141,7 @@ export default function AppRoutes() {
             <Route path="/warden/attendance" element={<WardenAttendancePage />} />
             <Route path="/warden/leaves" element={<WardenLeavesPage />} />
             <Route path="/warden/complaints" element={<WardenComplaintsPage />} />
+            <Route path="/warden/discipline" element={<DisciplinePage />} />
             <Route path="/warden/notices" element={<WardenNoticesPage />} />
             <Route path="/warden/meetings" element={<MeetingsPage />} />
             <Route path="/warden/meetings/:id" element={<MeetingDetailsPage />} />
@@ -160,6 +163,7 @@ export default function AppRoutes() {
             <Route path="/caretaker/rooms" element={<RoomsPage />} />
             <Route path="/caretaker/students" element={<StudentsPage />} />
             <Route path="/caretaker/complaints" element={<ComplaintsPage />} />
+            <Route path="/caretaker/discipline" element={<DisciplinePage />} />
             <Route path="/caretaker/meetings" element={<MeetingsPage />} />
             <Route path="/caretaker/meetings/:id" element={<MeetingDetailsPage />} />
           </Route>

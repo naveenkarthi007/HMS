@@ -1,13 +1,60 @@
-import { NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { Building2, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { usePlatformView } from '../../context/PlatformViewContext';
 import { useBookingStatus } from '../../hooks/useApplications';
+import { useDisciplineSummary } from '../../hooks/useDiscipline';
 import { getNavigation } from '../../routes/navigation';
 import OrgSwitcher from './OrgSwitcher';
 import OrgLogo from '../ui/OrgLogo';
 
-function NavItems({ sections, collapsed, onNavigate }) {
+const DISCIPLINE_ROLES = ['org_admin', 'boys_hostel_manager', 'girls_hostel_manager', 'warden', 'caretaker'];
+
+/**
+ * How many disciplinary issues wait for action, and a message when somebody else adds one. The live connection
+ * refreshes the number (live/LiveUpdates.jsx).
+ */
+function useDisciplineCount(user, org) {
+  const { pathname } = useLocation();
+  // A super admin has issues only inside an organisation, and not on the platform pages.
+  const insideOrg = user?.role === 'super_admin' && Boolean(org) && !pathname.startsWith('/super/');
+  const organisationId = org?.id ?? null;
+  const { data } = useDisciplineSummary({
+    enabled: DISCIPLINE_ROLES.includes(user?.role) || insideOrg,
+    organisationId,
+  });
+  const key = `${user?.id}|${organisationId}`;
+  const seen = useRef({ key: null, latestId: 0 });
+
+  useEffect(() => {
+    if (!data) return;
+    const known = seen.current.key === key ? seen.current.latestId : null;
+    if (known !== null && data.latestId > known) {
+      toast('A new disciplinary issue was added', { id: 'discipline', duration: 8000 });
+    }
+    seen.current = { key, latestId: Math.max(known ?? 0, data.latestId) };
+  }, [data, key]);
+
+  return data?.open ?? 0;
+}
+
+function CountBadge({ count, collapsed }) {
+  if (!count) return null;
+  return (
+    <span
+      className={`flex h-5 min-w-[1.25rem] shrink-0 items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white ${
+        collapsed ? 'absolute right-1 top-0' : 'ml-auto'
+      }`}
+    >
+      {count > 99 ? '99+' : count}
+      <span className="sr-only"> open</span>
+    </span>
+  );
+}
+
+function NavItems({ sections, counts, collapsed, onNavigate }) {
   return (
     <nav className="flex-1 space-y-1 overflow-y-auto no-scrollbar px-3 py-4" aria-label="Main navigation">
       {sections.map((section, index) => (
@@ -21,7 +68,7 @@ function NavItems({ sections, collapsed, onNavigate }) {
               </p>
             ))}
           <div className="space-y-1">
-            {section.items.map(({ to, label, icon: Icon }) => (
+            {section.items.map(({ to, label, icon: Icon, count }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -44,6 +91,7 @@ function NavItems({ sections, collapsed, onNavigate }) {
                       aria-hidden="true"
                     />
                     {!collapsed && <span className="truncate">{label}</span>}
+                    {count && <CountBadge count={counts[count]} collapsed={collapsed} />}
                   </>
                 )}
               </NavLink>
@@ -94,6 +142,7 @@ function Brand({ collapsed }) {
 export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
   const { user } = useAuth();
   const { org } = usePlatformView();
+  const counts = { discipline: useDisciplineCount(user, org) };
   const isStudent = user?.role === 'student';
   const { data: bookingStatus } = useBookingStatus({ enabled: isStudent });
   // Students see Hostel booking only while booking is open for their side and year, and they have no room yet.
@@ -119,7 +168,7 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
         }`}
       >
         <Brand collapsed={collapsed} />
-        <NavItems sections={sections} collapsed={collapsed} />
+        <NavItems sections={sections} counts={counts} collapsed={collapsed} />
       </aside>
 
       {/* Mobile drawer */}
@@ -159,7 +208,7 @@ export default function Sidebar({ collapsed, mobileOpen, onCloseMobile }) {
               <OrgSwitcher className="flex w-full" />
             </div>
           )}
-          <NavItems sections={sections} collapsed={false} onNavigate={onCloseMobile} />
+          <NavItems sections={sections} counts={counts} collapsed={false} onNavigate={onCloseMobile} />
         </aside>
       </div>
     </>

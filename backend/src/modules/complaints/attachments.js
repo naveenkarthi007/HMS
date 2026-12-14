@@ -80,8 +80,8 @@ function uploadComplaintAttachments(req, res, next) {
         }
         if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
           return next(
-            new AppError(400, 'TOO_MANY_FILES', `You can attach up to ${MAX_ATTACHMENTS} files per complaint`, {
-              attachments: `You can attach up to ${MAX_ATTACHMENTS} files per complaint`,
+            new AppError(400, 'TOO_MANY_FILES', `You can attach up to ${MAX_ATTACHMENTS} files`, {
+              attachments: `You can attach up to ${MAX_ATTACHMENTS} files`,
             }),
           );
         }
@@ -97,8 +97,8 @@ function uploadComplaintAttachments(req, res, next) {
     const files = Array.isArray(req.files) ? req.files : [];
     if (files.length > MAX_ATTACHMENTS) {
       return next(
-        new AppError(400, 'TOO_MANY_FILES', `You can attach up to ${MAX_ATTACHMENTS} files per complaint`, {
-          attachments: `You can attach up to ${MAX_ATTACHMENTS} files per complaint`,
+        new AppError(400, 'TOO_MANY_FILES', `You can attach up to ${MAX_ATTACHMENTS} files`, {
+          attachments: `You can attach up to ${MAX_ATTACHMENTS} files`,
         }),
       );
     }

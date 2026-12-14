@@ -36,3 +36,22 @@ export const MEALS = [
 export const OUTING_STATUSES = ['pending', 'approved', 'out', 'returned', 'rejected', 'cancelled'];
 export const APPLICATION_STATUSES = ['pending', 'approved', 'rejected', 'cancelled'];
 export const ROOM_TYPES = ['single', 'double', 'quad'];
+
+export const DISCIPLINE_CATEGORIES = [
+  { value: 'late_return', label: 'Late return' },
+  { value: 'fighting', label: 'Fighting' },
+  { value: 'property_damage', label: 'Property damage' },
+  { value: 'ragging', label: 'Ragging' },
+  { value: 'smoking_alcohol', label: 'Smoking / alcohol' },
+  { value: 'misbehaviour', label: 'Misbehaviour' },
+  { value: 'other', label: 'Other' },
+];
+export const DISCIPLINE_STATUSES = ['open', 'action_taken', 'closed'];
+export const DISCIPLINE_ACTIONS = [
+  { value: 'warning', label: 'Warning' },
+  { value: 'parent_call', label: 'Call to parents' },
+  { value: 'counselling', label: 'Counselling' },
+  { value: 'fine', label: 'Fine' },
+  { value: 'suspension', label: 'Suspension' },
+  { value: 'other', label: 'Other' },
+];

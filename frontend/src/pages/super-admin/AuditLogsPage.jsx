@@ -23,6 +23,7 @@ const ENTITY_OPTIONS = [
   { value: 'wardens', label: 'Wardens' },
   { value: 'hostel_managers', label: 'Hostel managers' },
   { value: 'complaints', label: 'Complaints' },
+  { value: 'disciplinary_issues', label: 'Discipline' },
   { value: 'leave_requests', label: 'Leaves' },
   { value: 'outing_requests', label: 'Outings' },
   { value: 'attendance', label: 'Attendance' },

@@ -25,6 +25,7 @@ const { messManagerRoutes, caretakerRoutes, securityStaffRoutes } = require('./m
 const studentRoutes = require('./modules/students/routes');
 const allocationRoutes = require('./modules/allocations/routes');
 const complaintRoutes = require('./modules/complaints/routes');
+const disciplineRoutes = require('./modules/discipline/routes');
 const leaveRoutes = require('./modules/leaves/routes');
 const noticeRoutes = require('./modules/notices/routes');
 const meetingRoutes = require('./modules/meetings/routes');
@@ -168,6 +169,7 @@ api.use('/caretakers', caretakerRoutes);
 api.use('/students', studentRoutes);
 api.use('/allocations', allocationRoutes);
 api.use('/complaints', complaintRoutes);
+api.use('/discipline', disciplineRoutes);
 api.use('/leaves', leaveRoutes);
 api.use('/notices', noticeRoutes);
 api.use('/meetings', meetingRoutes);

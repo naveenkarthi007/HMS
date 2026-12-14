@@ -48,10 +48,10 @@ function csrfProtection(req, res, next) {
   }
 
   const hasBody = Number(req.get('content-length') || 0) > 0 || req.get('transfer-encoding') !== undefined;
-  // Multipart only where files are uploaded: new complaints, meeting photos and smart card photos.
+  // Multipart only where files are uploaded: new complaints and disciplinary issues, meeting photos and smart card photos.
   const allowsMultipart =
     req.method === 'POST' &&
-    (/^\/complaints\/?$/.test(req.path) ||
+    (/^\/(complaints|discipline)\/?$/.test(req.path) ||
       /^\/meetings\/\d+\/photos\/?$/.test(req.path) ||
       /^\/smart-cards\/requests\/?$/.test(req.path));
   if (hasBody && !req.is('application/json') && !(allowsMultipart && req.is('multipart/form-data'))) {

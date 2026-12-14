@@ -223,7 +223,7 @@ export function ComplaintAttachmentPicker({
       {uploadProgress !== null && (
         <div className="space-y-1 rounded-lg border border-primary-100 bg-primary-50/60 p-2.5">
           <div className="flex items-center justify-between text-xs font-medium text-primary-700">
-            <span>{uploadProgress < 100 ? 'Uploading attachments...' : 'Finalizing complaint...'}</span>
+            <span>{uploadProgress < 100 ? 'Uploading attachments...' : 'Saving...'}</span>
             <span>{uploadProgress}%</span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-primary-100">

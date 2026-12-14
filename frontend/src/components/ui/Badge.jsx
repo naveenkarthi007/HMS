@@ -32,6 +32,7 @@ const STATUS_TONES = {
   vacated: 'gray',
   open: 'red',
   in_progress: 'yellow',
+  action_taken: 'yellow',
   resolved: 'green',
   closed: 'gray',
   pending: 'yellow',

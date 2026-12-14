@@ -137,7 +137,7 @@ const exportLimiter = createLimiter({ name: 'export', windowMs: 15 * MINUTE, lim
 /** File uploads per user: each can hold many megabytes in memory and in the database. */
 const uploadLimiter = createLimiter({ name: 'upload', windowMs: 15 * MINUTE, limit: 30 });
 
-const UPLOAD_PATHS = /^\/(complaints|smart-cards\/requests|meetings\/\d+\/photos)\/?$/;
+const UPLOAD_PATHS = /^\/(complaints|discipline|smart-cards\/requests|meetings\/\d+\/photos)\/?$/;
 
 /** Applies the import/export limiters to every `POST …/import` and `GET …/export`, and the upload limiter. */
 function bulkLimits(req, res, next) {

@@ -13,6 +13,7 @@ const leaves = require('../modules/leaves/service');
 const outings = require('../modules/outings/service');
 const visitors = require('../modules/visitors/service');
 const complaints = require('../modules/complaints/service');
+const discipline = require('../modules/discipline/service');
 const applications = require('../modules/applications/service');
 const allocations = require('../modules/allocations/service');
 const rooms = require('../modules/rooms/service');
@@ -34,6 +35,8 @@ const TYPES = {
   outing: { staff: STAFF_ROLES, visible: outings.visibleIds, owners: ownedBy('outing_requests') },
   visitor: { staff: [...STAFF_ROLES, SECURITY], visible: visitors.visibleIds, owners: ownedBy('visitor_requests') },
   complaint: { staff: [...STAFF_ROLES, CARETAKER], visible: complaints.visibleIds, owners: ownedBy('complaints') },
+  // Staff only: students are never told about an issue.
+  discipline: { staff: [...STAFF_ROLES, CARETAKER], visible: discipline.visibleIds },
   application: { staff: ADMIN_ROLES, visible: applications.visibleIds, owners: ownedBy('hostel_applications') },
   allocation: { staff: STAFF_ROLES, visible: allocations.visibleIds, owners: ownedBy('allocations') },
   'smart-card': { staff: STAFF_ROLES, visible: smartCards.visibleIds, owners: ownedBy('smart_card_requests') },
@@ -165,7 +168,7 @@ async function findRecipients(users, { type, ids = [], studentIds = [], genders 
   if (config.studentKey) {
     const reached = onlyStudent ? students.filter((u) => u.id === onlyStudent) : students;
     await targetedStudents(config, reached, ids, add);
-  } else if (students.length) {
+  } else if (config.owners && students.length) {
     const online = new Set(students.map((u) => u.id));
     const [owners] = await pool.query(config.owners, [ids]);
     for (const { id, userId } of owners) if (online.has(userId)) add(userId, [id]);
