@@ -32,7 +32,7 @@ export default function MyAttendancePage() {
   return (
     <ListPage>
       <PageHeader title="My attendance" description="Daily hostel roll call records." />
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-3 border-b border-slate-100 sm:gap-4">
         <StatCard
           label="Present"
           value={summary?.present ?? 0}
@@ -45,7 +45,7 @@ export default function MyAttendancePage() {
         <StatCard label="On leave" value={summary?.onLeave ?? 0} icon={Plane} tone="indigo" loading={!summary} />
       </div>
       <ListCard>
-        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="grid grid-cols-2 items-end gap-2 border-b border-gray-100 px-4 py-3 sm:flex sm:flex-wrap sm:gap-3 [&>select]:col-span-2 [&>select]:h-9">
           <FilterSelect
             value={filters.status}
             onChange={(status) => setFilters({ status })}
@@ -59,7 +59,7 @@ export default function MyAttendancePage() {
               value={filters.fromDate}
               max={todayIso()}
               onChange={(e) => setFilters({ fromDate: e.target.value })}
-              className="form-control mt-1 h-10"
+              className="form-control mt-1 h-9"
             />
           </label>
           <label className="text-xs text-gray-500">
@@ -69,7 +69,7 @@ export default function MyAttendancePage() {
               value={filters.toDate}
               max={todayIso()}
               onChange={(e) => setFilters({ toDate: e.target.value })}
-              className="form-control mt-1 h-10"
+              className="form-control mt-1 h-9"
             />
           </label>
           {hasFilters && (

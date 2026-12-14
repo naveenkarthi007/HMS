@@ -55,8 +55,8 @@ export default function SetPasswordPage() {
   });
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 px-4 py-10">
-      <div className="w-full max-w-md">
+    <div className="flex h-full overflow-y-auto bg-gray-100 px-4 py-10">
+      <div className="m-auto w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
           {user?.organisation ? (
             <div className="mb-4 flex flex-col items-center gap-2">

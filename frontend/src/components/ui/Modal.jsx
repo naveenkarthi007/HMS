@@ -88,7 +88,7 @@ export default function Modal({ open, onClose, title, description, children, foo
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`animate-slide-up outline-none relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-soft-lg sm:rounded-xl ${SIZES[size]}`}
+        className={`animate-slide-up outline-none relative flex max-h-[92%] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200/80 bg-white shadow-soft-lg sm:rounded-xl ${SIZES[size]}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
           <div className="min-w-0">
@@ -103,7 +103,7 @@ export default function Modal({ open, onClose, title, description, children, foo
         </div>
         <div className="overflow-y-auto px-6 py-5">{children}</div>
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/70 px-6 pb-[max(0.875rem,env(safe-area-inset-bottom))] pt-3.5 sm:flex-row sm:justify-end">
             {footer}
           </div>
         )}

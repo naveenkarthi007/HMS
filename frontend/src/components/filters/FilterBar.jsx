@@ -36,7 +36,7 @@ export default function FilterBar({
         className="w-full lg:w-52"
       />
       {children && (
-        <div className="flex flex-wrap items-center gap-1.5 [&_select]:h-8 [&_select]:px-2.5 [&_select]:pr-7 [&_select]:text-xs w-full sm:w-auto">
+        <div className="grid w-full grid-cols-2 items-center gap-1.5 sm:flex sm:w-auto sm:flex-wrap [&>*:last-child:nth-child(odd)]:col-span-2 [&_select]:h-9 [&_select]:px-2.5 [&_select]:pr-7 [&_select]:text-xs sm:[&_select]:h-8">
           {children}
         </div>
       )}
@@ -47,7 +47,7 @@ export default function FilterBar({
       )}
       <div
         ref={actionsRef}
-        className="flex flex-wrap items-center gap-1.5 empty:hidden lg:ml-auto [&_button:not([role=switch])]:h-8 [&_button:not([role=switch])]:px-2.5 [&_button:not([role=switch])]:text-xs"
+        className="flex flex-wrap items-center gap-1.5 empty:hidden lg:ml-auto [&_button:not([role=switch])]:h-9 sm:[&_button:not([role=switch])]:h-8 [&_button:not([role=switch])]:px-2.5 [&_button:not([role=switch])]:text-xs"
       />
     </div>
   );

@@ -304,7 +304,7 @@ function GenderSection({ gender, hideApplications, showBirthdays, dashboardPath 
       </div>
 
       {/* Tier 1: Primary Capacity Metric Strip */}
-      <div className="grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-2 sm:divide-x lg:grid-cols-4 lg:divide-y-0">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200/80 bg-slate-200/70 lg:grid-cols-4">
         {capacityCards.map((card) => (
           <StatCard key={card.label} {...card} value={card.value ?? 0} loading={loading} flat />
         ))}
@@ -409,7 +409,7 @@ function OrganisationsCard() {
   const { data } = useDashboardSummary({});
   const orgs = data?.organisations;
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
       <StatCard
         label="Organisations"
         value={orgs ? `${orgs.active}/${orgs.total}` : 0}

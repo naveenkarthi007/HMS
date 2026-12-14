@@ -85,7 +85,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-full w-full items-center justify-center overflow-y-auto no-scrollbar bg-[#f6f2ff] px-4 py-8">
+    <div className="relative flex h-full w-full overflow-y-auto no-scrollbar bg-[#f6f2ff] px-4 py-8">
       {/* Soft animated purple mesh backdrop */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
         <div className="animate-mesh-float absolute -left-32 -top-32 h-[30rem] w-[30rem] rounded-full bg-purple-300/45 blur-3xl" />
@@ -94,7 +94,7 @@ export default function LoginPage() {
       </div>
 
       {/* Centered white login card */}
-      <main className="animate-card-rise relative z-10 w-full max-w-[420px] rounded-2xl border border-purple-100/80 bg-white p-7 shadow-[0_20px_50px_-15px_rgba(88,28,135,0.16),0_4px_12px_-2px_rgba(15,23,42,0.05)] sm:p-9">
+      <main className="animate-card-rise relative z-10 m-auto w-full max-w-[420px] rounded-2xl border border-purple-100/80 bg-white p-7 shadow-[0_20px_50px_-15px_rgba(88,28,135,0.16),0_4px_12px_-2px_rgba(15,23,42,0.05)] sm:p-9">
         {/* Brand logo */}
         <div className="flex justify-center">
           <img

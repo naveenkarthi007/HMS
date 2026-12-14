@@ -11,7 +11,7 @@ export default function Pagination({ meta, onPageChange, onLimitChange }) {
   const to = Math.min(total, page * limit);
 
   return (
-    <div className="flex flex-col items-center justify-between gap-2.5 border-t border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs sm:flex-row">
+    <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-2 border-t border-slate-100 bg-slate-50/50 px-4 py-2.5 text-xs">
       {total === 0 ? (
         <p className="text-slate-500">Nothing to show</p>
       ) : (
@@ -48,7 +48,7 @@ export default function Pagination({ meta, onPageChange, onLimitChange }) {
         >
           <ChevronLeft className="h-3.5 w-3.5" />
         </Button>
-        <span className="min-w-[4rem] text-center font-medium tabular-nums text-slate-600">
+        <span className="min-w-[2.75rem] text-center sm:min-w-[4rem] font-medium tabular-nums text-slate-600">
           {page} / {totalPages}
         </span>
         <Button

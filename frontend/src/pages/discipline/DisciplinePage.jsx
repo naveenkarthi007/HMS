@@ -11,6 +11,7 @@ import Pagination from '../../components/ui/Pagination';
 import Button from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/Badge';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import PlaceCell from '../../components/ui/PlaceCell';
 import NewIssueModal from '../../components/discipline/NewIssueModal';
 import IssueDetailsModal from '../../components/discipline/IssueDetailsModal';
 import { DISCIPLINE_CATEGORIES, DISCIPLINE_STATUSES } from '../../lib/constants';
@@ -36,7 +37,7 @@ export default function DisciplinePage() {
       key: 'issue',
       header: 'Issue',
       render: (d) => (
-        <div className="max-w-xs">
+        <div className="md:max-w-[14rem] 2xl:max-w-xs">
           <p className="truncate font-medium text-gray-900">{categoryLabel(d.category)}</p>
           <p className="truncate text-xs text-gray-500">{d.description}</p>
         </div>
@@ -47,7 +48,7 @@ export default function DisciplinePage() {
       header: 'Student',
       render: (d) => (
         <div>
-          <p>{d.studentName}</p>
+          <p className="md:whitespace-nowrap">{d.studentName}</p>
           <p className="text-xs text-gray-500">{d.registerNo}</p>
         </div>
       ),
@@ -56,10 +57,7 @@ export default function DisciplinePage() {
       key: 'hostel',
       header: 'Hostel / Room',
       render: (d) => (
-        <span>
-          {d.hostelName || 'No room'}
-          {d.roomNumber && <span className="text-gray-400"> · {d.roomNumber}</span>}
-        </span>
+        <PlaceCell hostelName={d.hostelName} roomNumber={d.roomNumber} />
       ),
     },
     { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.status} /> },
@@ -68,7 +66,7 @@ export default function DisciplinePage() {
       header: 'Reported by',
       render: (d) => (
         <div>
-          <p>{d.reportedByName}</p>
+          <p className="md:whitespace-nowrap">{d.reportedByName}</p>
           <p className="text-xs text-gray-500">{ROLE_LABELS[d.reportedByRole]}</p>
         </div>
       ),

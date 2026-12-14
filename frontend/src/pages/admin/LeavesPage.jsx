@@ -17,6 +17,7 @@ import { GenderBadge, StatusBadge } from '../../components/ui/Badge';
 import { formatDate, formatDateTime, toOptions } from '../../lib/format';
 import { LEAVE_STATUSES } from '../../lib/constants';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import PlaceCell from '../../components/ui/PlaceCell';
 
 const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', hostelId: '', status: '' };
 
@@ -99,7 +100,7 @@ export default function LeavesPage() {
       header: 'Student',
       render: (l) => (
         <div>
-          <p className="font-medium text-gray-900">{l.studentName}</p>
+          <p className="font-medium text-gray-900 md:whitespace-nowrap">{l.studentName}</p>
           <p className="text-xs text-gray-500">{l.registerNo}</p>
         </div>
       ),
@@ -108,14 +109,7 @@ export default function LeavesPage() {
     {
       key: 'hostel',
       header: 'Hostel / Room',
-      render: (l) =>
-        l.hostelName ? (
-          <span>
-            {l.hostelName} <span className="text-gray-400">· {l.roomNumber}</span>
-          </span>
-        ) : (
-          <span className="text-gray-400">No room</span>
-        ),
+      render: (l) => <PlaceCell hostelName={l.hostelName} roomNumber={l.roomNumber} />,
     },
     {
       key: 'dates',
@@ -135,7 +129,7 @@ export default function LeavesPage() {
       key: 'reason',
       header: 'Reason',
       render: (l) => (
-        <p className="max-w-xs truncate" title={l.reason}>
+        <p className="md:line-clamp-2 md:max-w-[12rem] 2xl:max-w-xs" title={l.reason}>
           {l.reason}
         </p>
       ),

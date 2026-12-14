@@ -44,7 +44,7 @@ export default function MessManagerDashboardPage() {
           </Button>
         </Link>
       </div>
-      <div className="mb-6 grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200/80 bg-slate-200/70 [&>*:last-child]:col-span-2 sm:grid-cols-3 sm:[&>*:last-child]:col-span-1">
         <StatCard label="Hostels covered" value={totals?.hostels ?? 0} icon={Building} loading={isLoading} flat />
         <StatCard
           label="Menu set for today"

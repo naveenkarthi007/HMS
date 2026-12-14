@@ -348,7 +348,7 @@ export default function NoticesPage() {
       key: 'title',
       header: 'Notice',
       render: (n) => (
-        <div className="max-w-md">
+        <div className="max-w-[19rem] 2xl:max-w-md">
           <p className="flex items-center gap-1.5 font-medium text-gray-900">
             {n.isPinned && <Pin className="h-3.5 w-3.5 shrink-0 text-primary-600" aria-label="Pinned" />}
             <span className="truncate">{n.title}</span>
@@ -387,7 +387,7 @@ export default function NoticesPage() {
       render: (n) => (
         <div>
           <p className="whitespace-nowrap">{formatDate(n.createdAt)}</p>
-          <p className="text-xs text-gray-500">{n.publishedByName || '—'}</p>
+          <p className="text-xs text-gray-500 md:whitespace-nowrap">{n.publishedByName || '—'}</p>
         </div>
       ),
     },

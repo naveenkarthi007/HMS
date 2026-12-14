@@ -477,7 +477,7 @@ export default function SuperAdminDashboardPage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 divide-y divide-slate-200/70 overflow-hidden rounded-lg border border-slate-200/80 bg-white sm:grid-cols-2 sm:divide-x xl:grid-cols-4 xl:divide-y-0">
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-slate-200/80 bg-slate-200/70 xl:grid-cols-4">
         <StatCard
           label="Organisations"
           value={`${activeOrgs} / ${orgs.length}`}

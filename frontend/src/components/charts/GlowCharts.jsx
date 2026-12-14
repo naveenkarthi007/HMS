@@ -31,7 +31,7 @@ const axisTick = { fill: '#94a3b8', fontSize: 11, fontWeight: 500 };
 
 /** Frosted tooltip card with a coloured dot per series. */
 function GlowTooltip({ active, payload, label, labelFor }) {
-  if (!active || !payload?.length) return null;
+  if (!active || !payload?.length || payload[0]?.payload?.__anchor) return null;
   const title = labelFor ? labelFor(payload[0].payload) : label;
   return (
     <div className="rounded-2xl border border-white/60 bg-white/90 px-4 py-3 text-xs shadow-[0_12px_40px_-12px_rgba(15,23,42,0.35)] backdrop-blur-md">
@@ -69,8 +69,8 @@ export function LegendChips({ items }) {
 }
 
 /** A glowing ring node with value label that sits on the curve. */
-function GlowDot({ cx, cy, stroke, value, index }) {
-  if (cx === undefined || cy === undefined) return null;
+function GlowDot({ cx, cy, stroke, value, index, payload }) {
+  if (cx === undefined || cy === undefined || payload?.__anchor) return null;
   // Area charts pass [baseline, value]; line charts pass the value itself.
   const shown = Array.isArray(value) ? value[1] : value;
   return (
@@ -102,10 +102,19 @@ function GlowDot({ cx, cy, stroke, value, index }) {
  */
 export function GlowAreaChart({ data, xKey, series, height = 260, labelFor }) {
   const uid = useId().replace(/:/g, '');
+  const chartData =
+    data.length === 1
+      ? [
+          { [xKey]: '', __anchor: true, ...Object.fromEntries(series.map((s) => [s.key, 0])) },
+          data[0],
+          { [xKey]: ' ', __anchor: true, ...Object.fromEntries(series.map((s) => [s.key, 0])) },
+        ]
+      : data;
+
   return (
     <div style={{ height }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 26, right: 24, left: -14, bottom: 4 }}>
+        <AreaChart data={chartData} margin={{ top: 26, right: 24, left: -14, bottom: 4 }}>
           <defs>
             {series.map((s) => (
               <linearGradient key={s.key} id={`${uid}-${s.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -152,7 +161,11 @@ export function GlowAreaChart({ data, xKey, series, height = 260, labelFor }) {
               fill={`url(#${uid}-${s.key})`}
               style={{ filter: `url(#${uid}-glow-${s.key})` }}
               dot={<GlowDot stroke={s.color} />}
-              activeDot={{ r: 7, fill: s.color, stroke: '#fff', strokeWidth: 3 }}
+              activeDot={({ cx, cy, payload }) =>
+                payload?.__anchor || cx === undefined || cy === undefined ? null : (
+                  <circle cx={cx} cy={cy} r={7} fill={s.color} stroke="#fff" strokeWidth={3} />
+                )
+              }
             />
           ))}
         </AreaChart>

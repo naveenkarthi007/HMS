@@ -44,10 +44,10 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   return (
-    <div className="h-screen max-h-screen w-full overflow-hidden bg-white flex">
+    <div className="h-full w-full overflow-hidden bg-white flex">
       <Sidebar collapsed={collapsed} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} />
       <div
-        className={`flex h-screen max-h-screen min-w-0 w-full flex-col overflow-hidden transition-[padding] duration-200 ${collapsed ? 'lg:pl-20' : 'lg:pl-64'}`}
+        className={`flex h-full min-w-0 w-full flex-col overflow-hidden transition-[padding] duration-200 ${collapsed ? 'lg:pl-20' : 'lg:pl-64'}`}
       >
         <Topbar
           collapsed={collapsed}
@@ -55,7 +55,7 @@ export default function AppLayout() {
           onOpenMobile={() => setMobileOpen(true)}
         />
         <PlatformViewBanner />
-        <main className="w-full min-w-0 flex-1 flex flex-col min-h-0 overflow-y-auto no-scrollbar bg-white">
+        <main className="w-full min-w-0 flex-1 flex flex-col min-h-0 overflow-y-auto no-scrollbar bg-white pb-[env(safe-area-inset-bottom)]">
           <FilterBarSlotProvider>
             <Outlet />
           </FilterBarSlotProvider>
@@ -67,7 +67,7 @@ export default function AppLayout() {
 
 export function AppLayoutSkeleton() {
   return (
-    <div className="h-screen max-h-screen w-full overflow-hidden bg-[#f8fafc] flex" role="status" aria-label="Loading">
+    <div className="h-full w-full overflow-hidden bg-[#f8fafc] flex" role="status" aria-label="Loading">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200/80 bg-white lg:flex">
         <div className="flex h-16 items-center gap-2.5 border-b border-slate-100 px-5">
           <div className="h-9 w-9 rounded-xl skeleton" />
@@ -82,7 +82,7 @@ export function AppLayoutSkeleton() {
           ))}
         </div>
       </aside>
-      <div className="flex h-screen max-h-screen min-w-0 w-full flex-col overflow-hidden lg:pl-64">
+      <div className="flex h-full min-w-0 w-full flex-col overflow-hidden lg:pl-64">
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200/75 bg-white/80 px-4 sm:px-7">
           <div className="h-5 w-36 skeleton" />
           <div className="h-9 w-9 rounded-full skeleton" />

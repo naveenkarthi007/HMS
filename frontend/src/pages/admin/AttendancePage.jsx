@@ -141,7 +141,7 @@ function MarkAttendance({ filters, setFilters }) {
 
   return (
     <ListCard>
-      <div className="flex flex-col gap-3 border-b border-gray-100 p-4 lg:flex-row lg:flex-wrap lg:items-center">
+      <div className="grid grid-cols-2 items-center gap-2 border-b border-gray-100 px-4 py-3 lg:flex lg:flex-wrap lg:gap-3 lg:p-4 [&>select]:h-9">
         <GenderFilter value={filters.gender} onChange={(gender) => setFilters({ gender, hostelId: '' })} />
         <FilterSelect
           value={hostelId}
@@ -155,15 +155,15 @@ function MarkAttendance({ filters, setFilters }) {
           max={todayIso()}
           onChange={(e) => setFilters({ date: e.target.value })}
           aria-label="Attendance date"
-          className="form-control h-10 w-full sm:w-auto"
+          className="form-control h-9 w-full lg:w-auto"
         />
         <SearchInput
           value={filters.search || ''}
           onChange={(search) => setFilters({ search })}
           placeholder="Search student"
-          className="w-full lg:w-56"
+          className="col-span-2 w-full lg:w-56"
         />
-        <div className="flex gap-2 lg:ml-auto">
+        <div className="col-span-2 flex gap-2 lg:ml-auto">
           <Button variant="secondary" icon={CheckCheck} onClick={markAllPresent} disabled={!rows.length}>
             All present
           </Button>

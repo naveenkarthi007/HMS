@@ -38,7 +38,7 @@ export default function SearchInput({ value = '', onChange, placeholder = 'Searc
         onChange={(e) => setText(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="form-control h-8 pl-8 pr-7 text-xs [&::-webkit-search-cancel-button]:hidden"
+        className="form-control h-9 pl-8 sm:h-8 pr-7 text-xs [&::-webkit-search-cancel-button]:hidden"
       />
       {text && (
         <button

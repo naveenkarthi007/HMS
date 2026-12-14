@@ -19,6 +19,7 @@ import Badge, { GenderBadge, StatusBadge } from '../../components/ui/Badge';
 import { formatDate, formatDateTime, labelize, toOptions } from '../../lib/format';
 import { COMPLAINT_CATEGORIES, COMPLAINT_STATUSES, FLOORS } from '../../lib/constants';
 import ImportExportActions from '../../components/ui/ImportExportActions';
+import PlaceCell from '../../components/ui/PlaceCell';
 import { ComplaintAttachmentGallery } from '../../components/complaints/ComplaintAttachments';
 
 const DEFAULTS = { page: 1, limit: 10, search: '', gender: '', hostelId: '', floor: '', status: '', category: '' };
@@ -202,8 +203,8 @@ export default function ComplaintsPage() {
       key: 'title',
       header: 'Complaint',
       render: (c) => (
-        <div className="max-w-xs">
-          <p className="truncate font-medium text-gray-900">{c.title}</p>
+        <div className="md:max-w-[11rem] 2xl:max-w-xs">
+          <p className="line-clamp-2 font-medium text-gray-900">{c.title}</p>
           <p className="text-xs text-gray-500">{labelize(c.category)}</p>
         </div>
       ),
@@ -213,7 +214,7 @@ export default function ComplaintsPage() {
       header: 'Student',
       render: (c) => (
         <div>
-          <p>{c.studentName}</p>
+          <p className="md:whitespace-nowrap">{c.studentName}</p>
           <p className="text-xs text-gray-500">{c.registerNo}</p>
         </div>
       ),
@@ -223,11 +224,7 @@ export default function ComplaintsPage() {
       key: 'hostel',
       header: 'Hostel / Room',
       render: (c) => (
-        <span>
-          {c.hostelName}
-          {c.floor !== null && c.floor !== undefined && <span className="text-gray-400"> · {floorLabel(c.floor)}</span>}
-          {c.roomNumber && <span className="text-gray-400"> · {c.roomNumber}</span>}
-        </span>
+        <PlaceCell hostelName={c.hostelName} floor={floorLabel(c.floor)} roomNumber={c.roomNumber} />
       ),
     },
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },

@@ -24,7 +24,7 @@ export default function StatCard({
 }) {
   const interactive = Boolean(to || onClick);
   const iconTone = TONES[tone] || TONES.indigo;
-  const base = flat ? 'group flex flex-col gap-2.5 p-4 sm:p-5 bg-white' : 'card group flex flex-col gap-2.5 p-4 sm:p-5';
+  const base = flat ? 'group flex flex-col gap-1.5 bg-white p-3.5 sm:gap-2.5 sm:p-5' : 'card group flex flex-col gap-1.5 p-3.5 sm:gap-2.5 sm:p-5';
   const className = `${base} ${
     interactive
       ? 'cursor-pointer transition-colors duration-150 hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500'
@@ -49,9 +49,9 @@ export default function StatCard({
           </>
         ) : (
           <div className="flex items-baseline justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <p className="text-2xl font-bold tracking-tight tabular-nums text-slate-900">{value}</p>
-              {hint && <p className="mt-0.5 truncate text-xs text-slate-500">{hint}</p>}
+              {hint && <p className="mt-0.5 text-xs text-slate-500 sm:truncate">{hint}</p>}
             </div>
             {interactive && (
               <ArrowUpRight
